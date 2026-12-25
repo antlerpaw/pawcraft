@@ -15,6 +15,24 @@ The point: one shared base so every Minecraft derived game gets a real slot
 inventory, stacking, crafting and dropped item entities instead of preset
 equipment, and a new derived game is mostly world plus rules.
 
+## News
+
+- 2026-12-25: PawCraft 0.2.0, Minecraft Wiki audit pass. Recipe book core
+  (click fills one set, shift click fills every available set, missing
+  materials return a ghost layout), drag distribution (left divides
+  equally with the remainder on the cursor, right places one per slot),
+  shift click output capped at one full output stack, shift click into
+  the crafting grid, F swap hands and hovered slot with offhand, shaped
+  patterns with empty padding slide, filled buckets stack to 1, and
+  count/remove only touch storage so armor and offhand are never spent.
+  The UI helper now uses the Java layout: armor column, player preview,
+  offhand under the preview, recipe book button with search, blank
+  output slot, contiguous slots, and a crafting table screen with no
+  armor or preview. Audited against minecraft.wiki and
+  minecraft.fandom.com crafting, inventory, controls and recipe book
+  pages. Honest limits: the recipe catalog is per game, not all of
+  Minecraft, and armor pieces are one chestplate item in both games.
+
 ## Quick start: vendored sync model
 
 GitHub Pages is static, so games do not import from this repo at runtime.
@@ -56,7 +74,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.1.0'` |
+| `PAWCRAFT_VERSION` | `'0.2.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
@@ -80,7 +98,12 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `portraitBlocked(w, h)` | True when portrait, show a rotate block. |
 | `createKeyState()` / `pointerLockHelper(el)` | WASD state and pointer lock. |
 | `createHotbarUI({inventory, iconFor, nameFor, onSelect})` | 9 slot hotbar, 1-9 and wheel. Returns `{el, update, destroy}`. |
-| `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop})` | Armor, offhand, crafting 2x2 or 3x3, main, hotbar, cursor, shift/right/double click. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
+| `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop, armorSlotFor, preview})` | Java layout inventory or crafting table screen, recipe book with search and ghost, drag distribution, shift/right/double click, number/F/Q hover keys. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
+| `fillRecipeGrid(inv, grid, size, recipe, {all})` | Recipe book fill, ghost layout and missing counts when materials are short. |
+| `takeCraftOutput(inv, grid, size, recipes, {shift, cursor})` | Output click; shift crafts at most one full output stack. |
+| `dragDistribute(cursor, refs, button, defs)` | Left drag equal split, right drag one per slot. |
+| `moveStackToGrid(inv, index, grid, defs, size)` | Shift click a storage stack into the crafting grid. |
+| `swapHands(inv)` / `swapWithOffhand(inv, index)` | F key swaps. |
 
 Recipes:
 

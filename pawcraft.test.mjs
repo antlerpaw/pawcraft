@@ -15,12 +15,12 @@ const RECIPES = [
   { output: { id: 'stick', count: 4 }, pattern: ['X', 'X'], key: { X: 'planks' } },
   { output: { id: 'crafting_table', count: 1 }, pattern: ['XX', 'XX'], key: { X: 'planks' } },
   { output: { id: 'pickaxe', count: 1 }, pattern: ['XXX', ' S ', ' S '], key: { X: 'planks', S: 'stick' } },
-  { output: { id: 'torch', count: 4 }, shapeless: ['coal', 'stick'] },
+  { output: { id: 'torch', count: 4 }, pattern: ['C', 'S'], key: { C: 'coal', S: 'stick' } },
 ];
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.1.0');
+  assert.equal(PAWCRAFT_VERSION, '0.2.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -165,8 +165,8 @@ test('recipes: shapeless, shaped slide, mirror, 2x2 vs 3x3', () => {
   ];
   assert.deepEqual(craftFromGrid(g3, 3, RECIPES), { id: 'pickaxe', count: 1 });
   assert.ok(g3.every((c) => c === null));
-  // shapeless torch anywhere, wrong extras fail
-  const torch = [stack('stick', 1), null, null, stack('coal', 1)];
+  // torch is shaped: coal over stick
+  const torch = [stack('coal', 1), null, stack('stick', 1), null];
   assert.deepEqual(craftFromGrid(torch, 2, RECIPES), { id: 'torch', count: 4 });
   const bad = [stack('stick', 1), stack('stone', 1), null, stack('coal', 1)];
   assert.equal(matchRecipe(bad, 2, RECIPES), null);
@@ -236,4 +236,100 @@ test('voxel and portrait helpers', () => {
   assert.deepEqual(scaffoldTarget({ x: 0.5, y: 3, z: 0.5 }, { x: 1, z: 0 }), { x: 1, y: 2, z: 0 });
   assert.equal(portraitBlocked(400, 800), true);
   assert.equal(portraitBlocked(800, 400), false);
+});
+
+import {
+  recipeLayout, fillRecipeGrid, availableRecipeSets,
+  takeCraftOutput as pcTakeCraftOutput, moveStackToGrid,
+  dragDistribute, swapHands, swapWithOffhand, OFFHAND_SLOT as OFF,
+} from './pawcraft.js';
+
+test('recipe book: layout, ghost on missing, fill one and shift fill all', () => {
+  const inv = createInventory();
+  const grid = Array(4).fill(null);
+  const stick = RECIPES[1];
+  assert.deepEqual(recipeLayout(stick, 2), ['planks', null, 'planks', null]);
+  let r = fillRecipeGrid(inv, grid, 2, stick);
+  assert.equal(r.filled, 0);
+  assert.deepEqual(r.missing, { planks: 2 });
+  assert.deepEqual(r.layout, ['planks', null, 'planks', null]); // ghost
+  assert.ok(grid.every((c) => c === null)); // nothing consumed
+  addItem(inv, 'planks', 10);
+  assert.equal(availableRecipeSets(inv, stick), 5);
+  r = fillRecipeGrid(inv, grid, 2, stick);
+  assert.equal(r.filled, 1);
+  assert.deepEqual(grid[0], stack('planks', 1));
+  assert.deepEqual(grid[2], stack('planks', 1));
+  assert.equal(countItem(inv, 'planks'), 8);
+  // shift click in the book: all available sets back into the grid
+  r = fillRecipeGrid(inv, grid, 2, stick, { all: true });
+  assert.equal(r.filled, 5);
+  assert.deepEqual(grid[0], stack('planks', 5));
+  assert.equal(countItem(inv, 'planks'), 0);
+  // shapeless layout fills left to right
+  assert.deepEqual(recipeLayout(RECIPES[4], 2), ['coal', null, 'stick', null]); // torch: coal over stick
+  assert.equal(recipeLayout(RECIPES[3], 2), null); // pickaxe needs 3x3
+});
+
+test('shift click output crafts at most one full output stack', () => {
+  const inv = createInventory();
+  const grid = [stack('planks', 64), null, stack('planks', 64), null];
+  const r = pcTakeCraftOutput(inv, grid, 2, RECIPES, { shift: true });
+  assert.equal(r.crafted, 16); // 16 crafts x 4 sticks = one stack of 64
+  assert.equal(countItem(inv, 'stick'), 64);
+  assert.deepEqual(grid[0], stack('planks', 48));
+  // normal click goes to cursor and merges
+  const grid2 = [stack('log', 2), null, null, null];
+  let t = pcTakeCraftOutput(inv, grid2, 2, RECIPES, {});
+  assert.deepEqual(t.cursor, stack('planks', 4));
+  t = pcTakeCraftOutput(inv, grid2, 2, RECIPES, { cursor: t.cursor });
+  assert.deepEqual(t.cursor, stack('planks', 8));
+});
+
+test('shift click into crafting grid fills left to right', () => {
+  const inv = createInventory();
+  inv.slots[9] = stack('planks', 10);
+  const grid = Array(9).fill(null);
+  grid[4] = stack('planks', 60);
+  assert.equal(moveStackToGrid(inv, 9, grid), 10);
+  assert.deepEqual(grid[4], stack('planks', 64)); // merge first
+  assert.deepEqual(grid[0], stack('planks', 6)); // then first empty
+  assert.equal(inv.slots[9], null);
+});
+
+test('drag distribute: left divides equally, right places one each', () => {
+  const slots = Array(9).fill(null);
+  slots[1] = stack('dirt', 5); // different item: skipped
+  const refs = [0, 1, 2, 3].map((index) => ({ slots, index, key: 's' + index }));
+  let cursor = dragDistribute(stack('stone', 10), refs, 0);
+  assert.deepEqual(slots[0], stack('stone', 3));
+  assert.deepEqual(slots[2], stack('stone', 3));
+  assert.deepEqual(slots[3], stack('stone', 3));
+  assert.deepEqual(cursor, stack('stone', 1)); // remainder stays on cursor
+  const slots2 = Array(9).fill(null);
+  cursor = dragDistribute(stack('stone', 10),
+    [0, 1, 2].map((index) => ({ slots: slots2, index, key: 't' + index })), 2);
+  assert.deepEqual(slots2.slice(0, 3), [stack('stone', 1), stack('stone', 1), stack('stone', 1)]);
+  assert.deepEqual(cursor, stack('stone', 7));
+});
+
+test('F swap hands and hovered with offhand', () => {
+  const inv = createInventory();
+  inv.slots[0] = stack('sword', 1);
+  inv.slots[OFF] = stack('torch', 12);
+  swapHands(inv);
+  assert.deepEqual(inv.slots[0], stack('torch', 12));
+  assert.deepEqual(inv.slots[OFF], stack('sword', 1));
+  inv.slots[9] = stack('stone', 3);
+  swapWithOffhand(inv, 9);
+  assert.deepEqual(inv.slots[9], stack('sword', 1));
+  assert.deepEqual(inv.slots[OFF], stack('stone', 3));
+});
+
+test('wiki details: filled bucket stacks 1, padded pattern slides', () => {
+  assert.equal(maxStack('water_bucket'), 1);
+  assert.equal(maxStack('bucket'), 16);
+  const recipes = [{ output: { id: 'stick', count: 4 }, pattern: [' X ', ' X '], key: { X: 'planks' } }];
+  const grid = [stack('planks',1),null,null, stack('planks',1),null,null, null,null,null];
+  assert.equal(matchRecipe(grid, 3, recipes).output.id, 'stick');
 });

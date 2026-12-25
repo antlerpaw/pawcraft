@@ -47,7 +47,7 @@ const RECIPES = [
   { output:{id:'stick',count:4}, pattern:['X','X'], key:{X:'planks'} },
   { output:{id:'crafting_table',count:1}, pattern:['XX','XX'], key:{X:'planks'} },
   { output:{id:'pickaxe',count:1}, pattern:['XXX',' S ',' S '], key:{X:'planks',S:'stick'} },
-  { output:{id:'torch',count:4}, shapeless:['coal','stick'] },
+  { output:{id:'torch',count:4}, pattern:['C','S'], key:{C:'coal',S:'stick'} },
 ];
 
 const inventory = createInventory();
