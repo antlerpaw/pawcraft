@@ -1,0 +1,239 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PAWCRAFT_VERSION, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
+  ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS,
+  maxStack, createInventory, addItem, removeItem, countItem,
+  clickSlot, shiftClick, gatherStack, dropSelected, cycleHotbar,
+  matchRecipe, craftFromGrid, createItemEntity, mergeItemEntities,
+  tickItemEntities, pickupItemEntities, blockKey, parseBlockKey,
+  placementTarget, scaffoldTarget, portraitBlocked,
+} from './pawcraft.js';
+
+const RECIPES = [
+  { output: { id: 'planks', count: 4 }, ingredients: ['log'] },
+  { output: { id: 'stick', count: 4 }, pattern: ['X', 'X'], key: { X: 'planks' } },
+  { output: { id: 'crafting_table', count: 1 }, pattern: ['XX', 'XX'], key: { X: 'planks' } },
+  { output: { id: 'pickaxe', count: 1 }, pattern: ['XXX', ' S ', ' S '], key: { X: 'planks', S: 'stick' } },
+  { output: { id: 'torch', count: 4 }, shapeless: ['coal', 'stick'] },
+];
+const stack = (id, count) => ({ id, count });
+
+test('version and constants', () => {
+  assert.equal(PAWCRAFT_VERSION, '0.1.0');
+  assert.equal(PICKUP_DELAY_DROP, 0.5);
+  assert.equal(PICKUP_DELAY_THROW, 2);
+  assert.equal(ITEM_DESPAWN_SECONDS, 300);
+  assert.equal(ITEM_MERGE_RADIUS, 0.75);
+});
+
+test('maxStack 64/16/1 and defs override', () => {
+  assert.equal(maxStack('stone'), 64);
+  assert.equal(maxStack('snowball'), 16);
+  assert.equal(maxStack('ender_pearl'), 16);
+  assert.equal(maxStack('iron_sword'), 1);
+  assert.equal(maxStack('potion'), 1);
+  assert.equal(maxStack('iron', { iron: { maxStack: 16 } }), 16);
+  assert.equal(maxStack('iron', [{ id: 'iron', maxStack: 8 }]), 8);
+});
+
+test('inventory shape: 9 hotbar + 27 main + 4 armor + offhand, empty', () => {
+  const inv = createInventory();
+  assert.equal(inv.slots.length, 41);
+  assert.ok(inv.slots.every((s) => s === null));
+  assert.equal(inv.selected, 0);
+  assert.equal(createInventory(4).selected, 4);
+});
+
+test('addItem merges existing, then hotbar, then main, returns leftover', () => {
+  const inv = createInventory();
+  assert.equal(addItem(inv, 'stone', 70), 0);
+  assert.deepEqual(inv.slots[0], stack('stone', 64));
+  assert.deepEqual(inv.slots[1], stack('stone', 6));
+  assert.equal(addItem(inv, 'stone', 60), 0);
+  assert.deepEqual(inv.slots[1], stack('stone', 64));
+  assert.deepEqual(inv.slots[2], stack('stone', 2));
+  // Fill everything, then leftover comes back.
+  const full = createInventory();
+  assert.equal(addItem(full, 'stone', 36 * 64 + 5), 5);
+  assert.equal(countItem(full, 'stone'), 36 * 64);
+  assert.equal(full.slots[36], null); // armor never auto filled
+  assert.equal(full.slots[40], null); // offhand never auto filled
+});
+
+test('removeItem and countItem', () => {
+  const inv = createInventory();
+  addItem(inv, 'iron', 100);
+  assert.equal(countItem(inv, 'iron'), 100);
+  assert.equal(removeItem(inv, 'iron', 70), 70);
+  assert.equal(countItem(inv, 'iron'), 30);
+  assert.equal(removeItem(inv, 'iron', 999), 30);
+  assert.equal(countItem(inv, 'iron'), 0);
+});
+
+test('clickSlot left: pick whole, place all, merge, swap', () => {
+  const inv = createInventory();
+  inv.slots[0] = stack('stone', 30);
+  let cursor = clickSlot(inv, 0, 0, null);
+  assert.deepEqual(cursor, stack('stone', 30));
+  assert.equal(inv.slots[0], null);
+  cursor = clickSlot(inv, 9, 'left', cursor);
+  assert.equal(cursor, null);
+  assert.deepEqual(inv.slots[9], stack('stone', 30));
+  inv.slots[10] = stack('stone', 50);
+  cursor = clickSlot(inv, 10, 0, stack('stone', 30));
+  assert.deepEqual(inv.slots[10], stack('stone', 64));
+  assert.deepEqual(cursor, stack('stone', 16));
+  cursor = clickSlot(inv, 9, 0, stack('dirt', 5));
+  assert.deepEqual(inv.slots[9], stack('dirt', 5));
+  assert.deepEqual(cursor, stack('stone', 30));
+});
+
+test('clickSlot right: split half odd leaves smaller, place one', () => {
+  const inv = createInventory();
+  inv.slots[0] = stack('stone', 7);
+  let cursor = clickSlot(inv, 0, 2, null);
+  assert.deepEqual(inv.slots[0], stack('stone', 3)); // smaller half stays
+  assert.deepEqual(cursor, stack('stone', 4));
+  cursor = clickSlot(inv, 1, 'right', cursor);
+  assert.deepEqual(inv.slots[1], stack('stone', 1));
+  assert.deepEqual(cursor, stack('stone', 3));
+  cursor = clickSlot(inv, 1, 2, cursor);
+  assert.deepEqual(inv.slots[1], stack('stone', 2));
+  assert.deepEqual(cursor, stack('stone', 2));
+});
+
+test('shiftClick hotbar <-> main', () => {
+  const inv = createInventory();
+  inv.slots[0] = stack('stone', 20);
+  inv.slots[9] = stack('stone', 60);
+  assert.equal(shiftClick(inv, 0), 20);
+  assert.equal(inv.slots[0], null);
+  assert.deepEqual(inv.slots[9], stack('stone', 64));
+  assert.deepEqual(inv.slots[10], stack('stone', 16));
+  assert.equal(shiftClick(inv, 10), 16);
+  assert.deepEqual(inv.slots[0], stack('stone', 16));
+  assert.equal(shiftClick(inv, 5), 0); // empty slot
+});
+
+test('gatherStack double click gathers to full stack', () => {
+  const inv = createInventory();
+  inv.slots[0] = stack('stone', 10);
+  inv.slots[9] = stack('stone', 40);
+  inv.slots[10] = stack('stone', 40);
+  inv.slots[11] = stack('dirt', 40);
+  const cursor = gatherStack(inv, 0, null);
+  assert.deepEqual(cursor, stack('stone', 64));
+  assert.equal(inv.slots[9], null);
+  assert.deepEqual(inv.slots[10], stack('stone', 26));
+  assert.deepEqual(inv.slots[11], stack('dirt', 40));
+});
+
+test('dropSelected Q one, Ctrl+Q whole, wheel wraps', () => {
+  const inv = createInventory(2);
+  inv.slots[2] = stack('stone', 5);
+  assert.deepEqual(dropSelected(inv), stack('stone', 1));
+  assert.deepEqual(inv.slots[2], stack('stone', 4));
+  assert.deepEqual(dropSelected(inv, true), stack('stone', 4));
+  assert.equal(inv.slots[2], null);
+  assert.equal(dropSelected(inv), null);
+  assert.equal(cycleHotbar(inv, 1), 3);
+  inv.selected = 8;
+  assert.equal(cycleHotbar(inv, 1), 0);
+  assert.equal(cycleHotbar(inv, -1), 8);
+});
+
+test('recipes: shapeless, shaped slide, mirror, 2x2 vs 3x3', () => {
+  // log -> 4 planks anywhere in 2x2
+  let grid = [null, null, null, stack('log', 3)];
+  assert.equal(matchRecipe(grid, 2, RECIPES).output.id, 'planks');
+  assert.deepEqual(craftFromGrid(grid, 2, RECIPES), { id: 'planks', count: 4 });
+  assert.deepEqual(grid[3], stack('log', 2));
+  // sticks: vertical pair slid to right column
+  grid = [null, stack('planks', 1), null, stack('planks', 1)];
+  assert.deepEqual(craftFromGrid(grid, 2, RECIPES), { id: 'stick', count: 4 });
+  // crafting table from 4 planks in 2x2
+  grid = [stack('planks', 1), stack('planks', 1), stack('planks', 1), stack('planks', 1)];
+  assert.deepEqual(craftFromGrid(grid, 2, RECIPES), { id: 'crafting_table', count: 1 });
+  // pickaxe needs 3x3, fails in 2x2
+  grid = new Array(4).fill(null);
+  assert.equal(matchRecipe(grid, 2, RECIPES), null);
+  const g3 = [
+    stack('planks', 1), stack('planks', 1), stack('planks', 1),
+    null, stack('stick', 1), null,
+    null, stack('stick', 1), null,
+  ];
+  assert.deepEqual(craftFromGrid(g3, 3, RECIPES), { id: 'pickaxe', count: 1 });
+  assert.ok(g3.every((c) => c === null));
+  // shapeless torch anywhere, wrong extras fail
+  const torch = [stack('stick', 1), null, null, stack('coal', 1)];
+  assert.deepEqual(craftFromGrid(torch, 2, RECIPES), { id: 'torch', count: 4 });
+  const bad = [stack('stick', 1), stack('stone', 1), null, stack('coal', 1)];
+  assert.equal(matchRecipe(bad, 2, RECIPES), null);
+  // mirror: asymmetric shaped recipe matches mirrored
+  const recipes = [{ output: { id: 'hook', count: 1 }, pattern: ['X ', 'XX'], key: { X: 'planks' } }];
+  const mirrored = [null, stack('planks', 1), stack('planks', 1), stack('planks', 1)];
+  assert.equal(matchRecipe(mirrored, 2, recipes).output.id, 'hook');
+});
+
+test('item entities: delays, merge radius and cap, despawn, gravity', () => {
+  const drop = createItemEntity('stone', 10, { x: 0, y: 1, z: 0 });
+  assert.equal(drop.pickupDelay, 0.5);
+  const thrown = createItemEntity('stone', 1, { x: 0, y: 1, z: 0 }, { thrown: true });
+  assert.equal(thrown.pickupDelay, 2);
+
+  const list = [
+    createItemEntity('stone', 60, { x: 0, y: 0, z: 0 }),
+    createItemEntity('stone', 10, { x: 0.5, y: 0, z: 0 }),
+    createItemEntity('stone', 5, { x: 5, y: 0, z: 0 }),
+    createItemEntity('dirt', 5, { x: 0.2, y: 0, z: 0 }),
+  ];
+  mergeItemEntities(list);
+  assert.equal(list.length, 3);
+  assert.equal(list[0].count, 64);
+  assert.equal(list.find((e) => e.pos.x === 0.5).count, 6);
+
+  const falling = [createItemEntity('stone', 1, { x: 0, y: 5, z: 0 })];
+  tickItemEntities(falling, 0.5, { groundY: () => 0 });
+  assert.ok(falling[0].pos.y < 5);
+  assert.equal(falling[0].pickupDelay, 0);
+  tickItemEntities(falling, 2, { groundY: () => 0 });
+  assert.equal(falling[0].pos.y, 0);
+
+  const old = [createItemEntity('stone', 1, { x: 0, y: 0, z: 0 }, { age: 299 })];
+  tickItemEntities(old, 0.5, { gravity: 0 });
+  assert.equal(old.length, 1);
+  tickItemEntities(old, 0.6, { gravity: 0 });
+  assert.equal(old.length, 0); // despawned at 300s
+});
+
+test('pickup: delay blocks, partial when inventory nearly full', () => {
+  const inv = createInventory();
+  const list = [createItemEntity('stone', 10, { x: 0.5, y: 0, z: 0 })];
+  assert.equal(pickupItemEntities(list, { x: 0, y: 0, z: 0 }, inv), 0);
+  tickItemEntities(list, 0.5, { gravity: 0 });
+  assert.equal(pickupItemEntities(list, { x: 0, y: 0, z: 0 }, inv), 10);
+  assert.equal(list.length, 0);
+  assert.equal(countItem(inv, 'stone'), 10);
+
+  const nearlyFull = createInventory();
+  addItem(nearlyFull, 'stone', 36 * 64 - 3);
+  const rest = [createItemEntity('stone', 10, { x: 0, y: 0, z: 0 }, { pickupDelay: 0 })];
+  assert.equal(pickupItemEntities(rest, { x: 0, y: 0, z: 0 }, nearlyFull), 3);
+  assert.equal(rest.length, 1);
+  assert.equal(rest[0].count, 7); // leftover stays in the world
+  // too far away: no pickup
+  assert.equal(pickupItemEntities(rest, { x: 10, y: 0, z: 0 }, createInventory()), 0);
+});
+
+test('voxel and portrait helpers', () => {
+  assert.equal(blockKey(1, 2, 3), '1,2,3');
+  assert.deepEqual(parseBlockKey('-4,5,6'), { x: -4, y: 5, z: 6 });
+  assert.deepEqual(
+    placementTarget({ x: 1, y: 2, z: 3, normal: { x: 0, y: 1, z: 0 } }),
+    { x: 1, y: 3, z: 3 },
+  );
+  assert.deepEqual(scaffoldTarget({ x: 0.5, y: 3, z: 0.5 }, { x: 1, z: 0 }), { x: 1, y: 2, z: 0 });
+  assert.equal(portraitBlocked(400, 800), true);
+  assert.equal(portraitBlocked(800, 400), false);
+});
