@@ -17,6 +17,21 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-25: PawCraft 0.2.1, core 1:1 fixes. removeItem now only
+  touches storage, so armor and offhand are never spent (countItem
+  already did). canFit is tier aware and matches addItem room exactly.
+  Shift click equips armor and shield by id suffix (helmet, chestplate,
+  leggings, boots, shield to offhand), swapping with the piece already
+  worn or held; a game armorSlotFor mapper can add extra ids. clickSlot
+  refuses anything but the matching piece in an armor slot. Shift click
+  crafting output has no artificial one stack cap: it crafts until the
+  grid ingredients or the storage space run out, and a craft whose whole
+  output does not fit is never consumed, so leftover ingredients stay in
+  the grid. The pickup box is consistent: PICKUP_BOX is 1 block
+  horizontal and 1.5 blocks vertical, and pickupItemEntities uses
+  exactly that box. Honest limits: equipment detection is suffix rules
+  plus the optional mapper, not a full item catalog, and the derived
+  games still run the vendored 0.2.0 copies until the next sync.
 - 2026-12-25: PawCraft 0.2.0, Minecraft Wiki audit pass. Recipe book core
   (click fills one set, shift click fills every available set, missing
   materials return a ghost layout), drag distribution (left divides
@@ -74,14 +89,16 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.2.0'` |
+| `PAWCRAFT_VERSION` | `'0.2.1'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
-| `removeItem(inv, id, count)` | Remove up to count, returns removed amount. |
-| `countItem(inv, id)` | Total count across all slots. |
-| `clickSlot(inv, index, button, cursor)` | Left (0): pick whole stack, place all, merge, swap. Right (2): split half (odd leaves smaller half), place one, merge one, swap. Returns new cursor. |
-| `shiftClick(inv, index)` | Move hotbar to main or main to hotbar, armor/offhand to storage. Returns moved count. |
+| `removeItem(inv, id, count)` | Remove up to count from storage only (hotbar, then main), never armor or offhand. Returns removed amount. |
+| `countItem(inv, id)` | Total count in storage only (hotbar plus main), armor and offhand excluded. |
+| `canFit(inv, id, count, meta)` | True when count fits in storage. Tier aware: same id and tier stack room plus empty slots. `meta` may be defs or `{defs, tier}`. |
+| `equipmentSlotFor(id, armorSlotFor)` | Equipment slot by id suffix: helmet 36, chestplate 37, leggings 38, boots 39, shield 40 (offhand), else -1. Optional mapper returns a relative armor slot 0 to 3 for extra ids. |
+| `clickSlot(inv, index, button, cursor, defs, armorSlotFor)` | Left (0): pick whole stack, place all, merge, swap. Right (2): split half (odd leaves smaller half), place one, merge one, swap. Armor slots only accept the matching piece, anything else is refused unchanged. Returns new cursor. |
+| `shiftClick(inv, index, defs, armorSlotFor)` | Armor and shield in storage equip to their slot, swapping with the worn or held piece. Other stacks move hotbar to main or main to hotbar, armor/offhand back to storage. Returns moved count. |
 | `gatherStack(inv, index, cursor)` | Double click gather same id up to a full stack. Returns cursor. |
 | `dropSelected(inv, wholeStack)` | Q drops one, Ctrl+Q the whole stack. Returns dropped stack or null. |
 | `selectSlot(inv, i)` / `cycleHotbar(inv, delta)` | 1-9 keys and mouse wheel selection, wraps. |
@@ -90,7 +107,8 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `createItemEntity(id, count, pos, opts)` | Dropped item. `opts.thrown` sets 2s pickup delay, plain drop 0.5s. |
 | `mergeItemEntities(list, defs)` | Merge same id within 0.75 block, capped at max stack. |
 | `tickItemEntities(list, dt, opts)` | Age, pickup delay countdown, gravity, `groundY(pos)` floor callback, despawn at 300s. `opts.merge` also merges. |
-| `pickupItemEntities(list, playerPos, inv, defs)` | Pick up nearby ready items, partial when full, leftover stays in world. Returns picked count. |
+| `pickupItemEntities(list, playerPos, inv, defs)` | Pick up ready items inside PICKUP_BOX (1 horizontal, 1.5 vertical), partial when full, leftover stays in world. Returns picked count. |
+| `PICKUP_BOX` | `{ horizontal: 1, vertical: 1.5 }`, the exact box pickupItemEntities uses. |
 | `PICKUP_DELAY_DROP` / `PICKUP_DELAY_THROW` | `0.5` / `2` seconds. |
 | `ITEM_DESPAWN_SECONDS` / `ITEM_MERGE_RADIUS` | `300` / `0.75`. |
 | `blockKey` / `parseBlockKey` / `neighbors6` | Voxel map keys and neighbours. |
@@ -100,7 +118,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `createHotbarUI({inventory, iconFor, nameFor, onSelect})` | 9 slot hotbar, 1-9 and wheel. Returns `{el, update, destroy}`. |
 | `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop, armorSlotFor, preview})` | Java layout inventory or crafting table screen, recipe book with search and ghost, drag distribution, shift/right/double click, number/F/Q hover keys. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
 | `fillRecipeGrid(inv, grid, size, recipe, {all})` | Recipe book fill, ghost layout and missing counts when materials are short. |
-| `takeCraftOutput(inv, grid, size, recipes, {shift, cursor})` | Output click; shift crafts at most one full output stack. |
+| `takeCraftOutput(inv, grid, size, recipes, {shift, cursor})` | Output click; shift crafts into storage until ingredients or space run out, no one stack cap, partial output never consumed. |
 | `dragDistribute(cursor, refs, button, defs)` | Left drag equal split, right drag one per slot. |
 | `moveStackToGrid(inv, index, grid, defs, size)` | Shift click a storage stack into the crafting grid. |
 | `swapHands(inv)` / `swapWithOffhand(inv, index)` | F key swaps. |
@@ -126,14 +144,17 @@ Implemented from public wiki descriptions, not from game code or assets:
   and 1 (durability items, filled buckets, potions). Left click whole
   stack, right click split half with odd leaving the smaller half, right
   click places one, shift click hotbar to main, double click gathers,
-  Q drops one, Ctrl+Q drops the stack.
+  Q drops one, Ctrl+Q drops the stack. Shift click equips armor and
+  shield, swapping with the worn or held piece, and armor slots only
+  accept the matching piece. Shift click crafting output crafts until
+  ingredients or space run out. Count and remove only touch storage.
 - Crafting table: https://minecraft.fandom.com/wiki/Crafting_Table
   2x2 crafting in inventory, 3x3 at a table, table crafted from 4 planks.
   Shaped recipes slide and mirror horizontally, shapeless go anywhere.
 - Item entity: https://minecraft.fandom.com/wiki/Item_(entity)
   Pickup delay 0.5s for drops, 2s for player thrown. Same items merge
-  within 0.75 block. Despawn after 300s. Pickup box about 1 block
-  horizontal.
+  within 0.75 block. Despawn after 300s. Pickup box 1 block horizontal
+  and 1.5 blocks vertical from the player position (PICKUP_BOX).
 
 Game specific rules stay in the games: Bedwars permanent armor and death
 downgrades, PawBlock skills, collections, minions, market and bank all sit
@@ -156,7 +177,7 @@ on top of this inventory, they do not replace it.
 
 - 0.1.0: inventory, stacks, click/shift/gather, 2x2 and 3x3 crafting,
   item entities, hotbar and inventory UI, template game.
-- Next: armor equip rules and durability hooks, furnace smelting helper,
+- Next: durability hooks, furnace smelting helper,
   chest/container UI reusing slot clicks, touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.
 - Later: PawLang bindings so derived games can script rules in PawLang.

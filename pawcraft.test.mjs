@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PAWCRAFT_VERSION, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
-  ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS,
+  ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS, PICKUP_BOX,
+  canFit, equipmentSlotFor,
   maxStack, createInventory, addItem, removeItem, countItem,
   clickSlot, shiftClick, gatherStack, dropSelected, cycleHotbar,
   matchRecipe, craftFromGrid, createItemEntity, mergeItemEntities,
@@ -20,7 +21,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.2.0');
+  assert.equal(PAWCRAFT_VERSION, '0.2.1');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -271,13 +272,13 @@ test('recipe book: layout, ghost on missing, fill one and shift fill all', () =>
   assert.equal(recipeLayout(RECIPES[3], 2), null); // pickaxe needs 3x3
 });
 
-test('shift click output crafts at most one full output stack', () => {
+test('shift click output crafts until ingredients run out, no one stack cap', () => {
   const inv = createInventory();
   const grid = [stack('planks', 64), null, stack('planks', 64), null];
   const r = pcTakeCraftOutput(inv, grid, 2, RECIPES, { shift: true });
-  assert.equal(r.crafted, 16); // 16 crafts x 4 sticks = one stack of 64
-  assert.equal(countItem(inv, 'stick'), 64);
-  assert.deepEqual(grid[0], stack('planks', 48));
+  assert.equal(r.crafted, 64); // every set: 64 crafts x 4 sticks, 4 stacks
+  assert.equal(countItem(inv, 'stick'), 256);
+  assert.ok(grid.every((c) => c === null));
   // normal click goes to cursor and merges
   const grid2 = [stack('log', 2), null, null, null];
   let t = pcTakeCraftOutput(inv, grid2, 2, RECIPES, {});
@@ -332,4 +333,149 @@ test('wiki details: filled bucket stacks 1, padded pattern slides', () => {
   const recipes = [{ output: { id: 'stick', count: 4 }, pattern: [' X ', ' X '], key: { X: 'planks' } }];
   const grid = [stack('planks',1),null,null, stack('planks',1),null,null, null,null,null];
   assert.equal(matchRecipe(grid, 3, recipes).output.id, 'stick');
+});
+
+test('removeItem and countItem never spend armor or offhand', () => {
+  const inv = createInventory();
+  addItem(inv, 'iron', 10);
+  inv.slots[37] = stack('iron', 5); // worn slot, same id on purpose
+  inv.slots[40] = stack('iron', 7); // offhand, same id on purpose
+  assert.equal(countItem(inv, 'iron'), 10);
+  assert.equal(removeItem(inv, 'iron', 999), 10); // storage only
+  assert.equal(countItem(inv, 'iron'), 0);
+  assert.deepEqual(inv.slots[37], stack('iron', 5));
+  assert.deepEqual(inv.slots[40], stack('iron', 7));
+});
+
+test('canFit is tier aware and matches addItem room', () => {
+  const inv = createInventory();
+  for (let i = 0; i < 36; i++) inv.slots[i] = { id: 'stone', count: 64, tier: 1 };
+  inv.slots[0] = { id: 'stone', count: 60, tier: 1 }; // 4 room, tier 1 only
+  assert.equal(canFit(inv, 'stone', 4, { tier: 1 }), true);
+  assert.equal(canFit(inv, 'stone', 5, { tier: 1 }), false);
+  assert.equal(canFit(inv, 'stone', 1, { tier: 2 }), false); // wrong tier stack is not room
+  assert.equal(canFit(inv, 'stone', 1, undefined, 2), false); // tier as last argument
+  assert.equal(canFit(inv, 'dirt', 1), false); // no empty slot
+  inv.slots[1] = null;
+  assert.equal(canFit(inv, 'stone', 64, { tier: 2 }), true); // empty slot fits any tier
+  assert.equal(canFit(inv, 'stone', 69, { tier: 2 }), false); // 64 empty + 0 merge room
+  assert.equal(canFit(inv, 'stone', 68, { tier: 1 }), true); // 64 empty + 4 merge room
+});
+
+test('equipmentSlotFor suffix rules and custom mapper', () => {
+  assert.equal(equipmentSlotFor('iron_helmet'), 36);
+  assert.equal(equipmentSlotFor('diamond_chestplate'), 37);
+  assert.equal(equipmentSlotFor('leather_leggings'), 38);
+  assert.equal(equipmentSlotFor('golden_boots'), 39);
+  assert.equal(equipmentSlotFor('shield'), 40);
+  assert.equal(equipmentSlotFor('iron_shield'), 40);
+  assert.equal(equipmentSlotFor('stone'), -1);
+  assert.equal(equipmentSlotFor('helmeted_statue'), -1); // suffix, not substring
+  const mapper = (id) => (id === 'iron_armor' ? 1 : -1);
+  assert.equal(equipmentSlotFor('iron_armor', mapper), 37);
+  assert.equal(equipmentSlotFor('iron_helmet', mapper), 36); // suffix fallback
+});
+
+test('shiftClick equips armor and shield, swapping the worn piece', () => {
+  const inv = createInventory();
+  inv.slots[0] = { id: 'iron_helmet', count: 1, tier: 1 };
+  assert.equal(shiftClick(inv, 0), 1);
+  assert.equal(inv.slots[0], null);
+  assert.deepEqual(inv.slots[36], { id: 'iron_helmet', count: 1, tier: 1 });
+  // Second helmet shift clicked from main swaps with the worn one.
+  inv.slots[9] = { id: 'diamond_helmet', count: 1, tier: 2 };
+  assert.equal(shiftClick(inv, 9), 1);
+  assert.deepEqual(inv.slots[36], { id: 'diamond_helmet', count: 1, tier: 2 });
+  assert.deepEqual(inv.slots[9], { id: 'iron_helmet', count: 1, tier: 1 });
+  // Chestplate, leggings, boots land in their own slots.
+  inv.slots[1] = stack('iron_chestplate', 1);
+  inv.slots[2] = stack('iron_leggings', 1);
+  inv.slots[3] = stack('iron_boots', 1);
+  shiftClick(inv, 1); shiftClick(inv, 2); shiftClick(inv, 3);
+  assert.deepEqual(inv.slots[37], stack('iron_chestplate', 1));
+  assert.deepEqual(inv.slots[38], stack('iron_leggings', 1));
+  assert.deepEqual(inv.slots[39], stack('iron_boots', 1));
+  // Shield equips to offhand, swapping what was held there.
+  inv.slots[40] = stack('torch', 12);
+  inv.slots[10] = stack('shield', 1);
+  assert.equal(shiftClick(inv, 10), 1);
+  assert.deepEqual(inv.slots[40], stack('shield', 1));
+  assert.deepEqual(inv.slots[10], stack('torch', 12));
+  // Shift clicking worn armor unequips it back to storage.
+  assert.equal(shiftClick(inv, 39), 1);
+  assert.equal(inv.slots[39], null);
+  assert.equal(countItem(inv, 'iron_boots'), 1);
+  // Custom mapper id equips too.
+  const mapper = (id) => (id === 'iron_armor' ? 1 : -1);
+  inv.slots[11] = stack('iron_armor', 1);
+  assert.equal(shiftClick(inv, 11, undefined, mapper), 1);
+  assert.deepEqual(inv.slots[37], stack('iron_armor', 1));
+  assert.deepEqual(inv.slots[11], stack('iron_chestplate', 1)); // swapped out
+});
+
+test('clickSlot armor slots only accept the matching piece', () => {
+  const inv = createInventory();
+  // Wrong item into an empty armor slot: refused, nothing changes.
+  let cursor = clickSlot(inv, 36, 0, stack('dirt', 5));
+  assert.deepEqual(cursor, stack('dirt', 5));
+  assert.equal(inv.slots[36], null);
+  // Helmet into the chestplate slot: refused.
+  cursor = clickSlot(inv, 37, 0, stack('iron_helmet', 1));
+  assert.deepEqual(cursor, stack('iron_helmet', 1));
+  assert.equal(inv.slots[37], null);
+  // Shield into an armor slot: refused. Into the offhand: fine.
+  cursor = clickSlot(inv, 36, 0, stack('shield', 1));
+  assert.deepEqual(cursor, stack('shield', 1));
+  assert.equal(clickSlot(inv, 40, 0, cursor), null);
+  assert.deepEqual(inv.slots[40], stack('shield', 1));
+  // Matching piece goes in, and swaps with the worn piece.
+  assert.equal(clickSlot(inv, 36, 0, stack('iron_helmet', 1)), null);
+  cursor = clickSlot(inv, 36, 0, stack('diamond_helmet', 1));
+  assert.deepEqual(inv.slots[36], stack('diamond_helmet', 1));
+  assert.deepEqual(cursor, stack('iron_helmet', 1));
+  // Dirt onto a worn helmet does not swap it out.
+  cursor = clickSlot(inv, 36, 0, stack('dirt', 5));
+  assert.deepEqual(cursor, stack('dirt', 5));
+  assert.deepEqual(inv.slots[36], stack('diamond_helmet', 1));
+  // Picking worn armor up with an empty cursor always works.
+  cursor = clickSlot(inv, 36, 0, null);
+  assert.deepEqual(cursor, stack('diamond_helmet', 1));
+  assert.equal(inv.slots[36], null);
+});
+
+test('shift craft stops at space limit, leftover ingredients stay', () => {
+  const inv = createInventory();
+  for (let i = 0; i < 36; i++) inv.slots[i] = stack('dirt', 64);
+  inv.slots[0] = stack('stick', 60); // room for exactly one craft of 4
+  const grid = [stack('planks', 64), null, stack('planks', 64), null];
+  const r = pcTakeCraftOutput(inv, grid, 2, RECIPES, { shift: true });
+  assert.equal(r.crafted, 1);
+  assert.deepEqual(inv.slots[0], stack('stick', 64));
+  assert.deepEqual(grid[0], stack('planks', 63)); // no partial craft consumed
+  assert.deepEqual(grid[2], stack('planks', 63));
+});
+
+test('shift craft respects output tier when checking space', () => {
+  const recipes = [{ output: { id: 'stick', count: 4, tier: 2 }, ingredients: ['planks'] }];
+  const inv = createInventory();
+  for (let i = 0; i < 36; i++) inv.slots[i] = stack('dirt', 64);
+  inv.slots[0] = { id: 'stick', count: 60, tier: 1 }; // room, but wrong tier
+  const grid = [stack('planks', 10), null, null, null];
+  const r = pcTakeCraftOutput(inv, grid, 2, recipes, { shift: true });
+  assert.equal(r.crafted, 0);
+  assert.deepEqual(grid[0], stack('planks', 10)); // nothing consumed, nothing lost
+});
+
+test('pickup box: PICKUP_BOX matches the vertical and horizontal reach', () => {
+  assert.deepEqual(PICKUP_BOX, { horizontal: 1, vertical: 1.5 });
+  const at = (x, y, z) => [createItemEntity('stone', 1, { x, y, z }, { pickupDelay: 0 })];
+  const player = { x: 0, y: 0, z: 0 };
+  assert.equal(pickupItemEntities(at(1, 0, 0), player, createInventory()), 1);
+  assert.equal(pickupItemEntities(at(1.01, 0, 0), player, createInventory()), 0);
+  assert.equal(pickupItemEntities(at(0, 1.5, 0), player, createInventory()), 1);
+  assert.equal(pickupItemEntities(at(0, 1.51, 0), player, createInventory()), 0);
+  assert.equal(pickupItemEntities(at(0, -1.5, 0), player, createInventory()), 1);
+  assert.equal(pickupItemEntities(at(0, -1.51, 0), player, createInventory()), 0);
+  // Explicit override still works.
+  assert.equal(pickupItemEntities(at(0, 2, 0), player, createInventory(), { vertical: 2 }), 1);
 });
