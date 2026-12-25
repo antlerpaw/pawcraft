@@ -189,7 +189,7 @@ test('item entities: delays, merge radius and cap, despawn, gravity', () => {
     createItemEntity('dirt', 5, { x: 0.2, y: 0, z: 0 }),
   ];
   mergeItemEntities(list);
-  assert.equal(list.length, 3);
+  assert.equal(list.length, 4); // capped merge leaves a remainder entity
   assert.equal(list[0].count, 64);
   assert.equal(list.find((e) => e.pos.x === 0.5).count, 6);
 

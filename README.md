@@ -1,0 +1,146 @@
+# PawCraft
+
+Common Minecraft clone framework for Antler & Paw derived games.
+Hand coded, zero dependencies, no copied Minecraft assets, textures or code.
+Mechanics follow the public wiki descriptions linked below.
+
+Live demo and template: https://antlerpaw.github.io/pawcraft/
+
+Derived games:
+
+- Bedwars: https://antlerpaw.github.io/bedwars/ (repo `antlerpaw/bedwars`)
+- PawBlock (Skyblock): https://antlerpaw.github.io/skyblock/ (repo `antlerpaw/skyblock`)
+
+The point: one shared base so every Minecraft derived game gets a real slot
+inventory, stacking, crafting and dropped item entities instead of preset
+equipment, and a new derived game is mostly world plus rules.
+
+## Quick start: vendored sync model
+
+GitHub Pages is static, so games do not import from this repo at runtime.
+Each game vendors identical copies of the framework files:
+
+- `pawcraft.js` - core logic, single ES module, browser and Node
+- `pawcraft-ui.js` - hotbar and inventory UI helpers
+- `pawcraft.css` - gray bevel slot style (UI also injects a fallback)
+
+This repo is canonical. Vendored copies must stay byte identical. Sync and
+check from a checkout with the game clones next to it:
+
+```sh
+node tools/sync-to-games.mjs           # dry run, prints hashes
+node tools/sync-to-games.mjs --write   # copy into ../bedwars and ../skyblock
+node tools/check-vendored.mjs          # fail if a vendored copy drifted
+```
+
+Then use it:
+
+```js
+import { createInventory, addItem, dropSelected } from './pawcraft.js';
+import { createHotbarUI, createInventoryUI } from './pawcraft-ui.js';
+
+const inventory = createInventory(); // empty, no preset equipment
+addItem(inventory, 'log', 4);
+```
+
+Run tests: `node --test pawcraft.test.mjs`
+
+## Slot layout
+
+41 slots: `0..8` hotbar, `9..35` main inventory (27), `36..39` armor
+(helmet, chestplate, leggings, boots), `40` offhand.
+A stack is `{ id, count, tier? }`, an empty slot is `null`.
+The selected hotbar slot is the hand. Empty slot means fist.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `PAWCRAFT_VERSION` | `'0.1.0'` |
+| `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
+| `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
+| `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
+| `removeItem(inv, id, count)` | Remove up to count, returns removed amount. |
+| `countItem(inv, id)` | Total count across all slots. |
+| `clickSlot(inv, index, button, cursor)` | Left (0): pick whole stack, place all, merge, swap. Right (2): split half (odd leaves smaller half), place one, merge one, swap. Returns new cursor. |
+| `shiftClick(inv, index)` | Move hotbar to main or main to hotbar, armor/offhand to storage. Returns moved count. |
+| `gatherStack(inv, index, cursor)` | Double click gather same id up to a full stack. Returns cursor. |
+| `dropSelected(inv, wholeStack)` | Q drops one, Ctrl+Q the whole stack. Returns dropped stack or null. |
+| `selectSlot(inv, i)` / `cycleHotbar(inv, delta)` | 1-9 keys and mouse wheel selection, wraps. |
+| `matchRecipe(grid, size, recipes)` | First matching recipe or null. Shaped slides and mirrors, shapeless anywhere. |
+| `craftFromGrid(grid, size, recipes)` | Consume one per occupied cell, return output stack or null. |
+| `createItemEntity(id, count, pos, opts)` | Dropped item. `opts.thrown` sets 2s pickup delay, plain drop 0.5s. |
+| `mergeItemEntities(list, defs)` | Merge same id within 0.75 block, capped at max stack. |
+| `tickItemEntities(list, dt, opts)` | Age, pickup delay countdown, gravity, `groundY(pos)` floor callback, despawn at 300s. `opts.merge` also merges. |
+| `pickupItemEntities(list, playerPos, inv, defs)` | Pick up nearby ready items, partial when full, leftover stays in world. Returns picked count. |
+| `PICKUP_DELAY_DROP` / `PICKUP_DELAY_THROW` | `0.5` / `2` seconds. |
+| `ITEM_DESPAWN_SECONDS` / `ITEM_MERGE_RADIUS` | `300` / `0.75`. |
+| `blockKey` / `parseBlockKey` / `neighbors6` | Voxel map keys and neighbours. |
+| `placementTarget(hit)` / `scaffoldTarget(feet, dir)` | Block placement and bridging cells. |
+| `portraitBlocked(w, h)` | True when portrait, show a rotate block. |
+| `createKeyState()` / `pointerLockHelper(el)` | WASD state and pointer lock. |
+| `createHotbarUI({inventory, iconFor, nameFor, onSelect})` | 9 slot hotbar, 1-9 and wheel. Returns `{el, update, destroy}`. |
+| `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop})` | Armor, offhand, crafting 2x2 or 3x3, main, hotbar, cursor, shift/right/double click. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
+
+Recipes:
+
+```js
+const RECIPES = [
+  { output: { id: 'planks', count: 4 }, ingredients: ['log'] },            // shapeless
+  { output: { id: 'stick', count: 4 }, pattern: ['X', 'X'], key: { X: 'planks' } },
+  { output: { id: 'crafting_table', count: 1 }, pattern: ['XX', 'XX'], key: { X: 'planks' } },
+  { output: { id: 'pickaxe', count: 1 }, pattern: ['XXX', ' S ', ' S '], key: { X: 'planks', S: 'stick' } },
+];
+```
+
+## Mechanics and sources
+
+Implemented from public wiki descriptions, not from game code or assets:
+
+- Inventory and stacks: https://minecraft.fandom.com/wiki/Stack
+  4 armor, 27 main, 9 hotbar, 1 offhand. E opens inventory, 1-9 and wheel
+  select hotbar. Stacks of 64, 16 (snowballs, eggs, signs, ender pearls)
+  and 1 (durability items, filled buckets, potions). Left click whole
+  stack, right click split half with odd leaving the smaller half, right
+  click places one, shift click hotbar to main, double click gathers,
+  Q drops one, Ctrl+Q drops the stack.
+- Crafting table: https://minecraft.fandom.com/wiki/Crafting_Table
+  2x2 crafting in inventory, 3x3 at a table, table crafted from 4 planks.
+  Shaped recipes slide and mirror horizontally, shapeless go anywhere.
+- Item entity: https://minecraft.fandom.com/wiki/Item_(entity)
+  Pickup delay 0.5s for drops, 2s for player thrown. Same items merge
+  within 0.75 block. Despawn after 300s. Pickup box about 1 block
+  horizontal.
+
+Game specific rules stay in the games: Bedwars permanent armor and death
+downgrades, PawBlock skills, collections, minions, market and bank all sit
+on top of this inventory, they do not replace it.
+
+## Make a derived game in 15 minutes
+
+1. Copy `template/` into a new repo. It already has an empty hotbar,
+   E inventory, give/drop/pickup and planks/sticks/table crafting.
+2. Vendor `pawcraft.js`, `pawcraft-ui.js`, `pawcraft.css` next to your
+   `index.html` and fix import paths.
+3. Define items (`defs` with `maxStack` where needed), icons, names, recipes.
+4. Build your world and rules. Use `addItem` for shops and loot and check
+   the leftover: full inventory blocks a purchase, it never deletes items.
+5. Spawn drops with `createItemEntity`, tick and pick up every frame.
+6. Enable GitHub Pages, ship, then keep vendored copies in sync with
+   `tools/check-vendored.mjs`.
+
+## Roadmap
+
+- 0.1.0: inventory, stacks, click/shift/gather, 2x2 and 3x3 crafting,
+  item entities, hotbar and inventory UI, template game.
+- Next: armor equip rules and durability hooks, furnace smelting helper,
+  chest/container UI reusing slot clicks, touch controls for inventory,
+  shared voxel chunk helpers once Bedwars and PawBlock agree on a format.
+- Later: PawLang bindings so derived games can script rules in PawLang.
+
+## Rules
+
+- Hand coded and procedural graphics only. No AI generated graphics.
+- No copied Minecraft assets, textures, sounds or code. Mechanics only,
+  from the wiki sources above.
+- Vendored copies stay identical to this canonical repo.

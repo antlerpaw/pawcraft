@@ -579,3 +579,25 @@ export function pointerLockHelper(element) {
     },
   };
 }
+
+// ------------------------------------------------------- compat aliases
+// Names early vendored copies used, kept so games can migrate by syncing.
+export const TICK_SECONDS = 0.05;
+export const PICKUP_DELAY_DROPPED = PICKUP_DELAY_DROP;
+export const PICKUP_DELAY_THROWN = PICKUP_DELAY_THROW;
+export const ITEM_DESPAWN_S = ITEM_DESPAWN_SECONDS;
+export const INVENTORY_SIZE = HOTBAR_SIZE + MAIN_SIZE;
+export const PICKUP_BOX = { horizontal: 1, vertical: 0.5 };
+export function cloneStack(s) { return s ? { ...s } : null; }
+export function hasItemAnywhere(inv, id) { return countItem(inv, id) > 0; }
+export function canFit(inv, id, count = 1, defs) {
+  const cap = maxStack(id, defs);
+  let room = 0;
+  for (let i = 0; i < ARMOR_START; i++) {
+    const s = inv.slots[i];
+    if (!s) room += cap;
+    else if (s.id === id) room += Math.max(0, cap - s.count);
+  }
+  return room >= count;
+}
+export const canAddItem = canFit;

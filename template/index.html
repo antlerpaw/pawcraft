@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawCraft template derived game</title>
+<link rel="stylesheet" href="../pawcraft.css">
+<style>
+  body{margin:0;background:#87bfe8;font:15px system-ui,sans-serif;color:#14202b;overflow:hidden}
+  #scene{position:relative;height:62vh;background:linear-gradient(#87bfe8 55%,#6abe30 55%);border-bottom:4px solid #4a7c2f}
+  #player{position:absolute;width:34px;height:52px;background:#2b6cb0;border:3px solid #173a5e;border-radius:6px;transform:translate(-50%,-100%)}
+  #player::after{content:"";position:absolute;left:6px;top:-22px;width:16px;height:16px;background:#f2c48d;border:3px solid #8a5a2b;border-radius:4px}
+  .drop{position:absolute;transform:translate(-50%,-100%);background:#fff9;border:2px solid #555;border-radius:6px;padding:1px 5px;font-weight:700}
+  #bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;background:#20303d;color:#fff}
+  #bar button{font:600 14px system-ui,sans-serif;padding:6px 10px;border-radius:6px;border:2px solid #111;background:#c6c6c6;cursor:pointer}
+  #hotbarWrap{display:flex;justify-content:center;padding:10px;background:#20303d}
+  #hint{padding:0 12px 10px;background:#20303d;color:#cfe3f2}
+</style>
+</head>
+<body>
+<div id="scene"><div id="player"></div></div>
+<div id="bar">
+  <strong>Give:</strong>
+  <button data-give="log">Log x4</button>
+  <button data-give="stone">Stone x70</button>
+  <button data-give="snowball">Snowball x20</button>
+  <button data-give="iron_sword">Iron sword</button>
+  <button id="tableBtn">Open crafting table (3x3)</button>
+  <span id="status"></span>
+</div>
+<div id="hotbarWrap"></div>
+<div id="hint">WASD or arrows move, walk over drops to pick up. E inventory (2x2 crafting), 1-9 and wheel select, Q drop one, Ctrl+Q drop stack. Craft: log to planks, planks to sticks and crafting table.</div>
+<div class="pc-portrait" id="portrait">Rotate your phone to landscape to play.</div>
+
+<script type="module">
+import {
+  PAWCRAFT_VERSION, createInventory, addItem, dropSelected,
+  createItemEntity, tickItemEntities, pickupItemEntities,
+  mergeItemEntities, portraitBlocked, createKeyState,
+} from '../pawcraft.js';
+import { createHotbarUI, createInventoryUI } from '../pawcraft-ui.js';
+
+const ICONS = { log:'🪵', planks:'🟫', stick:'🥢', crafting_table:'🛠️', stone:'🪨', snowball:'⚪', iron_sword:'🗡️', coal:'⬛', torch:'🔦', pickaxe:'⛏️' };
+const NAMES = { log:'Log', planks:'Planks', stick:'Stick', crafting_table:'Crafting Table', stone:'Stone', snowball:'Snowball', iron_sword:'Iron Sword', coal:'Coal', torch:'Torch', pickaxe:'Pickaxe' };
+const RECIPES = [
+  { output:{id:'planks',count:4}, ingredients:['log'] },
+  { output:{id:'stick',count:4}, pattern:['X','X'], key:{X:'planks'} },
+  { output:{id:'crafting_table',count:1}, pattern:['XX','XX'], key:{X:'planks'} },
+  { output:{id:'pickaxe',count:1}, pattern:['XXX',' S ',' S '], key:{X:'planks',S:'stick'} },
+  { output:{id:'torch',count:4}, shapeless:['coal','stick'] },
+];
+
+const inventory = createInventory();
+const player = { x: 5, y: 0, z: 0 };
+const drops = [];
+const scene = document.getElementById('scene');
+const playerEl = document.getElementById('player');
+const status = document.getElementById('status');
+status.textContent = 'PawCraft ' + PAWCRAFT_VERSION;
+
+function spawnDrop(stack, thrown) {
+  drops.push(createItemEntity(stack.id, stack.count,
+    { x: player.x + (thrown ? 1.2 : 0), y: 0, z: 0 }, { thrown, tier: stack.tier }));
+}
+
+const hotbar = createHotbarUI({
+  inventory, iconFor:(id)=>ICONS[id]||'📦', nameFor:(id)=>NAMES[id]||id,
+});
+document.getElementById('hotbarWrap').appendChild(hotbar.el);
+
+const invUI = createInventoryUI({
+  inventory, iconFor:(id)=>ICONS[id]||'📦', nameFor:(id)=>NAMES[id]||id,
+  craftSize: 2, recipes: RECIPES,
+  onChange: () => hotbar.update(),
+  onDrop: (stack) => spawnDrop(stack, true),
+});
+document.body.appendChild(invUI.el);
+
+document.querySelectorAll('[data-give]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.give;
+    const count = id === 'log' ? 4 : id === 'stone' ? 70 : id === 'snowball' ? 20 : 1;
+    const left = addItem(inventory, id, count);
+    status.textContent = left ? `Inventory full, ${left} did not fit` : `Gave ${count} ${NAMES[id]}`;
+    hotbar.update();
+  });
+});
+document.getElementById('tableBtn').addEventListener('click', () => {
+  invUI.setCraftSize(3);
+  invUI.open();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyQ' && !invUI.isOpen()) {
+    const stack = dropSelected(inventory, e.ctrlKey);
+    if (stack) spawnDrop(stack, true);
+    hotbar.update();
+  }
+  if (e.code === 'KeyE' && !invUI.isOpen()) invUI.setCraftSize(2);
+});
+
+const keys = createKeyState();
+const portrait = document.getElementById('portrait');
+function checkPortrait() {
+  portrait.classList.toggle('pc-open', portraitBlocked());
+}
+window.addEventListener('resize', checkPortrait);
+checkPortrait();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!invUI.isOpen()) {
+    const axis = keys.axis();
+    const arrowX = (keys.down('ArrowRight') ? 1 : 0) - (keys.down('ArrowLeft') ? 1 : 0);
+    player.x = Math.max(0.5, Math.min(19.5, player.x + (axis.x + arrowX) * 5 * dt));
+  }
+  tickItemEntities(drops, dt, { groundY: () => 0, merge: true });
+  const picked = pickupItemEntities(drops, player, inventory);
+  if (picked) { status.textContent = `Picked up ${picked}`; hotbar.update(); }
+  mergeItemEntities(drops);
+  playerEl.style.left = (player.x / 20 * 100) + '%';
+  playerEl.style.top = '92%';
+  scene.querySelectorAll('.drop').forEach((el) => el.remove());
+  for (const d of drops) {
+    const el = document.createElement('div');
+    el.className = 'drop';
+    el.textContent = `${ICONS[d.id] || '📦'} ${d.count}`;
+    el.style.left = (d.pos.x / 20 * 100) + '%';
+    el.style.top = '92%';
+    scene.appendChild(el);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
