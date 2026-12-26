@@ -17,6 +17,17 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-26: PawCraft 0.4.0, container and furnace engine (DAO PawCraft
+  1.0 Stable step). Containers are plain slot grids (chest 27, double
+  chest 54) with merge-first add, count, remove and shift-click style
+  transfers to and from the player inventory; armor and offhand never
+  transfer. The furnace smelts one item per 10 seconds while fuel
+  burns (one coal smelts 8), lights fuel only when an item can
+  actually smelt, loses cook progress when the input is swapped or
+  removed, and stops without eating the input when the output is
+  blocked. Default smelt and fuel tables ship in the engine; games
+  pass their own recipes and fuels to tickFurnace. Tests 44/44.
+  Pex i senis, as DAO law demands.
 - 2026-12-26: PawCraft 0.3.0, common physics, raycast and mining
   helpers (DAO #431). Player body constants are 0.6 wide and 1.8 tall
   with a 1.62 eye height, reach constants are 3.0 survival style and
@@ -105,7 +116,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.3.0'` |
+| `PAWCRAFT_VERSION` | `'0.4.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
@@ -147,6 +158,11 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `dragDistribute(cursor, refs, button, defs)` | Left drag equal split, right drag one per slot. |
 | `moveStackToGrid(inv, index, grid, defs, size)` | Shift click a storage stack into the crafting grid. |
 | `swapHands(inv)` / `swapWithOffhand(inv, index)` | F key swaps. |
+| `createContainer(size)` | Slot grid container, chest 27 or double chest 54. |
+| `containerAdd(c, id, count, meta)` / `containerCount(c, id)` / `containerRemove(c, id, count)` | Merge-first add with leftover, count, remove across stacks. |
+| `transferToContainer(inv, index, c, defs)` / `transferToInventory(c, index, inv, defs)` | Shift-click style stack transfer, partial when the other side is full, armor/offhand excluded. |
+| `createFurnace()` / `tickFurnace(f, dt, {recipes, fuels, defs})` | Smelt one item per 10s while fuel burns; returns `{smelted, lit, burning}`. |
+| `SMELT_RECIPES` / `FUEL_SECONDS` / `smeltRecipeFor(id)` / `fuelSeconds(id)` | Default smelt and fuel tables, overridable per game. |
 
 Recipes:
 
@@ -203,8 +219,9 @@ on top of this inventory, they do not replace it.
 - 0.1.0: inventory, stacks, click/shift/gather, 2x2 and 3x3 crafting,
   item entities, hotbar and inventory UI, template game.
 - 0.3.0: physics, voxel raycast, placement and mining helpers.
-- Next: durability hooks, furnace smelting helper,
-  chest/container UI reusing slot clicks, touch controls for inventory,
+- 0.4.0: container and furnace engine with transfers and smelting.
+- Next: durability hooks, chest/container UI reusing slot clicks,
+  touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.
 - Later: PawLang bindings so derived games can script rules in PawLang.
 

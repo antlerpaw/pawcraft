@@ -13,6 +13,11 @@ import {
   REACH_SURVIVAL, REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
   eyePosition, lookDirection, voxelRaycast, canPlaceBlock, stepPhysics,
   miningSeconds, breakStage, createMiningState, tickMining,
+  CONTAINER_SIZE, DOUBLE_CONTAINER_SIZE, FURNACE_COOK_SECONDS,
+  createContainer, containerAdd, containerCount, containerRemove,
+  transferToContainer, transferToInventory,
+  SMELT_RECIPES, FUEL_SECONDS, smeltRecipeFor, fuelSeconds,
+  createFurnace, tickFurnace,
 } from './pawcraft.js';
 
 const RECIPES = [
@@ -25,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.3.0');
+  assert.equal(PAWCRAFT_VERSION, '0.4.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -569,4 +574,120 @@ test('mining helpers: seconds, crack stage, target switch reset', () => {
   assert.equal(r.done, true);
   assert.equal(st.key, null);
   assert.equal(tickMining(st, null, 1, 2).done, false);
+});
+
+
+// ------------------------------------------------- containers and furnace
+
+test('container shape: chest 27, double chest 54, empty', () => {
+  assert.equal(createContainer().slots.length, CONTAINER_SIZE);
+  assert.equal(createContainer(DOUBLE_CONTAINER_SIZE).slots.length, 54);
+  assert.ok(createContainer().slots.every((s) => s === null));
+});
+
+test('containerAdd merges, caps at maxStack, returns leftover', () => {
+  const c = createContainer(2);
+  assert.equal(containerAdd(c, 'stone', 70), 0);
+  assert.deepEqual(c.slots[0], stack('stone', 64));
+  assert.deepEqual(c.slots[1], stack('stone', 6));
+  assert.equal(containerAdd(c, 'stone', 100), 42);
+  assert.equal(containerCount(c, 'stone'), 128);
+  assert.equal(containerAdd(c, 'snowball', 20), 20); // full, 16-cap never overflows
+});
+
+test('containerRemove takes across stacks', () => {
+  const c = createContainer();
+  containerAdd(c, 'iron', 100);
+  assert.equal(containerRemove(c, 'iron', 70), 70);
+  assert.equal(containerCount(c, 'iron'), 30);
+  assert.equal(containerRemove(c, 'iron', 999), 30);
+  assert.equal(containerCount(c, 'iron'), 0);
+});
+
+test('transfer inventory <-> container moves whole or partial stack', () => {
+  const inv = createInventory();
+  const c = createContainer(1);
+  addItem(inv, 'stone', 64);
+  containerAdd(c, 'stone', 60);
+  assert.equal(transferToContainer(inv, 0, c), 4); // only room for 4
+  assert.deepEqual(inv.slots[0], stack('stone', 60));
+  assert.equal(transferToContainer(inv, 36, c), 0); // armor never transfers
+  const inv2 = createInventory();
+  assert.equal(transferToInventory(c, 0, inv2), 64);
+  assert.equal(c.slots[0], null);
+  assert.equal(countItem(inv2, 'stone'), 64);
+});
+
+test('smelt and fuel tables: coal smelts 8, unknown ids are inert', () => {
+  assert.equal(smeltRecipeFor('raw_iron').output.id, 'iron_ingot');
+  assert.equal(smeltRecipeFor('stone'), null);
+  assert.equal(fuelSeconds('coal'), FURNACE_COOK_SECONDS * 8);
+  assert.equal(fuelSeconds('stone'), 0);
+  assert.ok(SMELT_RECIPES.length >= 8);
+  assert.ok(FUEL_SECONDS.lava_bucket > FUEL_SECONDS.coal);
+});
+
+test('furnace smelts one item per 10s while fuel burns', () => {
+  const f = createFurnace();
+  f.input = stack('raw_iron', 3);
+  f.fuel = stack('coal', 1);
+  let r = tickFurnace(f, 10);
+  assert.equal(r.smelted, 1);
+  assert.equal(r.lit, true);
+  assert.deepEqual(f.output, stack('iron_ingot', 1));
+  assert.equal(f.input.count, 2);
+  assert.equal(f.fuel, null); // coal consumed when lit
+  r = tickFurnace(f, 25);
+  assert.equal(r.smelted, 2);
+  assert.equal(f.input, null);
+  assert.deepEqual(f.output, stack('iron_ingot', 3));
+  assert.equal(f.burnLeft, 45); // 80 - 10 - 25, still burning
+});
+
+test('furnace does not light fuel with nothing smeltable', () => {
+  const f = createFurnace();
+  f.input = stack('stone', 1);
+  f.fuel = stack('coal', 1);
+  const r = tickFurnace(f, 30);
+  assert.equal(r.smelted, 0);
+  assert.equal(r.lit, false);
+  assert.deepEqual(f.fuel, stack('coal', 1));
+  assert.equal(f.burnLeft, 0);
+});
+
+test('furnace blocked output stops cooking, input kept', () => {
+  const f = createFurnace();
+  f.input = stack('raw_iron', 1);
+  f.fuel = stack('coal', 1);
+  f.output = stack('glass', 1);
+  const r = tickFurnace(f, 30);
+  assert.equal(r.smelted, 0);
+  assert.deepEqual(f.input, stack('raw_iron', 1));
+  assert.deepEqual(f.fuel, stack('coal', 1)); // never lit
+});
+
+test('furnace swapping input loses cook progress', () => {
+  const f = createFurnace();
+  f.input = stack('raw_iron', 1);
+  f.fuel = stack('coal', 1);
+  tickFurnace(f, 6);
+  assert.equal(f.cookProgress, 6);
+  f.input = stack('sand', 1);
+  const r = tickFurnace(f, 6);
+  assert.equal(r.smelted, 0); // restarted from zero, needs full 10s
+  assert.equal(f.cookProgress, 6);
+  assert.equal(tickFurnace(f, 4).smelted, 1);
+  assert.deepEqual(f.output, stack('glass', 1));
+});
+
+test('furnace custom recipes and fuels from the game', () => {
+  const f = createFurnace();
+  f.input = stack('paw_ore', 2);
+  f.fuel = stack('ember', 1);
+  const r = tickFurnace(f, 20, {
+    recipes: [{ input: 'paw_ore', output: { id: 'paw_ingot', count: 2 } }],
+    fuels: { ember: 25 },
+  });
+  assert.equal(r.smelted, 2);
+  assert.deepEqual(f.output, stack('paw_ingot', 4));
 });
