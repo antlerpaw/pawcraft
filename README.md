@@ -17,6 +17,22 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-26: PawCraft 0.3.0, common physics, raycast and mining
+  helpers (DAO #431). Player body constants are 0.6 wide and 1.8 tall
+  with a 1.62 eye height, reach constants are 3.0 survival style and
+  4.5 creative style. New exports: playerAABB, blockAABB,
+  aabbIntersects, eyePosition, lookDirection, voxelRaycast (DDA grid
+  traversal returning cell, face normal, distance and hit point),
+  canPlaceBlock (placement face target must be empty and outside the
+  player body), stepPhysics (axis separated voxel collision with
+  gravity, ground detection and wall blocking), miningSeconds,
+  breakStage (crack stage 0 to 9), createMiningState and tickMining
+  (switching target resets progress). Bedwars breaking and Skyblock
+  placing and reach now run on these helpers, and the vendored copies
+  are synced byte identical. Honest limits: this is the shared helper
+  layer, not full 1:1 movement yet. Games still own their render
+  raycast, sprint and sneak speeds, swimming, fall damage and chunk
+  storage, and those move over in later slices.
 - 2026-12-25: PawCraft 0.2.1, core 1:1 fixes. removeItem now only
   touches storage, so armor and offhand are never spent (countItem
   already did). canFit is tier aware and matches addItem room exactly.
@@ -89,7 +105,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.2.1'` |
+| `PAWCRAFT_VERSION` | `'0.3.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
@@ -113,6 +129,15 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `ITEM_DESPAWN_SECONDS` / `ITEM_MERGE_RADIUS` | `300` / `0.75`. |
 | `blockKey` / `parseBlockKey` / `neighbors6` | Voxel map keys and neighbours. |
 | `placementTarget(hit)` / `scaffoldTarget(feet, dir)` | Block placement and bridging cells. |
+| `PLAYER_WIDTH` / `PLAYER_HEIGHT` / `PLAYER_EYE_HEIGHT` | `0.6` / `1.8` / `1.62`. |
+| `REACH_SURVIVAL` / `REACH_CREATIVE` | `3.0` / `4.5` blocks. |
+| `playerAABB(pos)` / `blockAABB(cell)` / `aabbIntersects(a, b)` | Body and block boxes, feet-center body, cell corner block. Touching faces do not intersect. |
+| `eyePosition(pos)` / `lookDirection(yaw, pitch)` | Eye point and unit look vector, yaw 0 faces -Z. |
+| `voxelRaycast(origin, dir, maxDist, isSolid)` | DDA grid traversal. Returns cell, face normal, distance and point, or null past maxDist. |
+| `canPlaceBlock(hit, isSolid, bodyPos)` | Placement target empty and outside the player body. |
+| `stepPhysics(body, dt, isSolid, opts)` | Axis separated voxel collision, gravity, ground and wall blocking. Body is `{pos, vel, onGround}`, pos at feet. |
+| `miningSeconds(hardness, toolSpeed, canHarvest)` / `breakStage(progress)` | Break time and crack stage 0 to 9. |
+| `createMiningState()` / `tickMining(state, key, dt, seconds)` | Mining progress, switching target resets, returns progress, stage and done. |
 | `portraitBlocked(w, h)` | True when portrait, show a rotate block. |
 | `createKeyState()` / `pointerLockHelper(el)` | WASD state and pointer lock. |
 | `createHotbarUI({inventory, iconFor, nameFor, onSelect})` | 9 slot hotbar, 1-9 and wheel. Returns `{el, update, destroy}`. |
@@ -177,6 +202,7 @@ on top of this inventory, they do not replace it.
 
 - 0.1.0: inventory, stacks, click/shift/gather, 2x2 and 3x3 crafting,
   item entities, hotbar and inventory UI, template game.
+- 0.3.0: physics, voxel raycast, placement and mining helpers.
 - Next: durability hooks, furnace smelting helper,
   chest/container UI reusing slot clicks, touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.

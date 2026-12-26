@@ -9,6 +9,10 @@ import {
   matchRecipe, craftFromGrid, createItemEntity, mergeItemEntities,
   tickItemEntities, pickupItemEntities, blockKey, parseBlockKey,
   placementTarget, scaffoldTarget, portraitBlocked,
+  PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_EYE_HEIGHT,
+  REACH_SURVIVAL, REACH_CREATIVE, playerAABB, blockAABB, aabbIntersects,
+  eyePosition, lookDirection, voxelRaycast, canPlaceBlock, stepPhysics,
+  miningSeconds, breakStage, createMiningState, tickMining,
 } from './pawcraft.js';
 
 const RECIPES = [
@@ -21,7 +25,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.2.1');
+  assert.equal(PAWCRAFT_VERSION, '0.3.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -478,4 +482,91 @@ test('pickup box: PICKUP_BOX matches the vertical and horizontal reach', () => {
   assert.equal(pickupItemEntities(at(0, -1.51, 0), player, createInventory()), 0);
   // Explicit override still works.
   assert.equal(pickupItemEntities(at(0, 2, 0), player, createInventory(), { vertical: 2 }), 1);
+});
+
+
+test('physics constants and player AABB 0.6x1.8', () => {
+  assert.equal(PLAYER_WIDTH, 0.6);
+  assert.equal(PLAYER_HEIGHT, 1.8);
+  assert.equal(PLAYER_EYE_HEIGHT, 1.62);
+  assert.equal(REACH_SURVIVAL, 3.0);
+  assert.equal(REACH_CREATIVE, 4.5);
+  const box = playerAABB({ x: 10, y: 64, z: -3 });
+  assert.ok(Math.abs(box.min.x - 9.7) < 1e-9);
+  assert.ok(Math.abs(box.max.x - 10.3) < 1e-9);
+  assert.equal(box.min.y, 64);
+  assert.ok(Math.abs(box.max.y - 65.8) < 1e-9);
+  assert.deepEqual(eyePosition({ x: 0, y: 64, z: 0 }), { x: 0, y: 65.62, z: 0 });
+  assert.equal(aabbIntersects(blockAABB({ x: 0, y: 64, z: 0 }), box), false);
+  assert.equal(aabbIntersects(blockAABB({ x: 10, y: 64, z: -3 }), box), true);
+  // Touching faces do not intersect, so standing on a block is legal.
+  assert.equal(aabbIntersects(blockAABB({ x: 10, y: 63, z: -3 }), box), false);
+});
+
+test('lookDirection yaw pitch unit vector', () => {
+  const fwd = lookDirection(0, 0);
+  assert.ok(Math.abs(fwd.x) < 1e-9 && Math.abs(fwd.z + 1) < 1e-9);
+  const up = lookDirection(0, Math.PI / 2);
+  assert.ok(Math.abs(up.y - 1) < 1e-9);
+  const d = lookDirection(1.1, 0.4);
+  assert.ok(Math.abs(Math.hypot(d.x, d.y, d.z) - 1) < 1e-9);
+});
+
+test('voxelRaycast DDA hit, normal, distance, miss, reach limit', () => {
+  const solid = (x, y, z) => x === 3 && y === 0 && z === 0;
+  const hit = voxelRaycast({ x: 0.5, y: 0.5, z: 0.5 }, { x: 1, y: 0, z: 0 }, REACH_CREATIVE, solid);
+  assert.deepEqual({ x: hit.x, y: hit.y, z: hit.z }, { x: 3, y: 0, z: 0 });
+  assert.deepEqual(hit.normal, { x: -1, y: 0, z: 0 });
+  assert.ok(Math.abs(hit.distance - 2.5) < 1e-9);
+  assert.deepEqual(placementTarget(hit), { x: 2, y: 0, z: 0 });
+  assert.equal(voxelRaycast({ x: 0.5, y: 0.5, z: 0.5 }, { x: 1, y: 0, z: 0 }, REACH_SURVIVAL - 1, solid), null);
+  assert.equal(voxelRaycast({ x: 0.5, y: 0.5, z: 0.5 }, { x: 0, y: 1, z: 0 }, 4.5, solid), null);
+  const down = voxelRaycast({ x: 0.5, y: 3.5, z: 0.5 }, { x: 0, y: -1, z: 0 }, 4.5,
+    (x, y, z) => y === 0);
+  assert.deepEqual(down.normal, { x: 0, y: 1, z: 0 });
+  assert.equal(down.y, 0);
+  const inside = voxelRaycast({ x: 3.2, y: 0.5, z: 0.5 }, { x: 1, y: 0, z: 0 }, 4.5, solid);
+  assert.equal(inside.distance, 0);
+});
+
+test('canPlaceBlock refuses occupied cell and player body', () => {
+  const hit = { x: 3, y: 0, z: 0, normal: { x: -1, y: 0, z: 0 } };
+  assert.equal(canPlaceBlock(hit, () => false, { x: 0.5, y: 0, z: 0.5 }), true);
+  assert.equal(canPlaceBlock(hit, (x) => x === 2, null), false);
+  assert.equal(canPlaceBlock(hit, () => false, { x: 2.5, y: 0, z: 0.5 }), false);
+  assert.equal(canPlaceBlock(null, () => false, null), false);
+});
+
+test('stepPhysics falls, lands on ground, walls block sideways', () => {
+  const floor = (x, y, z) => y < 0;
+  const body = { pos: { x: 0.5, y: 2, z: 0.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
+  for (let i = 0; i < 60 && !body.onGround; i++) stepPhysics(body, 1 / 60, floor);
+  assert.equal(body.onGround, true);
+  assert.equal(body.pos.y, 0);
+  assert.equal(body.vel.y, 0);
+  const wall = (x, y, z) => y < 0 || x >= 2;
+  const runner = { pos: { x: 0.5, y: 0, z: 0.5 }, vel: { x: 4, y: 0, z: 0 }, onGround: false };
+  for (let i = 0; i < 60; i++) { runner.vel.x = 4; stepPhysics(runner, 1 / 60, wall); }
+  assert.ok(runner.pos.x <= 2 - PLAYER_WIDTH / 2 + 1e-9);
+  assert.equal(runner.pos.y, 0);
+});
+
+test('mining helpers: seconds, crack stage, target switch reset', () => {
+  assert.equal(miningSeconds(0), 0);
+  assert.ok(Math.abs(miningSeconds(1.5, 1, true) - 2.25) < 1e-9);
+  assert.ok(miningSeconds(1.5, 1, false) > miningSeconds(1.5, 1, true));
+  assert.ok(miningSeconds(1.5, 6, true) < miningSeconds(1.5, 1, true));
+  assert.equal(breakStage(0), -1);
+  assert.equal(breakStage(0.05), 0);
+  assert.equal(breakStage(0.95), 9);
+  const st = createMiningState();
+  let r = tickMining(st, '1,2,3', 0.5, 2);
+  assert.equal(r.done, false);
+  assert.ok(Math.abs(r.progress - 0.25) < 1e-9);
+  r = tickMining(st, '9,9,9', 0.5, 2); // switching target resets
+  assert.ok(Math.abs(r.progress - 0.25) < 1e-9);
+  r = tickMining(st, '9,9,9', 2, 2);
+  assert.equal(r.done, true);
+  assert.equal(st.key, null);
+  assert.equal(tickMining(st, null, 1, 2).done, false);
 });
