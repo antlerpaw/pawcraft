@@ -23,7 +23,7 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
-  <div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
+  <div id="demoVillager"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <span id="status"></span></p>
   <div class="cards">
     <div class="card"><h3>Template game</h3><p>Empty hotbar, E inventory, drop and pickup, crafting planks, sticks and table.</p><a href="template/">Play the template</a></div>
@@ -38,8 +38,13 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower } from './pawcraft.js';
-import { createHotbarUI, createHudUI } from './pawcraft-ui.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade } from './pawcraft.js';
+import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound } from './pawcraft-ui.js';
+const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
+const tradeUI = createTradingUI({ villager, iconFor: (id) => id === 'emerald' ? '💚' : '📦',
+  nameFor: (id) => id.replaceAll('_', ' '),
+  onTrade: (idx) => { villagerTrade(villager, idx); villagerHmmSound('trade'); } });
+document.getElementById('demoVillager').appendChild(tradeUI.el);
 const inventory = createInventory();
 const hotbar = createHotbarUI({ inventory, iconFor: () => '🪵', nameFor: (id) => id });
 document.getElementById('demoHotbar').appendChild(hotbar.el);

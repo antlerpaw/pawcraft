@@ -50,12 +50,29 @@ and wired into a game, not only present as core helpers.
   entities or break fragile blocks.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing has no stand timing,
-  fuel or splash/lingering areas. Trading has no villager AI,
-  professions, gossip or curing discounts.
+  fuel or splash/lingering areas. Villager offer pools are a representative subset, not every wiki trade.
 - Fluids have no source creation rules, lava/water interaction or
   swimming physics in games. Fire has no block burn table in games.
   Weather has no rain rendering or lightning. Portals do not link
   dimensions. Mob spawning has no pack, biome or despawn rules.
 - UI: HUD, hotbar, inventory, crafting, container and furnace
-  screens exist in PawCraft UI. Enchanting, brewing, trading,
-  anvil, beacon and cartography screens are not built yet.
+  screens exist in PawCraft UI. Enchanting, brewing, anvil, beacon and cartography screens are not built yet. Trading screen built in 0.6.0.
+
+## Villagers 0.6.0, wiki sources
+- https://minecraft.wiki/w/Villager https://minecraft.wiki/w/Trading
+  https://minecraft.wiki/w/Gossip https://minecraft.wiki/w/Raid
+  https://minecraft.wiki/w/Wandering_Trader
+- Done: thirteen professions with workstations, nitwit, unemployed,
+  levels novice to master XP 0/10/70/150/250, badges stone iron gold
+  emerald diamond, offer pools, stock lock, restock twice per day,
+  demand, gossip reputation and sharing, cure discount, Hero discount
+  30 to 55 percent, breeding 12 food points plus free bed, cooldown
+  6000 ticks, baby growth 24000 ticks, schedule, golem helper, zombie
+  conversion by difficulty, cure weakness plus golden apple 3600 to
+  6000 ticks, raid waves 3/5/7, wandering trader two llamas, design
+  big nose unibrow robe profession plus biome arms crossed badge,
+  trading UI, hmm synth.
+- Gaps: villager AI pathfinding, bed and workstation claiming in
+  world, panic, meeting point, raid spawning in games, full wiki
+  trade catalog with random ranges. Blocks, items, biomes, structures
+  catalogs remain per game subsets.

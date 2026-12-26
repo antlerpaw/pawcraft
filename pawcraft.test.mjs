@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.5.0');
+  assert.equal(PAWCRAFT_VERSION, '0.6.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -795,4 +795,104 @@ test('0.5.0 redstone piston sticky hopper observer quasi', () => {
   rsSet(q, 1, 1, 0, 'dust');
   rsSet(q, 1, 0, 0, 'piston', { facing: 'east' });
   rsTick(q, 2); assert.equal(rsGet(q, 1, 0, 0).extended, true);
+});
+
+import {
+  createVillager, villagerClaimWorkstation, villagerLoseWorkstation,
+  villagerTrade, villagerRestock, villagerOfferPrice, villagerGossip,
+  villagerShareGossip, villagerReputation, villagerFeed, villagerBreed,
+  villagerCanBreed, tickVillager, villagerSchedule, villageCanSummonGolem,
+  villagerZombieConvert, villagerCure, raidWaves, heroDiscount,
+  createWanderingTrader, villagerDesign, villagerBadge, VILLAGER_PROFESSIONS,
+} from './pawcraft.js';
+
+test('0.6.0 villager professions workstations nitwit', () => {
+  assert.equal(PAWCRAFT_VERSION, '0.6.0');
+  assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
+  const v = createVillager();
+  assert.equal(villagerClaimWorkstation(v, 'composter'), true);
+  assert.equal(v.profession, 'farmer');
+  assert.ok(v.offers.length > 5);
+  assert.equal(villagerLoseWorkstation(v), true);
+  assert.equal(v.profession, 'none');
+  const n = createVillager({ profession: 'nitwit' });
+  assert.equal(villagerClaimWorkstation(n, 'lectern'), false);
+  const baby = createVillager({ baby: true });
+  assert.equal(villagerClaimWorkstation(baby, 'lectern'), false);
+});
+
+test('0.6.0 villager trading levels restock demand', () => {
+  const v = createVillager({ profession: 'librarian' });
+  const breadIdx = v.offers.findIndex((o) => o.level === 5);
+  assert.equal(villagerTrade(v, breadIdx), null); // master locked at novice
+  const idx = v.offers.findIndex((o) => o.give === 'bookshelf');
+  const first = villagerTrade(v, idx);
+  assert.equal(first.give, 'bookshelf');
+  assert.equal(v.traded, true);
+  assert.equal(villagerLoseWorkstation(v), false); // locked after trade
+  v.offers[idx].uses = v.offers[idx].maxUses;
+  assert.equal(villagerTrade(v, idx), null);
+  assert.equal(villagerRestock(v, 1), true);
+  assert.equal(v.offers[idx].uses, 0);
+  assert.equal(villagerRestock(v, 1), true);
+  assert.equal(villagerRestock(v, 1), false); // twice per day max
+  assert.equal(villagerRestock(v, 2), true);
+  const rich = createVillager({ profession: 'farmer', xp: 250 });
+  assert.equal(rich.level, 5);
+  assert.equal(villagerBadge(rich), 'diamond');
+});
+
+test('0.6.0 villager gossip cure hero prices', () => {
+  const v = createVillager({ profession: 'farmer' });
+  const offer = { level: 1, cost: 20, give: 'x', giveCount: 1, maxUses: 12, uses: 0, demand: 0 };
+  assert.equal(villagerOfferPrice(v, offer), 20);
+  villagerGossip(v, 'player', 'major_negative', 10);
+  assert.ok(villagerOfferPrice(v, offer) > 20);
+  const v2 = createVillager({ profession: 'farmer' });
+  villagerGossip(v2, 'player', 'major_positive', 20);
+  assert.ok(villagerOfferPrice(v2, offer) < 20);
+  assert.ok(villagerOfferPrice(v2, offer, { heroLevel: 5 }) <=
+    villagerOfferPrice(v2, offer, { heroLevel: 1 }));
+  assert.equal(Math.round(heroDiscount(1) * 100), 30);
+  assert.equal(Math.round(heroDiscount(5) * 100), 55);
+  const other = createVillager({ profession: 'farmer' });
+  villagerShareGossip(v2, other, 'player');
+  assert.ok(villagerReputation(other, 'player') > 0);
+});
+
+test('0.6.0 villager breeding baby golem schedule', () => {
+  const a = createVillager({ profession: 'farmer' });
+  const b = createVillager();
+  assert.equal(villagerFeed(a, 'bread', 3), true);
+  assert.equal(villagerFeed(b, 'carrot', 12), true);
+  assert.equal(villagerCanBreed(a, b, 0), false); // no free bed
+  const baby = villagerBreed(a, b, 1, () => 0.9);
+  assert.ok(baby && baby.baby);
+  assert.equal(villagerBreed(a, b, 1), null); // cooldown
+  assert.equal(tickVillager(baby, 24000), 'grew_up');
+  assert.equal(villagerSchedule(3000), 'work');
+  assert.equal(villagerSchedule(10000), 'gather');
+  assert.equal(villagerSchedule(15000), 'sleep');
+  const village = [a, b, createVillager()].map((v) => ({ ...v, sleptRecently: true }));
+  assert.equal(villageCanSummonGolem(village), true);
+});
+
+test('0.6.0 villager zombie cure raid wandering design', () => {
+  const v = createVillager({ profession: 'cleric' });
+  assert.equal(villagerZombieConvert(v, 'hard', () => 0.1), true);
+  assert.equal(v.zombie, true);
+  assert.equal(villagerCure(v, {}), null);
+  const cured = villagerCure(v, { weakness: true, goldenApple: true, rng: () => 0 });
+  assert.equal(cured.cureTicks, 3600);
+  assert.equal(v.zombie, false);
+  assert.equal(raidWaves('easy'), 3);
+  assert.equal(raidWaves('hard', 2), 8);
+  const wt = createWanderingTrader();
+  assert.equal(wt.llamas, 2);
+  assert.ok(wt.offers.length >= 5);
+  const d = villagerDesign(createVillager({ profession: 'farmer', biome: 'desert' }));
+  assert.equal(d.nose, 'big');
+  assert.equal(d.unibrow, true);
+  assert.equal(d.arms, 'crossed');
+  assert.equal(d.hat, 'straw');
 });

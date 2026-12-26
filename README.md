@@ -17,6 +17,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-26: PawCraft 0.6.0, villager NPC slice (DAO PawCraft 1.0
+  Stable step, Jan: NPC like Minecraft villager, copy design,
+  everything). Villager core following https://minecraft.wiki/w/Villager
+  https://minecraft.wiki/w/Trading https://minecraft.wiki/w/Gossip
+  https://minecraft.wiki/w/Raid and
+  https://minecraft.wiki/w/Wandering_Trader with factual numbers only,
+  own names and hand drawn design, no copied assets, code or text.
+  Thirteen professions with workstations, nitwit and unemployed,
+  trading levels novice to master with XP totals 0/10/70/150/250 and
+  stone/iron/gold/emerald/diamond badges, offer pools per profession,
+  stock lock, restock at most twice per day at the workstation, demand
+  price moves, gossip reputation, cure discount, Hero of the Village
+  discount 30 to 55 percent, breeding with 12 food points and a free
+  bed, baby growth 24000 ticks, schedule work/gather/sleep, iron golem
+  summon helper, zombie conversion by difficulty and curing with
+  weakness plus golden apple, raid waves 3/5/7, wandering trader with
+  two llamas. Design descriptor and trading UI: big nose, unibrow,
+  robe by profession over biome robe, arms crossed, level badge,
+  trading screen layout with XP bar, head shake and nod animation,
+  hmm sound synth with no samples. Bedwars ITEM SHOP and TEAM UPGRADES
+  and Skyblock Merchant, Banker, Market Broker and Guide Pawa are
+  wired to villager professions. Tests 55/55. Checklist and honest
+  gaps: docs/mechanics-checklist.md. Full 1:1 is not claimed yet.
+
 - 2026-12-26: PawCraft 0.5.0, survival and redstone slice (DAO
   PawCraft 1.0 Stable step). Java movement speeds, fall damage,
   durability, shield and axe disable, chunk store, shared pick
