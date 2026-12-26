@@ -17,6 +17,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-26: PawCraft 0.5.0, survival and redstone slice (DAO
+  PawCraft 1.0 Stable step). Java movement speeds, fall damage,
+  durability, shield and axe disable, chunk store, shared pick
+  raycast, health, hunger, saturation, exhaustion, eating, regen,
+  starvation, breath, XP curve and enchanting level costs, armor
+  points and toughness, status effects, brewing graph, trading
+  basics, day cycle, weather helper, mob spawn rules, tool tiers,
+  block hardness and blast table, fluid flow, fire, TNT, beds and
+  portals. Redstone engine: power 0-15, dust decay, strong and
+  weak power, repeater delay and locking, comparator compare and
+  subtract with container reading, torch inversion and burnout,
+  pistons, observers, hoppers, dispensers, droppers, note blocks,
+  lamps, doors, trapdoors, rails, quasi-connectivity. HUD UI with
+  hearts, hunger drumsticks, armor icons, breath bubbles, XP bar
+  and crosshair, own hand drawn pixel shapes. Tests 50/50.
+  Checklist and honest gaps: docs/mechanics-checklist.md.
+  Full 1:1 is not claimed yet.
+
 - 2026-12-26: PawCraft 0.4.0, container and furnace engine (DAO PawCraft
   1.0 Stable step). Containers are plain slot grids (chest 27, double
   chest 54) with merge-first add, count, remove and shift-click style

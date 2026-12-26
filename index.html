@@ -23,7 +23,7 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
-  <div id="demoHotbar"></div>
+  <div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <span id="status"></span></p>
   <div class="cards">
     <div class="card"><h3>Template game</h3><p>Empty hotbar, E inventory, drop and pickup, crafting planks, sticks and table.</p><a href="template/">Play the template</a></div>
@@ -38,12 +38,26 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem } from './pawcraft.js';
-import { createHotbarUI } from './pawcraft-ui.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower } from './pawcraft.js';
+import { createHotbarUI, createHudUI } from './pawcraft-ui.js';
 const inventory = createInventory();
 const hotbar = createHotbarUI({ inventory, iconFor: () => '🪵', nameFor: (id) => id });
 document.getElementById('demoHotbar').appendChild(hotbar.el);
 document.getElementById('status').textContent = 'PawCraft ' + PAWCRAFT_VERSION;
+const stats = createPlayerStats({ health: 17, hunger: 14, xp: 315 });
+document.getElementById('demoHud').appendChild(createHudUI({ stats, armorPoints: 15 }).el);
+const rs = createRedstone();
+rsSet(rs, 0, 0, 0, 'lever', { on: true });
+for (let x = 1; x <= 5; x++) rsSet(rs, x, 0, 0, 'dust');
+rsSet(rs, 6, 0, 0, 'repeater', { facing: 'east', delay: 2 });
+rsSet(rs, 7, 0, 0, 'lamp');
+function drawRs() { rsTick(rs, 8);
+  document.getElementById('rsGrid').textContent = 'lever ' + (rsGet(rs,0,0,0).on ? 'ON ' : 'OFF') +
+    ' dust ' + [1,2,3,4,5].map(x => rsPower(rs,x,0,0)).join(' ') +
+    ' repeater lamp ' + (rsGet(rs,7,0,0).powered ? 'LIT' : 'dark');
+  document.getElementById('rsStatus').textContent = 'redstone demo tick ' + rs.tick; }
+drawRs();
+document.getElementById('leverBtn').addEventListener('click', () => { const l = rsGet(rs,0,0,0); l.on = !l.on; drawRs(); });
 document.getElementById('giveBtn').addEventListener('click', () => {
   addItem(inventory, 'log', 1);
   hotbar.update();

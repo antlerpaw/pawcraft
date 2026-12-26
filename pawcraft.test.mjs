@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.4.0');
+  assert.equal(PAWCRAFT_VERSION, '0.5.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -690,4 +690,109 @@ test('furnace custom recipes and fuels from the game', () => {
   });
   assert.equal(r.smelted, 2);
   assert.deepEqual(f.output, stack('paw_ingot', 4));
+});
+
+// PawCraft 0.5.0 survival, hunger, XP, redstone
+import { movementSpeed, fallDamage, damageDurability, shieldBlock, createChunkStore,
+  createPlayerStats, eatFood, addExhaustion, canSprint, tickSurvival, xpForLevel,
+  xpToNextLevel, levelFromXp, addXp, spendLevels, splitXpOrbs, enchantingOffers,
+  armorReducedDamage, applyEffect, brewPotion, createTrade, doTrade, timeOfDay,
+  canMobSpawn, canHarvest, fluidFlow, explosionDamage, portalFrameValid,
+  createRedstone, rsSet, rsGet, rsTick, rsPower, containerSignal } from './pawcraft.js';
+
+test('0.5.0 movement, fall, durability, shield, chunks', () => {
+  assert.equal(movementSpeed({}), 4.317);
+  assert.equal(movementSpeed({ sprint: true }), 5.612);
+  assert.ok(movementSpeed({ sneaking: true }) < 1.3);
+  assert.equal(fallDamage(3), 0); assert.equal(fallDamage(4), 1); assert.equal(fallDamage(10), 7);
+  const pick = { id: 'iron_pickaxe', tier: 'iron', count: 1 };
+  assert.equal(damageDurability(pick, 10).left, 240);
+  assert.equal(shieldBlock(8, { blocking: true }).damage, 0);
+  assert.equal(shieldBlock(8, { blocking: true, axe: true }).disabledSeconds, 5);
+  const store = createChunkStore(); store.set(17, 64, -1, 'stone');
+  assert.equal(store.get(17, 64, -1), 'stone'); assert.equal(store.chunkCount(), 1);
+});
+
+test('0.5.0 hunger saturation exhaustion regen starvation', () => {
+  const s = createPlayerStats(); s.hunger = 10; s.saturation = 0;
+  assert.equal(eatFood(s, 'bread'), true); assert.equal(s.hunger, 15); assert.equal(s.saturation, 6);
+  addExhaustion(s, 4); assert.equal(s.saturation, 5);
+  s.hunger = 6; assert.equal(canSprint(s), false);
+  s.hunger = 18; s.saturation = 0; s.health = 10; tickSurvival(s, 4);
+  assert.equal(s.health, 11);
+  s.hunger = 0; s.health = 5; tickSurvival(s, 4); assert.equal(s.health, 4);
+  const b = createPlayerStats(); tickSurvival(b, 16, { underwater: true });
+  assert.ok(b.health < 20);
+});
+
+test('0.5.0 xp curve levels enchanting orbs', () => {
+  assert.equal(xpForLevel(30), 1395); assert.equal(xpToNextLevel(0), 7);
+  assert.equal(xpToNextLevel(16), 42); assert.equal(xpToNextLevel(31), 121);
+  const s = createPlayerStats(); const r = addXp(s, 1395);
+  assert.equal(r.level, 30); assert.equal(spendLevels(s, 3), true);
+  assert.equal(levelFromXp(s.xp).level, 27);
+  assert.equal(splitXpOrbs(100).reduce((a,b)=>a+b,0), 100);
+  assert.equal(enchantingOffers(30, 15, () => 0.5)[2].costLevels, 3);
+});
+
+test('0.5.0 armor effects brewing trading world helpers', () => {
+  assert.ok(armorReducedDamage(10, 20, 8) < 3.01);
+  const s = createPlayerStats(); s.health = 10; applyEffect(s, 'regeneration', 10, 0);
+  tickSurvival(s, 2.5); assert.ok(s.health > 10);
+  assert.equal(brewPotion('water', 'nether_wart'), 'awkward');
+  assert.equal(brewPotion('awkward', 'sugar'), 'swiftness');
+  const trade = createTrade({ cost: 5, give: 'bread' }); assert.equal(doTrade(trade).give, 'bread');
+  assert.equal(timeOfDay(13000).phase, 'night');
+  assert.equal(canMobSpawn({ hostile: true, light: 15 }), false);
+  assert.equal(canHarvest('obsidian', 'iron'), false);
+  assert.equal(canHarvest('obsidian', 'diamond'), true);
+  assert.ok(fluidFlow(new Map([['0,64,0', 0]])).size > 1);
+  assert.ok(explosionDamage(1) > explosionDamage(5));
+  assert.equal(portalFrameValid(2, 3), true);
+});
+
+test('0.5.0 redstone dust decay repeater delay lock comparator torch', () => {
+  const w = createRedstone();
+  rsSet(w, 0, 0, 0, 'lever', { on: true });
+  for (let x = 1; x <= 16; x++) rsSet(w, x, 0, 0, 'dust');
+  assert.equal(rsPower(w, 1, 0, 0), 15);
+  assert.equal(rsPower(w, 15, 0, 0), 1);
+  assert.equal(rsPower(w, 16, 0, 0), 0);
+  const w2 = createRedstone();
+  rsSet(w2, 0, 0, 0, 'lever', { on: true });
+  rsSet(w2, 1, 0, 0, 'repeater', { facing: 'east', delay: 4 });
+  rsSet(w2, 2, 0, 0, 'lamp');
+  rsTick(w2, 4); assert.equal(rsGet(w2, 2, 0, 0).powered, false);
+  rsTick(w2, 6); assert.equal(rsGet(w2, 2, 0, 0).powered, true);
+  const w3 = createRedstone();
+  rsSet(w3, 0, 0, 0, 'container', { container: { slots: [{ id: 'stone', count: 64 }] } });
+  rsSet(w3, 1, 0, 0, 'comparator', { facing: 'east', mode: 'subtract' });
+  rsSet(w3, 2, 0, 0, 'dust');
+  assert.equal(containerSignal({ slots: [{ id: 'stone', count: 64 }] }), 15);
+  rsTick(w3, 4); assert.equal(rsPower(w3, 2, 0, 0), 15);
+  const w4 = createRedstone();
+  rsSet(w4, 0, 0, 0, 'solid');
+  rsSet(w4, 1, 0, 0, 'torch', { facing: 'east' });
+  rsSet(w4, 2, 0, 0, 'dust');
+  rsTick(w4, 4); assert.equal(rsPower(w4, 2, 0, 0), 15);
+});
+
+test('0.5.0 redstone piston sticky hopper observer quasi', () => {
+  const w = createRedstone();
+  rsSet(w, 0, 0, 0, 'lever', { on: true });
+  rsSet(w, 1, 0, 0, 'sticky_piston', { facing: 'east' });
+  rsSet(w, 2, 0, 0, 'solid');
+  rsTick(w, 2); assert.equal(rsGet(w, 1, 0, 0).extended, true);
+  assert.ok(rsGet(w, 3, 0, 0));
+  rsGet(w, 0, 0, 0).on = false; rsTick(w, 2);
+  assert.ok(rsGet(w, 2, 0, 0));
+  const h = createRedstone();
+  rsSet(h, 0, 1, 0, 'hopper', { facing: 'down', items: ['apple'] });
+  rsSet(h, 0, 0, 0, 'container', { items: [] });
+  rsTick(h, 2); assert.deepEqual(rsGet(h, 0, 0, 0).items, ['apple']);
+  const q = createRedstone();
+  rsSet(q, 0, 1, 0, 'lever', { on: true });
+  rsSet(q, 1, 1, 0, 'dust');
+  rsSet(q, 1, 0, 0, 'piston', { facing: 'east' });
+  rsTick(q, 2); assert.equal(rsGet(q, 1, 0, 0).extended, true);
 });
