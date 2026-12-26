@@ -896,3 +896,53 @@ test('0.6.0 villager zombie cure raid wandering design', () => {
   assert.equal(d.arms, 'crossed');
   assert.equal(d.hat, 'straw');
 });
+
+import {
+  containerRows, furnaceShiftTarget, clickFurnaceSlot, shiftClickToFurnace,
+} from './pawcraft-ui.js';
+
+test('container/furnace screens: pure routing helpers (#576 step 2)', () => {
+  assert.equal(containerRows(27), 3);
+  assert.equal(containerRows(54), 6);
+  assert.equal(containerRows(1), 1);
+  const f = createFurnace();
+  assert.equal(furnaceShiftTarget(stack('raw_iron', 3), f), 'input');
+  assert.equal(furnaceShiftTarget(stack('coal', 3), f), 'fuel');
+  assert.equal(furnaceShiftTarget(stack('dirt', 3), f), null);
+  assert.equal(furnaceShiftTarget(null, f), null);
+  // Input occupied by another smeltable: second kind has nowhere to go.
+  f.input = stack('sand', 1);
+  assert.equal(furnaceShiftTarget(stack('raw_iron', 3), f), null);
+  assert.equal(furnaceShiftTarget(stack('sand', 3), f), 'input');
+  // Log is both smeltable (charcoal) and fuel: input wins, documented.
+  f.input = null;
+  assert.equal(furnaceShiftTarget(stack('log', 3), f), 'input');
+});
+
+test('container/furnace screens: shift-click and output take-only', () => {
+  const inv = createInventory();
+  addItem(inv, 'raw_iron', 70);
+  addItem(inv, 'coal', 10);
+  addItem(inv, 'dirt', 5);
+  const f = createFurnace();
+  assert.equal(shiftClickToFurnace(inv, 0, f), 64);
+  assert.equal(f.input.count, 64);
+  assert.equal(shiftClickToFurnace(inv, 1, f), 0); // input full at 64, rest stays
+  assert.equal(shiftClickToFurnace(inv, 2, f), 10);
+  assert.equal(f.fuel.id, 'coal');
+  assert.equal(shiftClickToFurnace(inv, 3, f), 0); // dirt stays
+  // Output: take-only.
+  f.output = stack('iron_ingot', 5);
+  assert.deepEqual(clickFurnaceSlot(f, 'output', 0, stack('dirt', 1)), stack('dirt', 1));
+  assert.equal(f.output.count, 5);
+  const held = clickFurnaceSlot(f, 'output', 0, null);
+  assert.equal(held.count, 5);
+  assert.equal(f.output, null);
+  assert.deepEqual(clickFurnaceSlot(f, 'output', 0, stack('iron_ingot', 2)),
+    stack('iron_ingot', 2)); // cannot place back into empty output
+  // Input slot behaves like a normal slot, right click halves.
+  f.input = stack('raw_iron', 7);
+  const half = clickFurnaceSlot(f, 'input', 2, null);
+  assert.equal(half.count, 4);
+  assert.equal(f.input.count, 3);
+});

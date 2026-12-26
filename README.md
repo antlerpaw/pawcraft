@@ -205,6 +205,8 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `transferToContainer(inv, index, c, defs)` / `transferToInventory(c, index, inv, defs)` | Shift-click style stack transfer, partial when the other side is full, armor/offhand excluded. |
 | `createFurnace()` / `tickFurnace(f, dt, {recipes, fuels, defs})` | Smelt one item per 10s while fuel burns; returns `{smelted, lit, burning}`. |
 | `SMELT_RECIPES` / `FUEL_SECONDS` / `smeltRecipeFor(id)` / `fuelSeconds(id)` | Default smelt and fuel tables, overridable per game. |
+| `createContainerUI({container, inventory, iconFor, nameFor, title, onChange, onDrop, defs})` | Chest screen (27 or 54) over the player inventory: cursor clicks, right-click half/one, shift-click whole-stack transfers both ways, Esc and 48px close button, cursor returns on close. |
+| `createFurnaceUI({furnace, inventory, iconFor, nameFor, title, recipes, fuels, onChange, onDrop, defs})` | Furnace screen: input over fuel with flame meter, cook arrow, take-only output, shift-click routes smeltables to input and fuel to fuel. Game ticks with `tickFurnace` and calls `update()`. |
 
 Recipes:
 
@@ -262,7 +264,9 @@ on top of this inventory, they do not replace it.
   item entities, hotbar and inventory UI, template game.
 - 0.3.0: physics, voxel raycast, placement and mining helpers.
 - 0.4.0: container and furnace engine with transfers and smelting.
-- Next: durability hooks, chest/container UI reusing slot clicks,
+- Container and furnace screens in `pawcraft-ui.js` (DAO #576 step 2),
+  demo buttons on the PawCraft page, vendored to both games.
+- Next: durability hooks, wiring chest/furnace screens into the games,
   touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.
 - Later: PawLang bindings so derived games can script rules in PawLang.

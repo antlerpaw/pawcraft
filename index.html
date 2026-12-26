@@ -24,7 +24,7 @@
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
   <div id="demoVillager"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
-  <p><button id="giveBtn">Give log</button> <span id="status"></span></p>
+  <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
   <div class="cards">
     <div class="card"><h3>Template game</h3><p>Empty hotbar, E inventory, drop and pickup, crafting planks, sticks and table.</p><a href="template/">Play the template</a></div>
     <div class="card"><h3>Bedwars</h3><p>Derived game: bed defense arena.</p><a href="https://antlerpaw.github.io/bedwars/">Play Bedwars</a></div>
@@ -38,8 +38,8 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade } from './pawcraft.js';
-import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound } from './pawcraft-ui.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace } from './pawcraft.js';
+import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => id === 'emerald' ? '💚' : '📦',
   nameFor: (id) => id.replaceAll('_', ' '),
@@ -67,6 +67,29 @@ document.getElementById('giveBtn').addEventListener('click', () => {
   addItem(inventory, 'log', 1);
   hotbar.update();
 });
+// Container + furnace screen demo (DAO #576 step 2). Icons are emoji
+// text, hand picked, zero AI graphics.
+const ICONS = { log: '🪵', raw_iron: '🪨', coal: '⚫', cobblestone: '🧱',
+  iron_ingot: '🔩', stone: '🗿', sand: '🏖️', glass: '🪟', planks: '🟫' };
+const iconFor = (id) => ICONS[id] || '📦';
+const nameFor = (id) => id.replaceAll('_', ' ');
+addItem(inventory, 'raw_iron', 12);
+addItem(inventory, 'coal', 4);
+addItem(inventory, 'cobblestone', 20);
+const chest = createContainer();
+containerAdd(chest, 'sand', 32);
+containerAdd(chest, 'planks', 48);
+const chestUI = createContainerUI({ container: chest, inventory, iconFor, nameFor,
+  onChange: () => hotbar.update() });
+document.body.appendChild(chestUI.el);
+document.getElementById('chestBtn').addEventListener('click', () => chestUI.open());
+const furnace = createFurnace();
+const furnaceUI = createFurnaceUI({ furnace, inventory, iconFor, nameFor,
+  onChange: () => hotbar.update() });
+document.body.appendChild(furnaceUI.el);
+document.getElementById('furnaceBtn').addEventListener('click', () => furnaceUI.open());
+setInterval(() => { tickFurnace(furnace, 0.25); if (furnaceUI.isOpen()) furnaceUI.update(); }, 250);
+hotbar.update();
 </script>
 </body>
 </html>
