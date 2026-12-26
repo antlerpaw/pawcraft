@@ -1,3 +1,5 @@
+**English** · [Polski](README.pl.md)
+
 # PawCraft
 
 Common Minecraft clone framework for Antler & Paw derived games.
