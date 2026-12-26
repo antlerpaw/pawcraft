@@ -158,7 +158,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.4.0'` |
+| `PAWCRAFT_VERSION` | `'0.7.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
@@ -266,7 +266,10 @@ on top of this inventory, they do not replace it.
 - 0.4.0: container and furnace engine with transfers and smelting.
 - Container and furnace screens in `pawcraft-ui.js` (DAO #576 step 2),
   demo buttons on the PawCraft page, vendored to both games.
-- Next: durability hooks, wiring chest/furnace screens into the games,
+- 0.7.0: durability hooks (`useHeldItem` wears/breaks the held stack,
+  `blockWithOffhand` blocks only with a real offhand shield, 336 pool,
+  axe disable 5 s, broken shield empties the offhand), DAO #576 step 3.
+- Next: wiring chest/furnace screens into the games,
   touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.
 - Later: PawLang bindings so derived games can script rules in PawLang.

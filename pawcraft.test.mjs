@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.6.0');
+  assert.equal(PAWCRAFT_VERSION, '0.7.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -807,7 +807,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.6.0');
+  assert.equal(PAWCRAFT_VERSION, '0.7.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -945,4 +945,34 @@ test('container/furnace screens: shift-click and output take-only', () => {
   const half = clickFurnaceSlot(f, 'input', 2, null);
   assert.equal(half.count, 4);
   assert.equal(f.input.count, 3);
+});
+
+import { useHeldItem, blockWithOffhand, SHIELD_DURABILITY, OFFHAND_SLOT } from './pawcraft.js';
+test('0.7.0 durability hooks: useHeldItem wears and breaks, offhand shield blocks', () => {
+  const inv = { slots: Array(41).fill(null) };
+  inv.slots[0] = { id: 'iron_pickaxe', count: 1, tier: 'iron' };
+  let r = useHeldItem(inv, 0, 10);
+  assert.equal(r.broken, false); assert.equal(r.left, 240);
+  r = useHeldItem(inv, 0, 240);
+  assert.equal(r.broken, true); assert.equal(inv.slots[0], null);
+  inv.slots[1] = { id: 'dirt', count: 64 };
+  r = useHeldItem(inv, 1, 5);
+  assert.equal(r.broken, false); assert.equal(inv.slots[1].count, 64);
+  assert.equal(useHeldItem(inv, 2).empty, true);
+  // No shield in offhand: no block even when "blocking".
+  assert.equal(blockWithOffhand(inv, 8, { blocking: true }).damage, 8);
+  inv.slots[OFFHAND_SLOT] = { id: 'shield', count: 1 };
+  r = blockWithOffhand(inv, 8, { blocking: true, now: 100 });
+  assert.equal(r.damage, 0); assert.equal(r.blocked, 8);
+  assert.equal(inv.slots[OFFHAND_SLOT].damage, 9); // floor(8)+1
+  assert.equal(inv.slots[OFFHAND_SLOT].maxDurability, SHIELD_DURABILITY);
+  // Axe disables for 5 s; inside the window the shield does not block.
+  r = blockWithOffhand(inv, 8, { blocking: true, axe: true, now: 100 });
+  assert.equal(r.disabledSeconds, 5);
+  assert.equal(blockWithOffhand(inv, 8, { blocking: true, now: 103 }).damage, 8);
+  assert.equal(blockWithOffhand(inv, 8, { blocking: true, now: 106 }).damage, 0);
+  // Worn shield breaks and empties the offhand.
+  inv.slots[OFFHAND_SLOT].damage = SHIELD_DURABILITY - 2;
+  r = blockWithOffhand(inv, 8, { blocking: true, now: 200 });
+  assert.equal(r.broken, true); assert.equal(inv.slots[OFFHAND_SLOT], null);
 });
