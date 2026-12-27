@@ -19,6 +19,20 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.10.0, fluid contact plus movement in the
+  games. fluidContact and tickFluidInteractions implement the
+  cobblestone generator rules: flowing lava meeting water makes
+  cobblestone and keeps the lava source, water on a lava source
+  makes obsidian, lava flowing down onto water makes stone.
+  tickMovement gained step assist (opts.stepHeight) and is now
+  called by the Bedwars and Skyblock game loops for sprint, sneak
+  with edge guard, swimming where water exists and fall damage.
+  Skyblock has a working cobble generator on the private island.
+  Vendored byte identical to Bedwars and Skyblock. Tests 70/70.
+  Honest gaps: no fluid flow simulation in the games yet (the
+  generator channels are fixed), Bedwars has no water to swim in,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.9.0, movement wiring plus Deep Freeze first
   slice (DAO movement and Deep Freeze votes, 4/4). Movement: sprint on
   Ctrl in createKeyState, tickMovement turns input into velocity for
@@ -184,7 +198,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.9.0'` |
+| `PAWCRAFT_VERSION` | `'0.10.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |

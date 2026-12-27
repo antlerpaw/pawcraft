@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.9.0');
+  assert.equal(PAWCRAFT_VERSION, '0.10.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -807,7 +807,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.9.0');
+  assert.equal(PAWCRAFT_VERSION, '0.10.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1166,4 +1166,67 @@ test('0.9.0 deep freeze: ice ball, brewing, frostbite, conversions', () => {
   assert.equal(tickColdConversion(z, { underwater: true }, 30), 'zombie');
   const husk = { type: 'husk', convertTicks: 0 };
   assert.equal(tickColdConversion(husk, { inPowderSnow: true }, 30), 'zombie');
+});
+
+import { fluidContact, tickFluidInteractions } from './pawcraft.js';
+
+test('0.10.0 fluid: cobble, obsidian and stone contact rules', () => {
+  // Flowing lava meets water: cobblestone, the generator rule.
+  assert.equal(fluidContact({ type: 'lava', source: false }, 'water'), 'cobblestone');
+  assert.equal(fluidContact('water', { type: 'lava', source: false }), 'cobblestone');
+  // Water onto a lava source: obsidian, source is consumed.
+  assert.equal(fluidContact({ type: 'lava', source: true }, 'water'), 'obsidian');
+  assert.equal(fluidContact({ type: 'lava', source: true }, 'water', { fromAbove: true }), 'obsidian');
+  // Lava flowing down onto water from above: stone.
+  assert.equal(fluidContact('water', { type: 'lava', source: false }, { fromAbove: true }), 'stone');
+  // Same fluid never reacts.
+  assert.equal(fluidContact('water', 'water'), null);
+  assert.equal(fluidContact('lava', 'lava'), null);
+});
+
+test('0.10.0 fluid: generator tick keeps the lava source, reflows after mining', () => {
+  // Classic generator row: lava source, flowing lava, water source.
+  const cells = new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: false }],
+    [blockKey(2, 0, 0), { type: 'water', source: true }],
+  ]);
+  let r = tickFluidInteractions(cells);
+  assert.deepEqual(r.formed, [{ x: 1, y: 0, z: 0, id: 'cobblestone', rule: 'flowing-lava-meets-water' }]);
+  assert.equal(r.cells.get(blockKey(0, 0, 0)).source, true); // source kept
+  assert.equal(r.cells.has(blockKey(1, 0, 0)), false); // cobble mined away
+  // Lava reflows into the empty cell and forms cobble again.
+  r.cells.set(blockKey(1, 0, 0), { type: 'lava', source: false });
+  r = tickFluidInteractions(r.cells);
+  assert.equal(r.formed[0].id, 'cobblestone');
+  // Water directly on the source is obsidian, lava above water is stone.
+  const obs = tickFluidInteractions(new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }],
+    [blockKey(1, 0, 0), { type: 'water', source: false }],
+  ]));
+  assert.equal(obs.formed[0].id, 'obsidian');
+  const stone = tickFluidInteractions(new Map([
+    [blockKey(0, 1, 0), { type: 'lava', source: false }],
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]));
+  assert.deepEqual(stone.formed, [{ x: 0, y: 0, z: 0, id: 'stone', rule: 'lava-from-above-on-water' }]);
+});
+
+test('0.10.0 movement: step assist climbs one block, wall still blocks', () => {
+  const ledge = (x, y, z) => y < 0 || (z < 0 && y < 1);
+  const b = bodyAt(0.5, 0, 0.6);
+  for (let i = 0; i < 20; i++)
+    tickMovement(b, { z: -1 }, 0.05, ledge, { stepHeight: 1.02 });
+  assert.ok(b.pos.z < -0.5 && b.pos.y >= 0.99, `stepped up to y=${b.pos.y} z=${b.pos.z}`);
+  const wall = (x, y, z) => y < 0 || (z < 0 && y < 3);
+  const w = bodyAt(0.5, 0, 0.6);
+  for (let i = 0; i < 20; i++)
+    tickMovement(w, { z: -1 }, 0.05, wall, { stepHeight: 1.02 });
+  assert.ok(w.pos.z > -0.2 && w.pos.y === 0, `wall held at z=${w.pos.z}`);
+});
+
+test('0.10.0 movement: external knockback velocity adds to input', () => {
+  const b = bodyAt();
+  tickMovement(b, {}, 0.1, flatGround, { externalVel: { x: 6.5, z: 0 } });
+  assert.ok(b.pos.x > 1.1, `knocked to x=${b.pos.x}`);
 });
