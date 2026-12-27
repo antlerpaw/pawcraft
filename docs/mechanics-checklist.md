@@ -37,9 +37,11 @@ and wired into a game, not only present as core helpers.
   quasi-connectivity for pistons/dispensers/droppers (Java model).
 
 ## Remaining, honest gaps
-- Game wiring: Bedwars and Skyblock still own render raycast,
-  sprint/sneak input, swimming, chunk rendering and mob AI. Core
-  helpers are vendored and re-exported, full in-game use is staged.
+- Game wiring: Bedwars and Skyblock still own render raycast, chunk
+  rendering and mob AI. Sprint, sneak, swimming and fall damage now
+  have one shared tickMovement in core (0.9.0), vendored byte
+  identical, but the games still need to call it in their own loops
+  instead of their local speed constants.
 - Hypixel rules differ: Bedwars hunger does not drain in matches,
   Skyblock hunger and XP are custom. Core hunger/XP is vanilla
   model, games opt in per mode.
@@ -76,3 +78,15 @@ and wired into a game, not only present as core helpers.
   world, panic, meeting point, raid spawning in games, full wiki
   trade catalog with random ranges. Blocks, items, biomes, structures
   catalogs remain per game subsets.
+
+## Movement and Deep Freeze 0.9.0, wiki sources
+- https://minecraft.wiki/w/Fourth_Drop_2026
+  https://Minecraft.wiki/w/Freezing
+- Done: Ctrl sprint key, tickMovement sprint, sneak with edge guard
+  and eye height, swimming sink and swim up and sprint swim, fall
+  damage on landing. Freezing effect ramp, damage, leather and fire
+  nullify, immunities, 5x vulnerable, powder snow source, ice ball,
+  Potion of Freezing brewing, frostbite descriptor, melee, drops and
+  cold conversions, frost HUD. Per item status and remaining gaps:
+  docs/deep-freeze-checklist.md (4 done core, 3 partial, 12 missing,
+  1 N/A of 20).

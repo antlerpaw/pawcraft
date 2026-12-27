@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.8.0');
+  assert.equal(PAWCRAFT_VERSION, '0.9.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -807,7 +807,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.8.0');
+  assert.equal(PAWCRAFT_VERSION, '0.9.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1010,4 +1010,160 @@ test('0.8.0 hand drawn pixel icons: tools, armor, food, tiers, fallback', () => 
   assert.equal(drawItemIcon(g, 'iron_sword', 32), true);
   assert.ok(painted.length > 40 && painted.every(([, , w, h]) => w === 2 && h === 2));
   assert.equal(drawItemIcon(g, 'wool', 32), false);
+});
+
+import { tickMovement, tickEffects, createKeyState, freezingProgress, freezingJumpMultiplier,
+  isFreezingImmune, throwIceBall, iceBallDamage, ICE_BALL,
+  createFrostbite, frostbiteMelee, frostbiteDrops, tickColdConversion,
+  FREEZING_POTION_SECONDS, SPEED_WALK, SPEED_SPRINT, SPEED_SNEAK, SPEED_SWIM,
+} from './pawcraft.js';
+
+const flatGround = (x, y, z) => y < 0;
+function bodyAt(x = 0.5, y = 0, z = 0.5) {
+  return { pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, onGround: true };
+}
+
+test('0.9.0 movement: sprint key, speed, hunger rule, exhaustion', () => {
+  const ks = createKeyState(null);
+  ks.keys.add('ControlLeft'); ks.keys.add('KeyW'); ks.keys.add('ShiftLeft');
+  assert.equal(ks.axis().sprint, true);
+  assert.equal(ks.axis().sneak, true);
+  const stats = createPlayerStats();
+  const b = bodyAt();
+  let r = tickMovement(b, { z: -1, sprint: true }, 0.1, flatGround, { stats });
+  assert.equal(r.sprinting, true);
+  assert.equal(r.speed, SPEED_SPRINT);
+  assert.ok(b.pos.z < 0.5 - 0.5); // moved forward about 0.56 blocks
+  assert.ok(stats.exhaustion > 0);
+  stats.hunger = 6;
+  r = tickMovement(bodyAt(), { z: -1, sprint: true }, 0.1, flatGround, { stats });
+  assert.equal(r.sprinting, false);
+  assert.equal(r.speed, SPEED_WALK);
+});
+
+test('0.9.0 movement: sneak speed, eye height, edge guard', () => {
+  const b = bodyAt();
+  const r = tickMovement(b, { z: -1, sneak: true }, 0.1, flatGround, {});
+  assert.equal(r.sneaking, true);
+  assert.equal(r.speed, SPEED_SNEAK);
+  assert.equal(r.eyeHeight, 1.27);
+  // Platform only under z >= 0: sneaking forward must not walk off.
+  const platform = (x, y, z) => y < 0 && z >= 0;
+  const edge = bodyAt(0.5, 0, 0.35);
+  for (let i = 0; i < 30; i++)
+    tickMovement(edge, { z: -1, sneak: true }, 0.05, platform, {});
+  assert.ok(edge.pos.z > 0, `edge guard held at z=${edge.pos.z}`);
+  assert.equal(edge.pos.y, 0);
+  // Without sneak the same walk falls off the edge.
+  const walker = bodyAt(0.5, 0, 0.35);
+  for (let i = 0; i < 30; i++)
+    tickMovement(walker, { z: -1 }, 0.05, platform, {});
+  assert.ok(walker.pos.y < 0);
+});
+
+test('0.9.0 movement: swimming sink, swim up, sprint swim, no fall damage', () => {
+  const b = bodyAt(0.5, 5, 0.5); b.onGround = false; b.peakY = 20;
+  let r = tickMovement(b, { z: -1 }, 0.1, () => false, { inWater: true });
+  assert.equal(r.speed, SPEED_SWIM);
+  assert.equal(r.fallDamage, 0);
+  const up = bodyAt(0.5, 5, 0.5); up.onGround = false;
+  for (let i = 0; i < 10; i++)
+    tickMovement(up, { jump: true }, 0.05, () => false, { inWater: true });
+  assert.ok(up.pos.y > 5, `swam up to ${up.pos.y}`);
+  const sink = bodyAt(0.5, 5, 0.5); sink.onGround = false;
+  for (let i = 0; i < 20; i++)
+    tickMovement(sink, {}, 0.05, () => false, { inWater: true });
+  assert.ok(sink.pos.y < 5 && sink.vel.y >= -1.7);
+  r = tickMovement(bodyAt(), { z: -1, sprint: true }, 0.1, flatGround,
+    { inWater: true });
+  assert.equal(r.swimming, true);
+  assert.equal(r.speed, SPEED_SPRINT);
+});
+
+test('0.9.0 movement: fall damage on landing, safe fall, feather falling', () => {
+  const drop = (height, opts = {}) => {
+    const b = bodyAt(0.5, height, 0.5); b.onGround = false; b.peakY = height;
+    let r = { fallDamage: 0 };
+    for (let i = 0; i < 200 && !b.onGround; i++)
+      r = tickMovement(b, {}, 0.05, flatGround, opts);
+    return r;
+  };
+  assert.equal(drop(3).fallDamage, 0);
+  assert.equal(drop(4).fallDamage, 1);
+  assert.equal(drop(10).fallDamage, 7);
+  assert.equal(drop(10, { featherFalling: 4 }).fallDamage, 3);
+  assert.equal(drop(10, { softLanding: true }).fallDamage, 0);
+});
+
+test('0.9.0 deep freeze: freezing ramp, damage, leather and fire nullify', () => {
+  const s = createPlayerStats();
+  applyEffect(s, 'freezing', 60);
+  tickEffects(s, 3.5);
+  assert.ok(Math.abs(freezingProgress(s) - 0.5) < 0.01);
+  assert.equal(s.health, 20); // no damage during the 7 s ramp
+  assert.ok(freezingJumpMultiplier(s) < 1);
+  tickEffects(s, 3.5);
+  assert.equal(freezingProgress(s), 1);
+  assert.equal(movementSpeed({ freezing: 1 }), SPEED_WALK / 2);
+  tickEffects(s, 2);
+  assert.equal(s.health, 18.5); // 1.5 HP every 2 s after the ramp
+  // Leather nullifies: no more damage, frost fades, effect stays.
+  tickEffects(s, 4, { leatherArmor: true });
+  assert.equal(s.health, 18.5);
+  assert.ok(freezingProgress(s) < 1);
+  assert.ok(s.effects.freezing);
+  // Fire nullifies the same way.
+  const s2 = createPlayerStats(); applyEffect(s2, 'freezing', 60);
+  tickEffects(s2, 20, { onFire: true });
+  assert.equal(s2.health, 20);
+  assert.equal(freezingProgress(s2), 0);
+});
+
+test('0.9.0 deep freeze: immunities, vulnerable 5x, powder snow source', () => {
+  assert.equal(isFreezingImmune('frostbite'), true);
+  assert.equal(isFreezingImmune('zombie'), true);
+  assert.equal(isFreezingImmune('player'), false);
+  const zombie = createPlayerStats({ entityType: 'zombie' });
+  applyEffect(zombie, 'freezing', 60);
+  tickEffects(zombie, 30);
+  assert.equal(zombie.health, 20);
+  const blaze = createPlayerStats({ entityType: 'blaze' });
+  applyEffect(blaze, 'freezing', 60);
+  tickEffects(blaze, 9); // 7 s ramp + 2 s
+  assert.equal(blaze.health, 12.5); // 7.5 HP, five times 1.5
+  const snow = createPlayerStats();
+  tickSurvival(snow, 9, { inPowderSnow: true });
+  assert.equal(snow.health, 18.5);
+});
+
+test('0.9.0 deep freeze: ice ball, brewing, frostbite, conversions', () => {
+  assert.equal(ICE_BALL.stackSize, 16);
+  assert.equal(ICE_BALL.cooldownSeconds, 0);
+  assert.equal(iceBallDamage(0), 0);
+  assert.equal(iceBallDamage(16), 4);
+  assert.ok(iceBallDamage(8) < iceBallDamage(16));
+  const thrown = throwIceBall({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, 16);
+  assert.equal(thrown.damage, 4);
+  assert.equal(thrown.vel.z, -16);
+  assert.equal(brewPotion('awkward', 'ice_ball'), 'freezing');
+  assert.equal(FREEZING_POTION_SECONDS, 45);
+  const fb = createFrostbite({ rng: () => 0.1 });
+  assert.equal(fb.health, 24);
+  assert.equal(fb.ranged, true);
+  const victim = createPlayerStats();
+  const hit = frostbiteMelee(victim, 'hard');
+  assert.equal(hit.damage, 4.5);
+  assert.equal(victim.health, 15.5);
+  assert.equal(victim.effects.freezing.seconds, 3);
+  const drops = frostbiteDrops(() => 0.99, 0);
+  assert.deepEqual(drops, [{ id: 'rotten_flesh', count: 2 },
+    { id: 'ice_ball', count: 3 }]);
+  const z = { type: 'zombie', convertTicks: 0 };
+  assert.equal(tickColdConversion(z, { inPowderSnow: true, leatherArmor: true }, 30), null);
+  assert.equal(tickColdConversion(z, { inPowderSnow: true }, 7), null);
+  assert.equal(z.shaking, true);
+  assert.equal(tickColdConversion(z, { inPowderSnow: true }, 15), 'frostbite');
+  assert.equal(tickColdConversion(z, { underwater: true }, 30), 'zombie');
+  const husk = { type: 'husk', convertTicks: 0 };
+  assert.equal(tickColdConversion(husk, { inPowderSnow: true }, 30), 'zombie');
 });

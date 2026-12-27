@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.9.0, movement wiring plus Deep Freeze first
+  slice (DAO movement and Deep Freeze votes, 4/4). Movement: sprint on
+  Ctrl in createKeyState, tickMovement turns input into velocity for
+  sprint with the hunger rule and exhaustion, sneak at wiki speed with
+  lower eye height and a Bedrock style edge guard, swimming with sink,
+  swim up and sprint swim, and fall damage tracked from the fall peak
+  and applied on landing with feather falling and soft landing hooks.
+  Deep Freeze 26.4 first slice: Freezing effect with the 140 tick ramp
+  to half speed, lower jump, 1.5 HP every 2 seconds after the ramp,
+  leather armor or fire nullifying without removing the effect,
+  immunities for undead, snow golems, polar bears and ender dragons,
+  5x damage for blaze, magma cube and strider, powder snow freezing
+  through tickSurvival, ice ball throw with speed scaled damage capped
+  at 4 and no cooldown, Potion of Freezing in the brewing graph
+  (45 s, lingering 11 s, arrow 5 s), frostbite descriptor with melee
+  Freezing for 3 s, ranged chance, drops, and cold conversion timers.
+  Frost HUD with own hand drawn snowflakes and cyan hearts, live demo
+  on the PawCraft page. Vendored byte identical to Bedwars and
+  Skyblock. Tests 66/66. Checklist: docs/deep-freeze-checklist.md.
+  Honest gaps: no ice caves, block sets, frostbite AI or spawning,
+  jukebox playlists or ice sounds yet, and the derived games still
+  need to call tickMovement in their own loops. Full 1:1 is not
+  claimed yet.
+
 - 2026-12-26: PawCraft 0.6.0, villager NPC slice (DAO PawCraft 1.0
   Stable step, Jan: NPC like Minecraft villager, copy design,
   everything). Villager core following https://minecraft.wiki/w/Villager
@@ -160,7 +184,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.8.0'` |
+| `PAWCRAFT_VERSION` | `'0.9.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |

@@ -8,6 +8,7 @@
 <style>
   body{margin:0;background:#20303d;color:#e8f1f8;font:16px/1.55 system-ui,sans-serif}
   main{max-width:820px;margin:0 auto;padding:40px 20px 60px}
+  @media (max-height:500px){main{padding:10px 14px 30px}h1{font-size:28px}.tag{margin:0}}
   h1{font-size:44px;margin:0 0 4px}
   .tag{color:#9fc3dd;margin-top:0}
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:24px 0}
@@ -23,6 +24,14 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Deep Freeze demo" style="background:#17384d;border:3px solid #7fd4ff;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Deep Freeze slice: Freezing effect</h2>
+    <div id="demoFrostHud"></div>
+    <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
+    <button id="leatherBtn">Wear leather armor: off</button>
+    <span id="frostStatus"></span></p>
+    <p style="margin:0;font-size:14px">PawCraft 0.9.0: sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+  </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
   <div class="cards">
@@ -38,7 +47,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -95,6 +104,38 @@ document.body.appendChild(furnaceUI.el);
 document.getElementById('furnaceBtn').addEventListener('click', () => furnaceUI.open());
 setInterval(() => { tickFurnace(furnace, 0.25); if (furnaceUI.isOpen()) furnaceUI.update(); }, 250);
 hotbar.update();
+// Deep Freeze demo: frostbite hit, leather toggle, live frost HUD.
+const frostStats = createPlayerStats({ health: 20, hunger: 18, xp: 315 });
+const frostHud = createHudUI({ stats: frostStats, armorPoints: 7 });
+document.getElementById('demoFrostHud').appendChild(frostHud.el);
+let leather = false;
+const frostStatus = document.getElementById('frostStatus');
+function drawFrost() {
+  frostHud.update(frostStats);
+  const pct = Math.round(freezingProgress(frostStats) * 100);
+  frostStatus.textContent = ' frost ' + pct + '%, walk speed ' +
+    movementSpeed({ freezing: freezingProgress(frostStats) }).toFixed(2) +
+    ' blocks/s, health ' + Math.max(0, frostStats.health).toFixed(1) +
+    (leather ? ', leather nullifies freezing' : '');
+}
+document.getElementById('freezeBtn').addEventListener('click', () => {
+  frostbiteMelee(frostStats, 'normal');
+  applyEffect(frostStats, 'freezing', 45); // potion length, so the ramp is visible
+  drawFrost();
+});
+document.getElementById('leatherBtn').addEventListener('click', (e) => {
+  leather = !leather;
+  e.target.textContent = 'Wear leather armor: ' + (leather ? 'on' : 'off');
+  drawFrost();
+});
+setInterval(() => { tickSurvival(frostStats, 0.25, { leatherArmor: leather }); drawFrost(); }, 250);
+if (new URLSearchParams(location.search).has('freeze')) {
+  // Deep link for screenshots and testing: fully frozen state at once.
+  frostbiteMelee(frostStats, 'normal');
+  applyEffect(frostStats, 'freezing', 45);
+  frostStats.freezeTicks = 140;
+}
+drawFrost();
 </script>
 <a href="sz.html" aria-label="SZ" style="position:fixed;left:8px;bottom:8px;z-index:99999;background:#111;color:#8f8;border:1px solid #8f8;border-radius:8px;padding:4px 8px;font:14px monospace;text-decoration:none">PL/EN/SZ</a>
 </body>
