@@ -19,6 +19,23 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.31.0, loom use.
+  loomUse plus loomPatterns, LOOM_PATTERNS, LOOM_MAX_LAYERS and
+  BANNER_COLORS (wiki Loom and Banner Pattern pages, Java model):
+  a banner plus one dye plus a chosen pattern adds one layer in the
+  dye colour on top of the layers before it, no experience cost,
+  the banner and one dye consumed when the output is taken, inputs
+  never mutated. The base colour is the banner item itself and
+  never changes in the loom, the name rides along. 32 of the 42
+  patterns need only a dye; 10 need their banner pattern item in
+  the third slot (field masoned and bordure indented joined them
+  in 1.21.2) and that item is never consumed. A loom applies at
+  most 6 layers, the seventh is refused. Live demo on the PawCraft
+  page. Tests 140/140. Honest gaps: no loom screen in PawCraft UI
+  yet, games do not wire a loom into their maps yet, vendored
+  copies in Bedwars and Skyblock still need the sync, full 1:1 is
+  not claimed.
+
 - 2026-12-28: PawCraft 0.30.0, stonecutter use.
   stonecutterUse plus stonecutterOutputs and STONECUTTER_RECIPES
   (38 inputs, wiki Stonecutter page, Java model): one stone-like

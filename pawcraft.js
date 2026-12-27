@@ -1,4 +1,4 @@
-// PawCraft 0.30.0
+// PawCraft 0.31.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.30.0';
+export const PAWCRAFT_VERSION = '0.31.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2345,6 +2345,85 @@ export function stonecutterUse(input, outputId) {
   if (!found) return fail('wrong-output', { outputs });
   return { ok: true, output: { ...found }, outputs, costLevels: 0,
     consumed: { input: 1 } };
+}
+// Loom use (wiki Loom and Banner Pattern pages, Java model): a banner
+// plus one dye plus a chosen pattern adds one layer in the dye colour
+// on top of the layers before it, no experience cost, the banner and
+// one dye are consumed when the output is taken. The base colour is
+// the banner item itself and never changes in the loom. 32 of the 42
+// patterns need only a dye; 10 need their banner pattern item in the
+// third slot (field masoned and bordure indented joined them in
+// 1.21.2) and that item is never consumed. A loom applies at most 6
+// layers, the seventh is refused. Inputs are never mutated.
+export const BANNER_COLORS = ['white', 'orange', 'magenta',
+  'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray',
+  'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
+export const LOOM_MAX_LAYERS = 6;
+export const LOOM_PATTERNS = {
+  stripe_bottom: null, stripe_top: null, stripe_left: null,
+  stripe_right: null, stripe_center: null, stripe_middle: null,
+  stripe_downright: null, stripe_downleft: null, small_stripes: null,
+  cross: null, straight_cross: null, diagonal_left: null,
+  diagonal_right: null, diagonal_up_left: null,
+  diagonal_up_right: null, half_vertical: null,
+  half_vertical_right: null, half_horizontal: null,
+  half_horizontal_bottom: null, square_bottom_left: null,
+  square_bottom_right: null, square_top_left: null,
+  square_top_right: null, triangle_bottom: null, triangle_top: null,
+  triangles_bottom: null, triangles_top: null, circle: null,
+  rhombus: null, border: null, gradient: null, gradient_up: null,
+  bricks: 'field_masoned_banner_pattern',
+  curly_border: 'bordure_indented_banner_pattern',
+  creeper: 'creeper_banner_pattern', skull: 'skull_banner_pattern',
+  flower: 'flower_banner_pattern', mojang: 'mojang_banner_pattern',
+  globe: 'globe_banner_pattern', piglin: 'piglin_banner_pattern',
+  flow: 'flow_banner_pattern', guster: 'guster_banner_pattern',
+};
+const loomLayers = (banner) => Array.isArray(banner?.patterns)
+  ? banner.patterns : [];
+export function loomPatterns(banner, patternItem = null) {
+  const id = String(banner?.id ?? '');
+  if (!BANNER_COLORS.some((c) => id === c + '_banner')) return [];
+  if ((banner.count ?? 1) < 1) return [];
+  if (loomLayers(banner).length >= LOOM_MAX_LAYERS) return [];
+  const item = String(patternItem?.id ?? patternItem ?? '');
+  return Object.entries(LOOM_PATTERNS)
+    .filter(([, need]) => !need || need === item)
+    .map(([pattern, need]) => ({ pattern, patternItem: need }));
+}
+export function loomUse(banner, dye, pattern, patternItem = null) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason,
+    output: null, costLevels: 0,
+    consumed: { banner: 0, dye: 0, patternItem: 0 }, ...extra });
+  if (!banner?.id) return fail('no-banner');
+  if (!BANNER_COLORS.some((c) => banner.id === c + '_banner'))
+    return fail('not-banner');
+  if ((banner.count ?? 1) < 1) return fail('empty-slot');
+  const layers = loomLayers(banner);
+  if (layers.length >= LOOM_MAX_LAYERS)
+    return fail('max-layers', { layers: layers.length });
+  if (!dye?.id) return fail('no-dye');
+  const color = BANNER_COLORS.find((c) => dye.id === c + '_dye');
+  if (!color) return fail('not-dye');
+  if ((dye.count ?? 1) < 1) return fail('empty-slot');
+  const want = String(pattern?.pattern ?? pattern?.id ?? pattern ?? '')
+    .toLowerCase();
+  if (!want) return fail('no-pattern-chosen',
+    { patterns: loomPatterns(banner, patternItem) });
+  if (!(want in LOOM_PATTERNS)) return fail('unknown-pattern',
+    { patterns: loomPatterns(banner, patternItem) });
+  const need = LOOM_PATTERNS[want];
+  const item = String(patternItem?.id ?? patternItem ?? '');
+  if (need && !item) return fail('pattern-item-required',
+    { patternItem: need });
+  if (need && item !== need) return fail('wrong-pattern-item',
+    { patternItem: need });
+  const output = { ...banner, count: 1,
+    patterns: [...layers.map((l) => ({ ...l })),
+      { pattern: want, color }] };
+  return { ok: true, output, layer: { pattern: want, color },
+    layers: output.patterns.length, costLevels: 0,
+    consumed: { banner: 1, dye: 1, patternItem: 0 } };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

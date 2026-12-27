@@ -24,6 +24,15 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Loom demo" style="background:#17384d;border:3px solid #e8b4d8;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Loom demo 0.31.0: banner + dye, 42 patterns, max 6 layers</h2>
+    <canvas id="loomCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="loomStatus"></span>
+    <button id="loomCrossBtn">Add blue cross (dye only)</button>
+    <button id="loomCreeperBtn">Add lime creeper (pattern item)</button>
+    <button id="loomResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: banner plus one dye plus a chosen pattern adds one layer in the dye colour on top, cost 0, banner and dye consumed, pattern item never consumed. 32 of 42 patterns need only a dye, 10 need their banner pattern item, a loom applies at most 6 layers and the base colour never changes. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Stonecutter demo" style="background:#17384d;border:3px solid #a8b6c1;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Stonecutter demo 0.30.0: stone to slabs x2, stairs x1</h2>
     <canvas id="stoneCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -140,7 +149,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.30.0: stonecutter use (38 inputs, slabs x2, stairs walls bricks chiseled polished x1, cost 0, consume 1, wood not cuttable), cartography table use (paper zoom out scale 0 to 4 wiping the drawing, empty map clone x2 same id, glass pane locks a fresh copy, locked zoom refused), enchanting table use (slot cost levels plus lapis, modified level enchantability rolls scaled 0.85 to 1.15, weighted pick, extra chance (modified + 1) / 50 halving, conflicts removed, treasure excluded, book loses one), smithing table use (template + base + addition, cost 0, netherite upgrade keeps enchants name trim penalty damage points, trim pattern plus material cosmetic, same trim no output), grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.31.0: loom use (42 patterns, 32 dye only, 10 pattern item kept, max 6 layers, cost 0, banner+dye consumed), stonecutter use (38 inputs, slabs x2, stairs walls bricks chiseled polished x1, cost 0, consume 1, wood not cuttable), cartography table use (paper zoom out scale 0 to 4 wiping the drawing, empty map clone x2 same id, glass pane locks a fresh copy, locked zoom refused), enchanting table use (slot cost levels plus lapis, modified level enchantability rolls scaled 0.85 to 1.15, weighted pick, extra chance (modified + 1) / 50 halving, conflicts removed, treasure excluded, book loses one), smithing table use (template + base + addition, cost 0, netherite upgrade keeps enchants name trim penalty damage points, trim pattern plus material cosmetic, same trim no output), grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -157,7 +166,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, smithingUse, enchantingTableUse, cartographyUse, mapScaleSize, stonecutterUse, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, smithingUse, enchantingTableUse, cartographyUse, mapScaleSize, stonecutterUse, loomUse, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -584,6 +593,76 @@ document.getElementById('potionResetBtn').addEventListener('click', () => {
 });
 potionDraw('ready: flat look, eye height 1.62, no spread in demo');
 
+
+// Loom demo: banner layers via loomUse.
+let loomBanner;
+const LOOM_HEX = { white: '#f2f2f2', red: '#b02e26', blue: '#3c44aa',
+  lime: '#80c71f' };
+function loomDraw(note) {
+  const c = document.getElementById('loomCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 150);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 122, 640, 28);
+  // Loom frame left, banner right, hand drawn.
+  c.fillStyle = '#8a6a42'; c.fillRect(120, 30, 90, 92);
+  c.fillStyle = '#d8c9a3'; c.fillRect(132, 42, 66, 50);
+  c.strokeStyle = '#b39b6b';
+  for (let x = 138; x < 198; x += 8) { c.beginPath();
+    c.moveTo(x, 42); c.lineTo(x, 92); c.stroke(); }
+  const bx = 400, by = 18, bw = 90, bh = 104;
+  c.fillStyle = '#6f5133'; c.fillRect(bx - 8, by - 6, bw + 16, 8);
+  c.fillStyle = LOOM_HEX.white; c.fillRect(bx, by, bw, bh);
+  for (const l of loomBanner.patterns) {
+    c.fillStyle = LOOM_HEX[l.color] || '#888';
+    if (l.pattern === 'border') { c.fillRect(bx, by, bw, 10);
+      c.fillRect(bx, by + bh - 10, bw, 10);
+      c.fillRect(bx, by, 10, bh); c.fillRect(bx + bw - 10, by, 10, bh); }
+    else if (l.pattern === 'cross') { c.save();
+      c.beginPath(); c.rect(bx, by, bw, bh); c.clip();
+      c.strokeStyle = LOOM_HEX[l.color]; c.lineWidth = 16;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + bw, by + bh);
+      c.moveTo(bx + bw, by); c.lineTo(bx, by + bh); c.stroke();
+      c.restore(); }
+    else if (l.pattern === 'creeper') {
+      c.fillRect(bx + 18, by + 22, 18, 18);
+      c.fillRect(bx + 54, by + 22, 18, 18);
+      c.fillRect(bx + 36, by + 44, 18, 26);
+      c.fillRect(bx + 24, by + 58, 12, 22);
+      c.fillRect(bx + 54, by + 58, 12, 22); }
+    else c.fillRect(bx, by + bh - 30, bw, 30);
+  }
+  c.fillStyle = '#ffd35c'; c.font = '15px monospace';
+  c.fillText('white_banner layers ' + loomBanner.patterns.length +
+    '/6', 230, 20);
+  document.getElementById('loomStatus').textContent = note;
+}
+function loomAct(dye, pattern, item, label) {
+  const r = loomUse(loomBanner, { id: dye, count: 1 }, pattern,
+    item ? { id: item, count: 1 } : null);
+  if (r.ok) loomBanner = r.output;
+  loomDraw(r.ok ? 'done: ' + label + ', cost 0, consumed banner+dye' +
+    (item ? ', pattern item kept' : '')
+    : 'refused: ' + r.reason);
+}
+function loomReset() {
+  loomBanner = { id: 'white_banner', count: 1,
+    patterns: [{ pattern: 'border', color: 'red' }] };
+  loomDraw('white banner, red border, ready');
+}
+document.getElementById('loomCrossBtn').addEventListener('click',
+  () => loomAct('blue_dye', 'cross', null, 'blue cross layer'));
+document.getElementById('loomCreeperBtn').addEventListener('click',
+  () => loomAct('lime_dye', 'creeper', 'creeper_banner_pattern',
+    'lime creeper layer'));
+document.getElementById('loomResetBtn').addEventListener('click',
+  loomReset);
+loomReset();
+if (location.hash === '#loom-demo-done') {
+  document.getElementById('loomCrossBtn').click();
+  document.getElementById('loomCreeperBtn').click();
+  document.querySelectorAll('main > h1, main > p').forEach(
+    (el) => { el.style.display = 'none'; });
+  window.scrollTo(0, 0);
+}
 
 // Stonecutter demo: stone cuts via stonecutterUse.
 let stoneOut;

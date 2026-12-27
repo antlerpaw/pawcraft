@@ -23,6 +23,22 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.31.0, uzycie loom.
+  loomUse plus loomPatterns, LOOM_PATTERNS, LOOM_MAX_LAYERS i
+  BANNER_COLORS (strony wiki Loom i Banner Pattern, model Java):
+  banner plus jeden dye plus wybrany wzor doklada jedna warstwe w
+  kolorze dye na wierzch poprzednich, koszt 0, banner i jeden dye
+  zuzyte przy odebraniu wyjscia, wejscia nigdy nie mutowane. Kolor
+  bazowy to sam item banner i w loom sie nie zmienia, nazwa jedzie
+  dalej. 32 z 42 wzorow potrzebuje tylko dye; 10 potrzebuje swojego
+  banner pattern item w trzecim slocie (field masoned i bordure
+  indented dolaczyly w 1.21.2), a ten item nigdy nie jest zuzywany.
+  Loom doklada najwyzej 6 warstw, siodma jest odrzucana. Demo na
+  zywo na stronie PawCraft. Testy 140/140. Uczciwe luki: brak
+  ekranu loom w UI PawCraft, gry nie wpinaja jeszcze loom w mapy,
+  kopie vendored w Bedwars i Skyblock nadal czekaja na sync, pelne
+  1:1 nie jest twierdzone.
+
 - 2026-12-28: PawCraft 0.30.0, uzycie stonecutter.
   stonecutterUse plus stonecutterOutputs i STONECUTTER_RECIPES
   (38 wejsc, strona wiki Stonecutter, model Java): jeden blok

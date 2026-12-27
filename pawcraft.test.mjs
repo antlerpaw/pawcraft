@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.30.0');
+  assert.equal(PAWCRAFT_VERSION, '0.31.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.30.0');
+  assert.equal(PAWCRAFT_VERSION, '0.31.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2949,4 +2949,70 @@ test('0.30.0 stonecutter: refusal cases', () => {
   assert.equal(wrong.outputs.length, 5);
   assert.deepEqual(stonecutterOutputs({ id: 'dirt', count: 1 }), []);
   assert.deepEqual(stonecutterOutputs(null), []);
+});
+
+
+import { loomUse, loomPatterns, LOOM_PATTERNS, LOOM_MAX_LAYERS,
+  BANNER_COLORS } from './pawcraft.js';
+
+test('0.31.0 loom: dye layer on top, cost 0, pattern item kept', () => {
+  const banner = { id: 'white_banner', count: 3, name: 'Paw',
+    patterns: [{ pattern: 'border', color: 'red' }] };
+  const dye = { id: 'blue_dye', count: 5 };
+  const r = loomUse(banner, dye, 'cross');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.output, { id: 'white_banner', count: 1,
+    name: 'Paw', patterns: [{ pattern: 'border', color: 'red' },
+      { pattern: 'cross', color: 'blue' }] });
+  assert.deepEqual(r.consumed, { banner: 1, dye: 1, patternItem: 0 });
+  assert.equal(r.costLevels, 0);
+  assert.equal(banner.patterns.length, 1); // inputs never mutate
+  assert.equal(dye.count, 5);
+  // 42 patterns: 32 dye only, 10 gated by a pattern item.
+  const needs = Object.values(LOOM_PATTERNS);
+  assert.equal(needs.length, 42);
+  assert.equal(needs.filter((n) => !n).length, 32);
+  assert.equal(needs.filter(Boolean).length, 10);
+  assert.equal(loomPatterns({ id: 'red_banner', count: 1 }).length, 32);
+  assert.equal(loomPatterns({ id: 'red_banner', count: 1 },
+    { id: 'creeper_banner_pattern', count: 1 }).length, 33);
+  const gated = loomUse({ id: 'black_banner', count: 1 },
+    { id: 'lime_dye', count: 1 }, 'creeper',
+    { id: 'creeper_banner_pattern', count: 1 });
+  assert.deepEqual(gated.layer, { pattern: 'creeper', color: 'lime' });
+  assert.equal(gated.consumed.patternItem, 0); // never consumed
+  for (const c of BANNER_COLORS)
+    assert.equal(loomUse({ id: c + '_banner', count: 1 },
+      { id: c + '_dye', count: 1 }, 'gradient').ok, true, c);
+});
+
+test('0.31.0 loom: refusal cases, 6 layer ceiling', () => {
+  const b = { id: 'white_banner', count: 1 };
+  const d = { id: 'red_dye', count: 1 };
+  assert.equal(loomUse(null, d, 'cross').reason, 'no-banner');
+  assert.equal(loomUse({ id: 'white_wool', count: 1 }, d, 'cross')
+    .reason, 'not-banner');
+  assert.equal(loomUse({ ...b, count: 0 }, d, 'cross').reason,
+    'empty-slot');
+  assert.equal(loomUse(b, null, 'cross').reason, 'no-dye');
+  assert.equal(loomUse(b, { id: 'stick', count: 1 }, 'cross').reason,
+    'not-dye');
+  assert.equal(loomUse(b, d, null).reason, 'no-pattern-chosen');
+  assert.equal(loomUse(b, d, 'paw').reason, 'unknown-pattern');
+  const need = loomUse(b, d, 'bricks');
+  assert.equal(need.reason, 'pattern-item-required');
+  assert.equal(need.patternItem, 'field_masoned_banner_pattern');
+  assert.equal(loomUse(b, d, 'curly_border',
+    { id: 'creeper_banner_pattern', count: 1 }).reason,
+    'wrong-pattern-item');
+  let cur = b;
+  for (let i = 0; i < LOOM_MAX_LAYERS; i++)
+    cur = loomUse(cur, d, 'stripe_bottom').output;
+  assert.equal(cur.patterns.length, 6);
+  const seventh = loomUse(cur, d, 'cross');
+  assert.equal(seventh.reason, 'max-layers');
+  assert.deepEqual(seventh.consumed,
+    { banner: 0, dye: 0, patternItem: 0 });
+  assert.deepEqual(loomPatterns(cur), []);
+  assert.deepEqual(loomPatterns(null), []);
 });

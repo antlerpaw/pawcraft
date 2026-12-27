@@ -30,3 +30,4 @@ c:PC 0.27.0 K=smithing-use+template-base-addition+cost0+netherite-upgrade9-keep-
 c:PC 0.28.0 K=enchanting-table-use+slot123-cost-lapis+modified-base+1+2roll-E/4-scale0.85-1.15+weighted+extra(m+1)/50-halve+conflicts+treasure-0+book-lose1+demo,enchanting-UI-0,vendor-sync-0,1:1-NIE
 c:PC 0.29.0 K=cartography-table-use+paper-zoom0-4-size128x2^s-wipe+empty_map-clone2-same-id+glass_pane-lock-fresh+locked-zoom0+stained0+centre-snap+demo,cartography-UI-0,vendor-sync-0,1:1-NIE
 c:PC 0.30.0 K=stonecutter-use+38-input+slab2-stairs-wall-bricks1+cost0+consume1+wood0+demo,stonecutter-UI-0,vendor-sync-0,1:1-NIE
+c:PC 0.31.0 K=loom-use+banner+dye+pattern42-32dye-10item-kept+max6layer+cost0+consume-banner-dye+base-stay+demo,loom-UI-0,vendor-sync-0,1:1-NIE
