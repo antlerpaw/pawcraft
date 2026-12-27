@@ -35,6 +35,11 @@ and wired into a game, not only present as core helpers.
   dispenser/dropper/note/TNT rising edge triggers, lamp, door,
   trapdoor and powered/activator/detector rail powered state,
   quasi-connectivity for pistons/dispensers/droppers (Java model).
+- Piston push rules (0.19.0): pistonPushClass/pistonCanPull,
+  immovable and block entity holders stop the piston, fragile
+  blocks break into drops, glazed terracotta push no pull,
+  rails/carpets need support after the push, 12 limit with
+  piston-blocked events, live demo.
 
 ## Remaining, honest gaps
 - Game wiring: Bedwars and Skyblock still own render raycast, chunk
@@ -48,8 +53,10 @@ and wired into a game, not only present as core helpers.
 - Redstone: no block update order parity, no 0-tick, no BUD beyond
   quasi-connectivity check, dust does not climb slopes, rails do
   not move carts, hopper item filtering and comparator reading of
-  every special block are not done, piston does not move tile
-  entities or break fragile blocks.
+  every special block are not done. Piston fragile breaking,
+  immovable and block entity holders, glazed push no pull and
+  rail support landed in 0.19.0; still no slime/honey sticky
+  structures, entity pushing, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing has no stand timing,
   fuel or splash/lingering areas. Villager offer pools are a representative subset, not every wiki trade.

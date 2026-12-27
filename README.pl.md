@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.19.0, zasady pchania tłoka.
+  pistonPushClass plus pistonCanPull (model Java): bloki
+  niemobilne zatrzymują tłok (bedrock, obsydian, płaczący
+  obsydian, kotwica odrodzenia, wzmocniony łupek, rama
+  portalu kresu, wysunięty tłok, statyczne kowadło i
+  posiadacze block entity jak skrzynia, piec, lejek,
+  dozownik, beczka, stojak alchemiczny), bloki kruche łamią
+  się w drop zamiast się ruszać (pochodnia, pył, przekaźnik,
+  komparator, dźwignia, uprawy, kwiaty, drzwi, łóżka, znaki,
+  rusztowanie, smocze jajo, skrzynia shulkera i koledzy),
+  glazurowana terakota daje się pchnąć, ale lepki tłok nie
+  pociągnie jej z powrotem, tory i dywany pchają się tylko
+  na podporę i łamią nad dziurą, limit pchania zostaje 12,
+  a zablokowany tłok zgłasza piston-blocked z blokerem.
+  Demo na żywo na stronie PawCraft. Zvendorowane
+  bajt-identycznie do Bedwars i Skyblock. Testy 97/97.
+  Uczciwe luki: brak lepkich struktur ze slime i miodu,
+  brak pchania encji i duszenia, brak animacji wysuwu
+  2 ticki i 0-tick, gry nie wpinają jeszcze światów
+  redstone w mapy, pełne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.18.0, spadające bloki.
   createGravityWorld plus tickGravityWorld i pętlowe
   advanceGravityWorld: piasek, czerwony piasek, żwir,

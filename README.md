@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.19.0, piston push rules.
+  pistonPushClass plus pistonCanPull (Java model): immovable
+  blocks stop the piston (bedrock, obsidian, crying obsidian,
+  respawn anchor, reinforced deepslate, end portal frame,
+  extended piston, static anvil and block entity holders like
+  chest, furnace, hopper, dispenser, barrel, brewing stand),
+  fragile blocks break into a drop instead of moving (torch,
+  dust, repeater, comparator, lever, crops, flowers, doors,
+  beds, signs, scaffolding, dragon egg, shulker box and
+  friends), glazed terracotta pushes but a sticky piston
+  cannot pull it back, rails and carpets push only onto
+  support and break over a gap, push limit stays 12 and a
+  blocked piston reports piston-blocked with the blocker.
+  Live demo on the PawCraft page. Vendored byte identical to
+  Bedwars and Skyblock. Tests 97/97. Honest gaps: no slime or
+  honey sticky structures, no entity pushing or suffocation,
+  no 2 tick extension animation or 0-tick, games do not wire
+  redstone worlds into their maps yet, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.18.0, falling blocks.
   createGravityWorld plus tickGravityWorld and the frame-loop
   advanceGravityWorld: sand, red sand, gravel, suspicious

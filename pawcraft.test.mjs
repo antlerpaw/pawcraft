@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.18.0');
+  assert.equal(PAWCRAFT_VERSION, '0.19.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.18.0');
+  assert.equal(PAWCRAFT_VERSION, '0.19.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1846,4 +1846,106 @@ test('0.18.0 falling blocks: age and void drops, frame wiring', () => {
   for (let f = 0; f < 120; f++) advanceGravityWorld(w, 1 / 60);
   assert.equal(w.blocks.get(blockKey(0, 0, 0)), 'sand');
   assert.equal(w.falling.length, 0);
+});
+
+import { pistonPushClass, pistonCanPull, PISTON_IMMOVABLE }
+  from './pawcraft.js';
+
+function pistonWorld(blocks, sticky = false) {
+  const w = createRedstone();
+  rsSet(w, 0, 0, 0, 'lever', { on: true });
+  rsSet(w, 1, 0, 0, sticky ? 'sticky_piston' : 'piston', { facing: 'east' });
+  blocks.forEach((id, i) => { if (id) rsSet(w, 2 + i, 0, 0, id); });
+  return w;
+}
+
+test('0.19.0 piston classes: immovable, fragile, glazed, rails', () => {
+  assert.equal(pistonPushClass('obsidian'), 'immovable');
+  assert.equal(pistonPushClass('chest'), 'immovable'); // block entity, Java
+  assert.equal(pistonPushClass('hopper'), 'immovable');
+  assert.equal(pistonPushClass('anvil'), 'immovable'); // static anvil
+  assert.equal(pistonPushClass('torch'), 'break');
+  assert.equal(pistonPushClass('wheat'), 'break');
+  assert.equal(pistonPushClass('oak_door'), 'break');
+  assert.equal(pistonPushClass('white_glazed_terracotta'), 'push-no-pull');
+  assert.equal(pistonCanPull('white_glazed_terracotta'), false);
+  assert.equal(pistonPushClass('powered_rail'), 'push-supported');
+  assert.equal(pistonPushClass('stone'), 'push');
+  assert.equal(pistonPushClass('piston', { extended: true }), 'immovable');
+  assert.equal(pistonPushClass('piston', { extended: false }), 'push');
+  assert.ok(PISTON_IMMOVABLE.has('respawn_anchor'));
+});
+
+test('0.19.0 piston: immovable stops it, fragile breaks as drop', () => {
+  // Stone against obsidian: piston does not extend, nothing moves.
+  const w = pistonWorld(['stone', 'obsidian']);
+  const ev = rsTick(w, 2);
+  assert.equal(rsGet(w, 1, 0, 0).extended, false);
+  assert.equal(rsGet(w, 2, 0, 0).type, 'stone');
+  assert.ok(ev.some((e) => e.type === 'piston-blocked' && e.blocker === 'obsidian'));
+  // Chest right in front also blocks (block entity, Java model).
+  const c = pistonWorld(['chest']);
+  rsTick(c, 2);
+  assert.equal(rsGet(c, 1, 0, 0).extended, false);
+  assert.equal(rsGet(c, 2, 0, 0).type, 'chest');
+  // Stone pushed into a torch: torch breaks into a drop, stone moves.
+  const t = pistonWorld(['stone', 'torch', 'stone']);
+  const tev = rsTick(t, 2);
+  assert.equal(rsGet(t, 1, 0, 0).extended, true);
+  assert.equal(rsGet(t, 3, 0, 0).type, 'stone');
+  assert.equal(rsGet(t, 4, 0, 0).type, 'stone'); // far stone untouched
+  const ext = tev.find((e) => e.type === 'piston-extend');
+  assert.deepEqual(ext.broken.map((b) => [b.id, b.drop]), [['torch', 'torch']]);
+  // Torch right in front: breaks, block behind it stays.
+  const f = pistonWorld(['torch', 'stone']);
+  rsTick(f, 2);
+  assert.equal(rsGet(f, 1, 0, 0).extended, true);
+  assert.equal(rsGet(f, 2, 0, 0), null);
+  assert.equal(rsGet(f, 3, 0, 0).type, 'stone');
+});
+
+test('0.19.0 piston: 12 limit, glazed push no pull, sticky pull', () => {
+  const full = pistonWorld(Array(12).fill('stone'));
+  rsTick(full, 2);
+  assert.equal(rsGet(full, 1, 0, 0).extended, true);
+  assert.equal(rsGet(full, 14, 0, 0).type, 'stone');
+  const over = pistonWorld(Array(13).fill('stone'));
+  const oev = rsTick(over, 2);
+  assert.equal(rsGet(over, 1, 0, 0).extended, false);
+  assert.ok(oev.some((e) => e.type === 'piston-blocked' && e.blocker === 'push-limit-12'));
+  // 12 stone into a torch still extends and breaks the torch.
+  const edge = pistonWorld([...Array(12).fill('stone'), 'torch']);
+  rsTick(edge, 2);
+  assert.equal(rsGet(edge, 1, 0, 0).extended, true);
+  assert.equal(rsGet(edge, 14, 0, 0).type, 'stone');
+  // Glazed terracotta pushes forward but sticky cannot pull it back.
+  const g = pistonWorld(['white_glazed_terracotta'], true);
+  rsTick(g, 2);
+  assert.equal(rsGet(g, 3, 0, 0).type, 'white_glazed_terracotta');
+  rsGet(g, 0, 0, 0).on = false;
+  const gev = rsTick(g, 2);
+  assert.equal(rsGet(g, 3, 0, 0).type, 'white_glazed_terracotta');
+  assert.equal(gev.find((e) => e.type === 'piston-retract').pulled, null);
+  // Plain stone pulls back as before.
+  const s = pistonWorld(['stone'], true);
+  rsTick(s, 2); rsGet(s, 0, 0, 0).on = false; rsTick(s, 2);
+  assert.equal(rsGet(s, 2, 0, 0).type, 'stone');
+});
+
+test('0.19.0 piston: rail and carpet need support after push', () => {
+  // Rail pushed with support below the destination stays.
+  const w = pistonWorld(['rail']);
+  rsSet(w, 3, -1, 0, 'stone');
+  rsTick(w, 2);
+  assert.equal(rsGet(w, 3, 0, 0).type, 'rail');
+  // Rail pushed over a gap breaks into a drop.
+  const g = pistonWorld(['rail']);
+  const gev = rsTick(g, 2);
+  assert.equal(rsGet(g, 3, 0, 0), null);
+  assert.deepEqual(gev.find((e) => e.type === 'piston-extend')
+    .broken.map((b) => b.id), ['rail']);
+  // Carpet the same.
+  const c = pistonWorld(['red_carpet']);
+  rsTick(c, 2);
+  assert.equal(rsGet(c, 3, 0, 0), null);
 });

@@ -24,6 +24,15 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Piston demo" style="background:#17384d;border:3px solid #b8e986;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Piston demo 0.19.0: fragile breaks, obsidian blocks, glazed no pull</h2>
+    <canvas id="pistonCanvas" width="640" height="160" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="pistonStatus"></span>
+    <button id="pistonPushBtn">Power pistons</button>
+    <button id="pistonPullBtn">Cut power (sticky pull)</button>
+    <button id="pistonResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Java model: a sticky piston pushes glazed terracotta but cannot pull it back, stone pushed into a torch breaks the torch into a drop, stone against obsidian stops the piston entirely. Chest, furnace, hopper and other block entity holders are immovable too, rails and carpets break when pushed off support, push limit stays 12.</p>
+  </section>
   <section aria-label="Falling blocks demo" style="background:#17384d;border:3px solid #ffd35c;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Falling blocks demo: gravity at 20 TPS</h2>
     <canvas id="gravityCanvas" width="640" height="224" style="width:100%;max-width:460px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -45,7 +54,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.18.0: falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.19.0: piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -280,6 +289,74 @@ requestAnimationFrame(gravityFrame);
     ', scheduled ' + fluidWorld.scheduled.size + ' ';
 }
 requestAnimationFrame(fluidFrame);
+</script>
+
+<script type="module">
+import { createRedstone, rsSet, rsTick, rsGet } from './pawcraft.js';
+const ROWS = [
+  { label: 'sticky + glazed', sticky: true, blocks: ['white_glazed_terracotta'] },
+  { label: 'stone + torch', sticky: false, blocks: ['stone', 'torch'] },
+  { label: 'stone + obsidian', sticky: false, blocks: ['stone', 'obsidian'] },
+];
+let worlds, notes;
+function pistonSetup() {
+  notes = ROWS.map(() => '');
+  worlds = ROWS.map((r) => {
+    const w = createRedstone();
+    rsSet(w, 0, 0, 0, 'lever', { on: false });
+    rsSet(w, 1, 0, 0, r.sticky ? 'sticky_piston' : 'piston', { facing: 'east' });
+    r.blocks.forEach((id, i) => rsSet(w, 2 + i, 0, 0, id));
+    return w;
+  });
+}
+function pistonRun(on) {
+  worlds.forEach((w, i) => {
+    rsGet(w, 0, 0, 0).on = on;
+    for (const e of rsTick(w, 2)) {
+      if (e.type === 'piston-blocked') notes[i] = 'BLOCKED by ' + e.blocker;
+      if (e.type === 'piston-extend') notes[i] = 'pushed ' + e.pushed +
+        (e.broken.length ? ', broke ' + e.broken.map((b) => b.id).join(',') : '');
+      if (e.type === 'piston-retract') notes[i] = e.pulled ? 'pulled ' + e.pulled : (notes[i] ? notes[i] + ' | retracted' : 'glazed stays');
+    }
+  });
+  pistonDraw();
+}
+const COLORS = { lever: '#c9a227', piston: '#9a7b4f', sticky_piston: '#7fae4c',
+  stone: '#8a8a8a', torch: '#ffb35c', obsidian: '#241433',
+  white_glazed_terracotta: '#e8e2d4' };
+function pistonDraw() {
+  const c = document.getElementById('pistonCanvas').getContext('2d');
+  c.clearRect(0, 0, 640, 160);
+  worlds.forEach((w, row) => {
+    const y = 8 + row * 52;
+    c.fillStyle = '#e8f1f8'; c.font = '13px monospace';
+    c.fillText(ROWS[row].label, 6, y + 14);
+    for (let x = 0; x < 6; x++) {
+      const cell = rsGet(w, x, 0, 0);
+      const px = 170 + x * 46;
+      c.strokeStyle = '#33566e'; c.strokeRect(px, y, 42, 42);
+      if (!cell) continue;
+      c.fillStyle = COLORS[cell.type] || '#ccc';
+      c.fillRect(px + 3, y + 3, 36, 36);
+      if (cell.extended) { c.fillStyle = '#d9c9a3'; c.fillRect(px + 42, y + 10, 8, 22); }
+      c.fillStyle = '#10202e'; c.font = '8px monospace';
+      c.fillText(cell.type.replace('_glazed_terracotta', ' glazed').replace('_piston', ' pist.'), px + 4, y + 36);
+    }
+    c.fillStyle = '#b8e986'; c.font = '13px monospace';
+    c.fillText(notes[row], 452, y + 26);
+  });
+  document.getElementById('pistonStatus').textContent =
+    worlds.map((w, i) => ROWS[i].label + ': ' + (notes[i] || 'ready')).join(' | ') + ' ';
+}
+pistonSetup(); pistonDraw();
+document.getElementById('pistonPushBtn').addEventListener('click', () => pistonRun(true));
+document.getElementById('pistonPullBtn').addEventListener('click', () => pistonRun(false));
+document.getElementById('pistonResetBtn').addEventListener('click', () => { pistonSetup(); pistonDraw(); });
+if (new URLSearchParams(location.search).has('piston')) {
+  pistonRun(true); pistonRun(false);
+  const sec = document.getElementById('pistonCanvas').closest('section');
+  document.querySelector('main').prepend(sec); window.scrollTo(0, 0);
+}
 </script>
 <a href="sz.html" aria-label="SZ" style="position:fixed;left:8px;bottom:8px;z-index:99999;background:#111;color:#8f8;border:1px solid #8f8;border-radius:8px;padding:4px 8px;font:14px monospace;text-decoration:none">PL/EN/SZ</a>
 </body>
