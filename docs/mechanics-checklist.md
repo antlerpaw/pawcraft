@@ -40,6 +40,10 @@ and wired into a game, not only present as core helpers.
   blocks break into drops, glazed terracotta push no pull,
   rails/carpets need support after the push, 12 limit with
   piston-blocked events, live demo.
+- Brewing stand (0.21.0): createBrewingStand, tickBrewingStand
+  and advanceBrewingStand, 400 ticks per brew, 3 bottles share
+  1 ingredient, 20 fuel charges per blaze powder spent only on
+  brew start, idle burns nothing, ingredient swap resets, demo.
 - Slime and honey structures (0.20.0): pistonStructure and
   stickySticksTo, side blocks drag on push and sticky pull,
   chained through the same sticky block, slime and honey never
@@ -65,8 +69,8 @@ and wired into a game, not only present as core helpers.
   structures in 0.20.0; still no entity pushing, launching or
   suffocation, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
-  pool, weights and incompatibilities. Brewing has no stand timing,
-  fuel or splash/lingering areas. Villager offer pools are a representative subset, not every wiki trade.
+  pool, weights and incompatibilities. Brewing stand timing and fuel landed in 0.21.0;
+  splash/lingering areas and a brewing screen are not done. Villager offer pools are a representative subset, not every wiki trade.
 - Fluids: source creation (0.11.0), flow step (0.12.0), decay
   (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling
   in a fluid world (0.15.0, water 5 game ticks, lava 30

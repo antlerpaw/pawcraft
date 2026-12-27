@@ -19,6 +19,19 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.21.0, brewing stand timing and fuel.
+  createBrewingStand plus tickBrewingStand and the frame-loop
+  advanceBrewingStand (wiki Brewing Stand model): one brew takes
+  400 game ticks (20 seconds), up to 3 bottles share 1 ingredient,
+  1 blaze powder gives 20 fuel charges, a charge is spent only
+  when a brew starts and an idle stand burns nothing. Swapping or
+  removing the ingredient resets progress without refunding the
+  charge. Live demo on the PawCraft page. Vendored byte identical
+  to Bedwars and Skyblock. Tests 104/104. Honest gaps: no brewing
+  screen in PawCraft UI yet, splash and lingering areas are not
+  modelled, games do not wire a stand into their maps yet, full
+  1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.20.0, slime and honey sticky
   structures. pistonStructure plus stickySticksTo (Java model):
   a moved slime or honey block drags every adjacent block a

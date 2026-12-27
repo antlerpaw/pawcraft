@@ -24,6 +24,14 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Brewing demo" style="background:#17384d;border:3px solid #ffb3d9;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Brewing demo 0.21.0: stand timing and fuel</h2>
+    <canvas id="brewCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="brewStatus"></span>
+    <button id="brewBtn">Brew 400 ticks (20 s)</button>
+    <button id="brewResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki model: one brew takes 400 game ticks, up to 3 bottles share 1 ingredient, 1 blaze powder gives 20 fuel charges and a charge is spent only when a brew starts, an idle stand burns nothing. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Piston demo" style="background:#17384d;border:3px solid #b8e986;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Piston demo 0.20.0: slime drags stone, honey splits, glazed no pull</h2>
     <canvas id="pistonCanvas" width="640" height="216" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -54,7 +62,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.20.0: slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.21.0: brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -71,7 +79,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -289,6 +297,45 @@ requestAnimationFrame(gravityFrame);
     ', scheduled ' + fluidWorld.scheduled.size + ' ';
 }
 requestAnimationFrame(fluidFrame);
+
+// Brewing demo: own shapes, core state machine does the timing.
+let brewStand;
+function brewReset() {
+  brewStand = createBrewingStand({ bottles: ['water', 'water', 'water'],
+    ingredient: { id: 'nether_wart', count: 1 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  brewDraw('ready: 3 water bottles, 1 nether wart, 1 blaze powder');
+}
+function brewDraw(note) {
+  const c = document.getElementById('brewCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 150);
+  c.fillStyle = '#8a6a3b'; c.fillRect(290, 30, 60, 10); // stand top
+  c.fillRect(314, 40, 12, 70); c.fillRect(250, 110, 140, 10); // rod, base
+  const colors = { water: '#3a6fd8', awkward: '#b03a8a' };
+  brewStand.bottles.forEach((b, i) => {
+    const x = 200 + i * 100;
+    c.strokeStyle = '#dfe8ee'; c.lineWidth = 3;
+    c.strokeRect(x, 78, 36, 44); c.strokeRect(x + 12, 62, 12, 16);
+    c.fillStyle = colors[b] || '#7fd4ff'; c.fillRect(x + 4, 92, 28, 26);
+    c.fillStyle = '#e8f1f8'; c.font = '14px monospace';
+    c.fillText(b || 'empty', x - 8, 140);
+  });
+  c.fillStyle = '#ffb3d9'; c.font = '16px monospace';
+  c.fillText('ingredient: ' + (brewStand.ingredient?.id || 'none'), 20, 30);
+  c.fillText('fuel charges: ' + brewStand.fuelCharges +
+    ' powder: ' + (brewStand.fuel?.count || 0), 20, 54);
+  c.fillText('progress: ' + brewStand.brewTicks + '/400 ticks', 400, 30);
+  document.getElementById('brewStatus').textContent = note;
+}
+document.getElementById('brewBtn').addEventListener('click', () => {
+  const r = tickBrewingStand(brewStand, 400);
+  brewDraw(r.brewed ? 'brewed in 400 ticks: awkward x3, fuel charges ' +
+    r.fuelCharges + ' left' : 'nothing to brew (no valid ingredient or fuel)');
+});
+document.getElementById('brewResetBtn').addEventListener('click', brewReset);
+brewReset();
+if (location.hash === '#brew-demo-done')
+  document.getElementById('brewBtn').click();
 </script>
 
 <script type="module">

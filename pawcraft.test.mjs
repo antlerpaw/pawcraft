@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.20.0');
+  assert.equal(PAWCRAFT_VERSION, '0.21.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.20.0');
+  assert.equal(PAWCRAFT_VERSION, '0.21.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2054,4 +2054,86 @@ test('0.20.0 sticky: blocked member and 12 limit stop whole structure', () => {
     { exclude: rsGet(q, 1, 0, 0) });
   assert.equal(st.ok, true);
   assert.equal(st.moving.length, 2);
+});
+
+import { createBrewingStand, brewingStandCanBrew, tickBrewingStand,
+  advanceBrewingStand, BREW_TICKS, BREW_FUEL_PER_POWDER,
+  BREW_BOTTLE_SLOTS } from './pawcraft.js';
+
+test('0.21.0 brewing stand: 400 ticks, 3 bottles, 1 ingredient', () => {
+  assert.equal(BREW_TICKS, 400);
+  assert.equal(BREW_FUEL_PER_POWDER, 20);
+  assert.equal(BREW_BOTTLE_SLOTS, 3);
+  const s = createBrewingStand({ bottles: ['water', 'water', null],
+    ingredient: { id: 'nether_wart', count: 2 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  assert.equal(brewingStandCanBrew(s), true);
+  const mid = tickBrewingStand(s, 399);
+  assert.equal(mid.brewing, true);
+  assert.equal(mid.brewTicks, 399);
+  assert.deepEqual(s.bottles, ['water', 'water', null]);
+  const done = tickBrewingStand(s, 1);
+  assert.equal(done.brewed, 1);
+  assert.deepEqual(s.bottles, ['awkward', 'awkward', null]);
+  assert.equal(s.ingredient.count, 1); // one wart for both bottles
+  // Second wart cannot brew awkward further: no start, no fuel spent.
+  const idle = tickBrewingStand(s, 400);
+  assert.equal(idle.started, 0);
+  assert.equal(idle.fuelCharges, 19);
+});
+
+test('0.21.0 brewing stand: fuel only on start, 20 brews per powder', () => {
+  // Idle fueled stand burns nothing.
+  const idle = createBrewingStand({ bottles: ['water'],
+    fuel: { id: 'blaze_powder', count: 1 } });
+  tickBrewingStand(idle, 1000);
+  assert.equal(idle.fuel.count, 1);
+  assert.equal(idle.fuelCharges, 0);
+  // No fuel, no brew.
+  const dry = createBrewingStand({ bottles: ['water'],
+    ingredient: { id: 'nether_wart', count: 1 } });
+  assert.equal(tickBrewingStand(dry, 400).brewed, 0);
+  assert.deepEqual(dry.bottles, ['water', null, null]);
+  // 20 charges from one powder, second powder only after they end.
+  const s = createBrewingStand({ fuelCharges: 1,
+    fuel: { id: 'blaze_powder', count: 1 } });
+  for (let i = 0; i < 2; i++) {
+    s.bottles = ['water', null, null];
+    s.ingredient = { id: 'nether_wart', count: 1 };
+    assert.equal(tickBrewingStand(s, 400).brewed, 1);
+  }
+  assert.equal(s.fuel, null); // second powder taken on second brew
+  assert.equal(s.fuelCharges, 19);
+  // Wrong fuel item does not burn.
+  const wrong = createBrewingStand({ bottles: ['water'],
+    ingredient: { id: 'nether_wart', count: 1 },
+    fuel: { id: 'coal', count: 1 } });
+  assert.equal(tickBrewingStand(wrong, 400).brewed, 0);
+});
+
+test('0.21.0 brewing stand: swap resets, chain and frame loop', () => {
+  const s = createBrewingStand({ bottles: ['awkward'],
+    ingredient: { id: 'sugar', count: 1 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  tickBrewingStand(s, 200);
+  s.ingredient = { id: 'blaze_powder', count: 1 }; // swap mid brew
+  const r = tickBrewingStand(s, 1);
+  assert.equal(r.brewTicks, 1); // restarted as strength, charge spent
+  assert.equal(r.fuelCharges, 18);
+  assert.equal(tickBrewingStand(s, 399).brewed, 1);
+  assert.deepEqual(s.bottles, ['strength', null, null]);
+  // Removing the ingredient resets progress.
+  const t = createBrewingStand({ bottles: ['water'],
+    ingredient: { id: 'nether_wart', count: 1 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  tickBrewingStand(t, 100); t.ingredient = null;
+  assert.equal(tickBrewingStand(t, 10).brewTicks, 0);
+  // Frame loop: 0.25 s at 20 TPS is 5 ticks, hitch is capped.
+  const f = createBrewingStand({ bottles: ['water'],
+    ingredient: { id: 'nether_wart', count: 1 },
+    fuel: { id: 'blaze_powder', count: 1 } });
+  assert.equal(advanceBrewingStand(f, 0.25).ticks, 5);
+  assert.equal(f.brewTicks, 5);
+  assert.equal(advanceBrewingStand(f, 60).ticks, 5);
+  assert.equal(f.brewTicks, 10);
 });

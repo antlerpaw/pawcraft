@@ -23,6 +23,20 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.21.0, czas i paliwo stojaka
+  alchemicznego. createBrewingStand plus tickBrewingStand i
+  advanceBrewingStand w petli klatek (model wiki Brewing
+  Stand): jedno warzenie trwa 400 tickow gry (20 sekund), do
+  3 butelek dzieli 1 skladnik, 1 proszek blaze daje 20
+  ladunkow paliwa, ladunek znika tylko przy starcie warzenia,
+  a stojak w spoczynku nic nie pali. Zmiana albo wyjecie
+  skladnika zeruje postep bez zwrotu ladunku. Demo na zywo na
+  stronie PawCraft. Zvendorowane bajt w bajt do Bedwars i
+  Skyblock. Testy 104/104. Uczciwe luki: brak ekranu warzenia
+  w PawCraft UI, brak obszarow splash i lingering, gry nie
+  wpinaja jeszcze stojaka w mapy, pelne 1:1 nie jest
+  deklarowane.
+
 - 2026-12-27: PawCraft 0.20.0, lepkie struktury slime i
   honey. pistonStructure plus stickySticksTo (model Java):
   ruszony blok slime albo honey ciągnie każdy sąsiedni blok,
