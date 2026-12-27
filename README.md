@@ -19,6 +19,23 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.16.0, fluid game-loop wiring.
+  advanceFluidWorld(world, dtSeconds) is what a rendered frame
+  calls: frame time becomes whole game ticks at 20 TPS with
+  the sub-tick remainder carried, a hitch runs at most 5 ticks
+  and drops the rest, so water keeps its 5 tick pace and lava
+  its 30 tick pace at any frame rate. Wired live in the demo
+  page generator (requestAnimationFrame, mine the cobble and
+  lava reflows on its own clock) and in the Skyblock loop,
+  where the cobble generator world now ticks per frame and
+  water really flows into the middle cell. Bedwars maps have
+  no fluid, so no fluid world there yet. Vendored byte
+  identical to Bedwars and Skyblock. Tests 86/86. Honest gaps:
+  the Skyblock trough still treats its flowing-lava cell as a
+  barrier and inserts the reflow cell on the lava tick, due
+  cells reschedule periodically instead of only on neighbour
+  updates, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.15.0, fluid tick scheduling in a
   world. createFluidWorld plus tickFluidWorld run one game
   tick at a time: water acts every 5 game ticks, lava every

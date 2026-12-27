@@ -23,6 +23,22 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.16.0, podpięcie płynów w pętlę gry.
+  advanceFluidWorld(world, dtSeconds) woła renderowana klatka:
+  czas klatki staje się całymi tickami gry przy 20 TPS z
+  przenoszoną resztą, zacięcie robi najwyżej 5 ticków i
+  odrzuca resztę, więc woda trzyma tempo 5 ticków, a lawa 30
+  przy każdym fps. Podpięte na żywo w generatorze strony demo
+  (requestAnimationFrame, wykop bruk i lawa wraca na własnym
+  zegarze) i w pętli Skyblock, gdzie świat generatora ticka
+  per klatka, a woda naprawdę wpływa w środkową komórkę.
+  Mapy Bedwars nie mają płynu, więc tam świata płynów jeszcze
+  nie ma. Zvendorowane bajt-identycznie do Bedwars i Skyblock.
+  Testy 86/86. Uczciwe luki: koryto Skyblock nadal traktuje
+  komórkę płynącej lawy jako barierę i wstawia komórkę
+  powrotu na ticku lawy, komórki planują się okresowo zamiast
+  tylko na aktualizacje sąsiadów, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-27: PawCraft 0.15.0, planowanie ticków płynów w
   świecie. createFluidWorld i tickFluidWorld idą jeden tick
   gry naraz: woda działa co 5 ticków gry, lawa co 30 w

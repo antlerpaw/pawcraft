@@ -15,3 +15,4 @@ c:SB LK https://antlerpaw.github.io/skyblock/
 c:PC LK https://antlerpaw.github.io/pawcraft/
 c:SZ LK https://antlerpaw.github.io/pawsnap-hub/cipher.html
 c:GH LK https://github.com/antlerpaw/pawcraft
+c:PC 0.16.0 K=fluid-loop+advanceFluidWorld+dt-20TPS+water5+lava30+demo+SB-loop,BW-fluid-0,1:1-NIE

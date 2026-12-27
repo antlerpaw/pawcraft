@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.15.0');
+  assert.equal(PAWCRAFT_VERSION, '0.16.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.15.0');
+  assert.equal(PAWCRAFT_VERSION, '0.16.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1601,4 +1601,67 @@ test('0.15.0 fluid world: decay steps per rate, infinite water on water tick', (
   assert.deepEqual(made.sources,
     [{ x: 1, y: 0, z: 0, id: 'water_source', rule: 'two-adjacent-sources' }]);
   assert.equal(inf.cells.get(blockKey(1, 0, 0)).source, true);
+});
+
+import { GAME_TICKS_PER_SECOND, advanceFluidWorld } from './pawcraft.js';
+
+test('0.16.0 fluid loop: frame dt becomes 20 TPS, remainder carried', () => {
+  assert.equal(GAME_TICKS_PER_SECOND, 20);
+  const floor = (x, y) => y < 0;
+  const w = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }]]) });
+  // 60 fps frames: no tick most frames, water spreads only
+  // once 0.25 s of frame time (5 game ticks) has accumulated.
+  let flowed = 0;
+  for (let f = 0; f < 14; f++) flowed += advanceFluidWorld(w, 1 / 60).flowed.length;
+  assert.equal(flowed, 0);
+  assert.equal(w.tick, 4);
+  const hit = advanceFluidWorld(w, 1 / 60);
+  assert.equal(hit.ticks, 1);
+  assert.equal(hit.flowed.length, 4);
+  assert.equal(w.cells.get(blockKey(1, 0, 0)).level, 1);
+  // Sub-tick frames accumulate instead of rounding away.
+  const before = w.tick;
+  assert.equal(advanceFluidWorld(w, 0.01).ticks, 0);
+  assert.equal(advanceFluidWorld(w, 0.01).ticks, 0);
+  assert.equal(advanceFluidWorld(w, 0.04).ticks, 1);
+  assert.equal(w.tick, before + 1);
+});
+
+test('0.16.0 fluid loop: hitch cap, bad dt, lava keeps 1.5 s pace', () => {
+  const floor = (x, y) => y < 0;
+  const l = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }]]) });
+  assert.equal(advanceFluidWorld(l, -1).ticks, 0);
+  assert.equal(advanceFluidWorld(l, NaN).ticks, 0);
+  // A 10 s hitch runs only the 5 tick cap and drops the rest,
+  // so the next normal frame is not still catching up.
+  assert.equal(advanceFluidWorld(l, 10).ticks, 5);
+  assert.equal(advanceFluidWorld(l, 0.05).ticks, 1);
+  assert.equal(l.cells.size, 1);
+  // 24 more ticks at 20 TPS (1.2 s) reach lava tick 30.
+  let r;
+  for (let f = 0; f < 24; f++) r = advanceFluidWorld(l, 0.05);
+  assert.equal(l.tick, 30);
+  assert.equal(r.flowed.length, 4);
+  // opts.maxTicks raises the cap for slow-motion catch-up.
+  assert.equal(advanceFluidWorld(l, 1, { maxTicks: 20 }).ticks, 20);
+});
+
+test('0.16.0 fluid loop: generator channel forms cobble, sources survive', () => {
+  // Wide trough, water source west, lava source east: water
+  // maxes out at level 7, lava flows beside it on its own
+  // 30 tick clock and cobblestone forms in the flowing lava
+  // cell, like a real generator. Driven only by frame dt,
+  // as a game loop does.
+  const trough = (x, y, z) => y < 0 || z !== 0 || x < 0 || x > 9;
+  const w = createFluidWorld({ solid: trough, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(9, 0, 0), { type: 'lava', source: true }]]) });
+  const formed = [];
+  for (let f = 0; f < 60 * 4 && !formed.length; f++)
+    formed.push(...advanceFluidWorld(w, 1 / 60).formed);
+  assert.deepEqual(formed.map((x) => [x.x, x.id]), [[8, 'cobblestone']]);
+  assert.equal(w.cells.get(blockKey(0, 0, 0)).source, true);
+  assert.equal(w.cells.get(blockKey(9, 0, 0)).source, true);
 });

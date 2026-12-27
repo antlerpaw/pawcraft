@@ -24,13 +24,20 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Fluid loop demo" style="background:#17384d;border:3px solid #ffb35c;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Fluid loop demo: cobble generator at 20 TPS</h2>
+    <canvas id="fluidCanvas" width="640" height="96" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="fluidStatus"></span>
+    <button id="fluidMineBtn">Mine formed cobble</button></p>
+    <p style="margin:0;font-size:14px">Water source west, lava source east, one trough. The requestAnimationFrame loop calls advanceFluidWorld(dt): water acts every 5 game ticks, lava every 30, cobblestone forms where they meet. Mine it and the lava reflows on its own clock.</p>
+  </section>
   <section aria-label="Deep Freeze demo" style="background:#17384d;border:3px solid #7fd4ff;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Deep Freeze slice: Freezing effect</h2>
     <div id="demoFrostHud"></div>
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.15.0: fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.16.0: fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -47,7 +54,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -136,6 +143,59 @@ if (new URLSearchParams(location.search).has('freeze')) {
   frostStats.freezeTicks = 140;
 }
 drawFrost();
+// Fluid loop demo: a real frame loop driving the fluid world.
+const fluidBlocks = new Map(); // formed cobble, solid for the sim
+const fluidWorld = createFluidWorld({
+  solid: (x, y, z) => y < 0 || z !== 0 || x < 0 || x > 9 ||
+    fluidBlocks.has(x + ',' + y + ',' + z),
+  cells: new Map([['0,0,0', { type: 'water', source: true }],
+    ['9,0,0', { type: 'lava', source: true }]]),
+});
+const fluidCtx = document.getElementById('fluidCanvas').getContext('2d');
+const fluidStatus = document.getElementById('fluidStatus');
+let fluidFormed = 0;
+document.getElementById('fluidMineBtn').addEventListener('click', () => {
+  fluidBlocks.clear();
+});
+if (new URLSearchParams(location.search).has('fluid')) {
+  // Deep link for screenshots and testing: run 3.5 s of game
+  // ticks at once so the formed cobble is already visible.
+  const r = advanceFluidWorld(fluidWorld, 3.5, { maxTicks: 100 });
+  for (const f of r.formed) {
+    fluidBlocks.set(f.x + ',' + f.y + ',' + f.z, f.id);
+    fluidFormed++;
+  }
+}
+let fluidLast = performance.now();
+function fluidFrame(nowMs) {
+  requestAnimationFrame(fluidFrame);
+  const dt = Math.min(0.05, Math.max(0, (nowMs - fluidLast) / 1000));
+  fluidLast = nowMs;
+  const r = advanceFluidWorld(fluidWorld, dt);
+  for (const f of r.formed) {
+    fluidBlocks.set(f.x + ',' + f.y + ',' + f.z, f.id);
+    fluidFormed++;
+  }
+  const c = fluidCtx;
+  c.clearRect(0, 0, 640, 96);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 64, 640, 32); // trough floor
+  for (let x = 0; x < 10; x++) {
+    const cell = fluidWorld.cells.get(x + ',0,0');
+    const block = fluidBlocks.get(x + ',0,0');
+    if (block) { c.fillStyle = '#8a8a8a'; c.fillRect(x * 64 + 2, 6, 60, 58); }
+    else if (cell) {
+      const level = cell.source ? 0 : (cell.level ?? 1);
+      const h = 58 - level * 5;
+      c.fillStyle = cell.type === 'water' ? '#2e7fe8' : '#ff6a00';
+      c.fillRect(x * 64 + 2, 64 - h, 60, h);
+    }
+    c.fillStyle = '#e8f1f8'; c.font = '13px monospace';
+    c.fillText(block ? 'cobble' : cell ? cell.type + (cell.source ? ' src' : ' ' + (cell.level ?? 1)) : '', x * 64 + 4, 92);
+  }
+  fluidStatus.textContent = 'game tick ' + fluidWorld.tick +
+    ', cobble formed ' + fluidFormed + ' ';
+}
+requestAnimationFrame(fluidFrame);
 </script>
 <a href="sz.html" aria-label="SZ" style="position:fixed;left:8px;bottom:8px;z-index:99999;background:#111;color:#8f8;border:1px solid #8f8;border-radius:8px;padding:4px 8px;font:14px monospace;text-decoration:none">PL/EN/SZ</a>
 </body>

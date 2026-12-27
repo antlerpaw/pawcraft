@@ -56,9 +56,12 @@ and wired into a game, not only present as core helpers.
 - Fluids: source creation (0.11.0), flow step (0.12.0), decay
   (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling
   in a fluid world (0.15.0, water 5 game ticks, lava 30
-  overworld and 10 nether) are core rules, but the fluid world
-  is not wired into the game worlds yet and there is no
-  swimming physics beyond tickMovement. Fire has
+  overworld and 10 nether) and frame-loop wiring
+  (advanceFluidWorld, 0.16.0: dt to 20 TPS, hitch cap, live in
+  the demo page and the Skyblock generator loop; Bedwars maps
+  have no fluid yet) are core rules, but there is no
+  swimming physics beyond tickMovement and the Skyblock trough
+  still inserts its lava reflow cell on the lava tick. Fire has
   no block burn table in games.
   Weather has no rain rendering or lightning. Portals do not link
   dimensions. Mob spawning has no pack, biome or despawn rules.
