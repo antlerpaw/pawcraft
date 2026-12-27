@@ -53,10 +53,12 @@ and wired into a game, not only present as core helpers.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing has no stand timing,
   fuel or splash/lingering areas. Villager offer pools are a representative subset, not every wiki trade.
-- Fluids: source creation (0.11.0, tickFluidSources infinite water,
-  two adjacent sources on solid or source support, lava never) and
-  lava/water contact are core rules, but games have no fluid flow
-  simulation or swimming physics beyond tickMovement yet. Fire has
+- Fluids: source creation (0.11.0), flow step (0.12.0), decay
+  (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling
+  in a fluid world (0.15.0, water 5 game ticks, lava 30
+  overworld and 10 nether) are core rules, but the fluid world
+  is not wired into the game worlds yet and there is no
+  swimming physics beyond tickMovement. Fire has
   no block burn table in games.
   Weather has no rain rendering or lightning. Portals do not link
   dimensions. Mob spawning has no pack, biome or despawn rules.

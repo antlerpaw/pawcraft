@@ -19,6 +19,20 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.15.0, fluid tick scheduling in a
+  world. createFluidWorld plus tickFluidWorld run one game
+  tick at a time: water acts every 5 game ticks, lava every
+  30 in the overworld and every 10 in the nether, each cell
+  on its own scheduled tick from placement (setFluidCell),
+  so a flow front advances one cell per rate and decay and
+  infinite-water source creation also step per rate, never
+  per game tick. Contact rules resolve on the acting fluid
+  tick. Vendored byte identical to Bedwars and Skyblock.
+  Tests 83/83. Honest gaps: due cells reschedule
+  periodically instead of only on neighbour updates, wiring
+  the fluid world into the game worlds is still open, full
+  1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.14.0, fluid hole seeking.
   tickFluidFlow now scores each sideways direction by the
   shortest path, around corners and walls, to a hole (a cell
@@ -254,7 +268,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.14.0'` |
+| `PAWCRAFT_VERSION` | `'0.15.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |

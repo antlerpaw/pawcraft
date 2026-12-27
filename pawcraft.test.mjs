@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.14.0');
+  assert.equal(PAWCRAFT_VERSION, '0.15.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.14.0');
+  assert.equal(PAWCRAFT_VERSION, '0.15.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1509,4 +1509,96 @@ test('0.14.0 hole seeking: lava seeks 2 overworld, 4 nether; contact rules hold'
   ]), { solid: floor });
   assert.deepEqual(r.formed,
     [{ x: 0, y: 0, z: 0, id: 'stone', rule: 'lava-from-above-on-water' }]);
+});
+
+import { FLUID_TICK_RATES, fluidTickRate, createFluidWorld,
+  setFluidCell, tickFluidWorld } from './pawcraft.js';
+
+test('0.15.0 fluid tick rates: water 5, lava 30 overworld, 10 nether', () => {
+  assert.deepEqual(FLUID_TICK_RATES, { water: 5, lava: 30, lavaNether: 10 });
+  assert.equal(fluidTickRate('water'), 5);
+  assert.equal(fluidTickRate('lava'), 30);
+  assert.equal(fluidTickRate('lava', { dimension: 'nether' }), 10);
+  assert.equal(fluidTickRate('water', { dimension: 'nether' }), 5);
+  assert.equal(fluidTickRate('lava', { tickRate: { lava: 7 } }), 7);
+  const floor = (x, y) => y < 0;
+  // Water waits 4 game ticks, spreads on the 5th, front one
+  // cell per 5 ticks after that.
+  const w = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }]]) });
+  assert.equal(tickFluidWorld(w, { ticks: 4 }).flowed.length, 0);
+  assert.equal(w.cells.size, 1);
+  assert.equal(tickFluidWorld(w).flowed.length, 4);
+  assert.equal(w.cells.get(blockKey(1, 0, 0)).level, 1);
+  assert.equal(tickFluidWorld(w, { ticks: 4 }).flowed.length, 0);
+  tickFluidWorld(w);
+  assert.equal(w.cells.get(blockKey(2, 0, 0)).level, 2);
+  // Lava overworld: nothing for 29 ticks, spreads on the 30th.
+  const l = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }]]) });
+  assert.equal(tickFluidWorld(l, { ticks: 29 }).flowed.length, 0);
+  assert.equal(tickFluidWorld(l).flowed.length, 4);
+  assert.equal(l.cells.get(blockKey(1, 0, 0)).type, 'lava');
+  // Nether lava races at 10.
+  const n = createFluidWorld({ solid: floor, dimension: 'nether',
+    cells: new Map([[blockKey(0, 0, 0), { type: 'lava', source: true }]]) });
+  assert.equal(tickFluidWorld(n, { ticks: 9 }).flowed.length, 0);
+  assert.equal(tickFluidWorld(n).flowed.length, 4);
+});
+
+test('0.15.0 fluid world: mixed rates, placement phase, contact timing', () => {
+  const floor = (x, y) => y < 0;
+  // Water and lava in one world keep their own clocks.
+  const w = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(20, 0, 0), { type: 'lava', source: true }]]) });
+  const r = tickFluidWorld(w, { ticks: 29 });
+  assert.ok(r.flowed.every((f) => f.type === 'water'));
+  assert.equal(w.cells.has(blockKey(21, 0, 0)), false);
+  tickFluidWorld(w);
+  assert.equal(w.cells.get(blockKey(21, 0, 0)).type, 'lava');
+  // Placement schedules from the placement tick, not a global
+  // phase: placed at tick 3, water first spreads at tick 8.
+  const p = createFluidWorld({ solid: floor });
+  tickFluidWorld(p, { ticks: 3 });
+  setFluidCell(p, 0, 0, 0, { type: 'water', source: true });
+  assert.equal(tickFluidWorld(p, { ticks: 4 }).flowed.length, 0);
+  assert.equal(tickFluidWorld(p).flowed.length, 4);
+  assert.equal(p.tick, 8);
+  // Contact resolves on the acting fluid tick: water beside a
+  // lava source makes obsidian at tick 5, not before.
+  const c = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: true }]]) });
+  assert.equal(tickFluidWorld(c, { ticks: 4 }).formed.length, 0);
+  const hit = tickFluidWorld(c);
+  assert.deepEqual(hit.formed,
+    [{ x: 1, y: 0, z: 0, id: 'obsidian', rule: 'water-on-lava-source' }]);
+  assert.equal(c.cells.has(blockKey(1, 0, 0)), false);
+});
+
+test('0.15.0 fluid world: decay steps per rate, infinite water on water tick', () => {
+  const floor = (x, y) => y < 0;
+  // Cut the source: the trail recedes one decay step per 5
+  // game ticks, never per game tick.
+  const w = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }]]) });
+  tickFluidWorld(w, { ticks: 10 });
+  assert.equal(w.cells.get(blockKey(2, 0, 0)).level, 2);
+  setFluidCell(w, 0, 0, 0, null);
+  assert.equal(tickFluidWorld(w, { ticks: 4 }).decayed.length, 0);
+  const r = tickFluidWorld(w);
+  assert.ok(r.decayed.length > 0);
+  assert.equal(w.cells.get(blockKey(1, 0, 0)).level, 2);
+  // Infinite water: flowing cell between two sources becomes a
+  // source on the water tick.
+  const inf = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'water', source: false, level: 1 }],
+    [blockKey(2, 0, 0), { type: 'water', source: true }]]) });
+  assert.equal(tickFluidWorld(inf, { ticks: 4 }).sources.length, 0);
+  const made = tickFluidWorld(inf);
+  assert.deepEqual(made.sources,
+    [{ x: 1, y: 0, z: 0, id: 'water_source', rule: 'two-adjacent-sources' }]);
+  assert.equal(inf.cells.get(blockKey(1, 0, 0)).source, true);
 });

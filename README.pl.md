@@ -23,6 +23,19 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.15.0, planowanie ticków płynów w
+  świecie. createFluidWorld i tickFluidWorld idą jeden tick
+  gry naraz: woda działa co 5 ticków gry, lawa co 30 w
+  overworldzie i co 10 w netherze, każda komórka na własnym
+  zaplanowanym ticku od postawienia (setFluidCell), więc
+  front przepływu idzie jedną komórkę na tempo, a zanikanie
+  i tworzenie źródeł nieskończonej wody też krokują per
+  tempo, nigdy per tick gry. Kontakt rozwiązuje się na
+  ticku działającego płynu. Zvendorowane bajt-identycznie
+  do Bedwars i Skyblock. Testy 83/83. Uczciwe luki: komórki
+  planują się okresowo zamiast tylko na aktualizacje
+  sąsiadów, podpięcie świata płynów w światach gier jest
+  otwarte, pełne 1:1 nie jest deklarowane.
 - 2026-12-27: PawCraft 0.14.0, szukanie dziur przez płyny.
   tickFluidFlow ocenia teraz każdy kierunek na boki najkrótszą
   ścieżką, za rogami i ścianami, do dziury (komórki bez
