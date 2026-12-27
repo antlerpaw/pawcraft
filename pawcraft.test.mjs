@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.12.0');
+  assert.equal(PAWCRAFT_VERSION, '0.13.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.12.0');
+  assert.equal(PAWCRAFT_VERSION, '0.13.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1352,4 +1352,65 @@ test('0.12.0 fluid flow: contact forms cobble, obsidian, stone; generator reflow
   ]), { solid: floor });
   assert.equal(r.cells.get(blockKey(1, 0, 0)).type, 'lava');
   assert.equal(r.cells.get(blockKey(1, 0, 0)).level, 1);
+});
+
+test('0.13.0 fluid decay: cutting the source makes the trail recede and dry up', () => {
+  const floor = (x, y) => y < 0;
+  let cells = new Map([[blockKey(0, 0, 0), { type: 'water', source: true }]]);
+  for (let i = 0; i < 9; i++) cells = tickFluidFlow(cells, { solid: floor }).cells;
+  assert.equal(cells.get(blockKey(7, 0, 0)).level, 7);
+  cells.delete(blockKey(0, 0, 0)); // source cut
+  let r = tickFluidFlow(cells, { solid: floor });
+  // Only the four cells that lost their feeder weaken this tick,
+  // and a decaying cell does not spread further.
+  assert.equal(r.decayed.length, 4);
+  assert.ok(r.decayed.every((d) => d.level === 2));
+  assert.ok(r.decayed.some((d) => d.x === 1 && d.z === 0));
+  assert.equal(r.cells.has(blockKey(8, 0, 0)), false);
+  cells = r.cells;
+  for (let i = 0; i < 40 && cells.size; i++)
+    cells = tickFluidFlow(cells, { solid: floor }).cells;
+  assert.equal(cells.size, 0); // whole trail dried up
+  // A lone weakest cell is removed outright, level null.
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: false, level: 7 }],
+  ]), { solid: floor });
+  assert.deepEqual(r.decayed, [{ x: 0, y: 0, z: 0, type: 'water', level: null }]);
+  assert.equal(r.cells.size, 0);
+  // Lava dries at its own max: orphan level 3 overworld is gone.
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: false, level: 3 }],
+  ]), { solid: floor });
+  assert.equal(r.cells.size, 0);
+});
+
+test('0.13.0 fluid decay: fed flow, falling column and sources never decay', () => {
+  const floor = (x, y) => y < 0;
+  // Chain still attached to its source: no decay entries.
+  let cells = new Map([[blockKey(0, 0, 0), { type: 'water', source: true }]]);
+  for (let i = 0; i < 9; i++) {
+    const r = tickFluidFlow(cells, { solid: floor });
+    assert.equal(r.decayed.length, 0);
+    cells = r.cells;
+  }
+  // Falling column fed from above stays; orphan falling dries.
+  const column = new Map([
+    [blockKey(0, 2, 0), { type: 'water', source: true }],
+    [blockKey(0, 1, 0), { type: 'water', source: false, level: 1, falling: true }],
+    [blockKey(0, 0, 0), { type: 'water', source: false, level: 1, falling: true }],
+  ]);
+  assert.equal(tickFluidFlow(column, { solid: floor }).decayed.length, 0);
+  const orphan = new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: false, level: 1, falling: true }],
+  ]);
+  assert.equal(tickFluidFlow(orphan, { solid: floor }).cells
+    .get(blockKey(0, 0, 0)).level, 2);
+  // Equal level neighbours cannot feed each other forever.
+  let loop = new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: false, level: 3 }],
+    [blockKey(1, 0, 0), { type: 'water', source: false, level: 3 }],
+  ]);
+  for (let i = 0; i < 20 && loop.size; i++)
+    loop = tickFluidFlow(loop, { solid: floor }).cells;
+  assert.equal(loop.size, 0);
 });

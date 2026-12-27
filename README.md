@@ -19,6 +19,19 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.13.0, fluid decay. tickFluidFlow now
+  recedes unsupported flow: a flowing cell with no feeder (no
+  same fluid above, no stronger same-fluid neighbour) weakens
+  one level per tick and dries up past its max level, so cutting
+  a source makes the trail disappear instead of staying
+  forever. Sources never decay, falling columns fed from above
+  stay, equal level loops cannot feed each other, and lava
+  falling onto water still forms stone. The tick returns a
+  decayed list beside formed and flowed. Vendored byte
+  identical to Bedwars and Skyblock. Tests 77/77. Honest gaps:
+  no hole seeking, per-fluid tick rates and wiring the flow
+  into the game worlds are still open, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.12.0, fluid flow simulation step.
   tickFluidFlow spreads water to level 7 and lava to level 3 in
   the overworld (7 in the nether), falls before spreading

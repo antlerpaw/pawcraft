@@ -23,6 +23,19 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.13.0, zanikanie płynów. tickFluidFlow
+  cofa teraz niepodparty przepływ: płynąca komórka bez zasilania
+  (brak tego samego płynu nad nią i brak silniejszego sąsiada
+  tego samego płynu) słabnie o jeden poziom na tick i wysycha
+  po przekroczeniu maksymalnego poziomu, więc odcięcie źródła
+  usuwa ślad zamiast zostawiać go na zawsze. Źródła nigdy nie
+  zanikają, kolumny spadające zasilane z góry zostają, pętle
+  równych poziomów nie zasilają się nawzajem, a lawa spadająca
+  na wodę nadal daje kamień. Tick zwraca listę decayed obok
+  formed i flowed. Zvendorowane bajt-identycznie do Bedwars
+  i Skyblock. Testy 77/77. Uczciwe luki: brak szukania dziur,
+  osobne tempa ticków płynów i podpięcie przepływu w światach
+  gier są otwarte, pełne 1:1 nie jest deklarowane.
 - 2026-12-27: PawCraft 0.12.0, krok symulacji przepływu płynów.
   tickFluidFlow rozlewa wodę do poziomu 7 i lawę do poziomu 3
   w overworldzie (7 w netherze), najpierw spada w dół, potem
