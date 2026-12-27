@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.25.0, uzycie kowadla.
+  anvilUse plus priorWorkPenalty i repairMaterialsFor (strony wiki
+  Anvil mechanics i Repair material, model Java): sama zmiana nazwy
+  kosztuje 1 poziom plus kara prior work, z limitem 39, nazwy do 50
+  znakow, a sama zmiana nazwy nie dodaje uzycia kowadla. Jednostki
+  materialu naprawczego przywracaja floor(25% max durability) kazda
+  za 1 poziom za faktycznie potrzebna jednostke, material wedlug
+  wiki dla prefiksu itemu (iron ingot, diamond, planks, leather i
+  podobne), zly material odrzucany bez mutacji. Laczenie ofiary o
+  tym samym id dodaje obie pozostale durability plus floor(12%
+  max) za 2 poziomy, laczy enchanty (wyzszy wygrywa, rowne ida o 1
+  w gore, opcjonalny limit per id i hook kosztu wnoszonych
+  enchantow) i liczy kary obu itemow. Kara to 2^uses - 1 (0, 1, 3,
+  7, 15, 31), praca za 40+ poziomow jest too expensive poza
+  creative, a kazda ukonczona praca ma 12% szansy zdegradowac
+  kowadlo o jeden etap az damaged peknie. Demo na zywo na stronie
+  PawCraft. Testy 123/123. Uczciwe luki: brak ekranu kowadla w UI
+  PawCraft, pary konfliktow enchantow i tabela kosztow per enchant
+  zostaja w hooku gry, gry nie wpinaja jeszcze kowadla w mapy,
+  kopie vendored w Bedwars i Skyblock czekaja na sync, pelne 1:1
+  nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.24.0, rzucona butelka potion.
   throwPotion plus tickThrownPotion i petla klatek
   advanceThrownPotion (strony wiki Projectile i Splash Potion,

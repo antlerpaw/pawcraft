@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.25.0, anvil use.
+  anvilUse plus priorWorkPenalty and repairMaterialsFor (wiki Anvil
+  mechanics and Repair material pages, Java model): rename alone
+  costs 1 level plus the prior work penalty, capped at 39, names cap
+  at 50 chars and renaming alone adds no anvil use. Repair material
+  units restore floor(25% of max durability) each for 1 level per
+  unit actually needed, with the wiki material per item prefix
+  (iron ingot, diamond, planks, leather and friends) and wrong
+  material refused without mutating. Combining a same-id sacrifice
+  adds both remaining durabilities plus floor(12% of max) for 2
+  levels, merges enchantments (higher wins, equal goes one up,
+  optional per-id cap and brought-in cost hook) and charges both
+  items' penalties. Penalty is 2^uses - 1 (0, 1, 3, 7, 15, 31), a
+  job costing 40+ levels is too expensive outside creative, and each
+  completed job has a 12% chance to degrade the anvil one stage
+  until a damaged anvil breaks. Live demo on the PawCraft page.
+  Tests 123/123. Honest gaps: no anvil screen in PawCraft UI yet,
+  enchantment conflict pairs and the per-enchantment level table are
+  left to the game hook, games do not wire an anvil into their maps
+  yet, vendored copies in Bedwars and Skyblock still need the sync,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.24.0, thrown potion projectile.
   throwPotion plus tickThrownPotion and the frame-loop
   advanceThrownPotion (wiki Projectile and Splash Potion pages,

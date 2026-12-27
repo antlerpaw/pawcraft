@@ -24,6 +24,14 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Anvil demo" style="background:#17384d;border:3px solid #ffd35c;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Anvil demo 0.25.0: rename, repair, combine, prior work penalty</h2>
+    <canvas id="anvilCanvas" width="640" height="170" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="anvilStatus"></span>
+    <button id="anvilBtn">Repair iron pickaxe (4 ingots) + rename Pawfang</button>
+    <button id="anvilResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: each repair material unit restores 25% of max durability for 1 level, combining a same item adds both durabilities plus 12% for 2 levels and merges enchantments, rename adds 1 level (alone capped at 39, no extra use), prior work penalty is 2^uses - 1 charged for both items, a 40+ level job is too expensive outside creative, and each job has a 12% chance to degrade the anvil. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Thrown potion demo" style="background:#17384d;border:3px solid #7fe8c9;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Thrown potion demo 0.24.0: power 0.5, pitch up 20, gravity 0.05</h2>
     <canvas id="potionCanvas" width="640" height="190" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -88,7 +96,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.24.0: thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.25.0: anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -105,7 +113,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -531,6 +539,63 @@ document.getElementById('potionResetBtn').addEventListener('click', () => {
   potionDraw('ready: flat look, eye height 1.62, no spread in demo');
 });
 potionDraw('ready: flat look, eye height 1.62, no spread in demo');
+
+// Anvil demo: repair + rename through anvilUse, hand drawn anvil.
+let anvilPick, anvilStage;
+function anvilReset() {
+  anvilPick = { id: 'iron_pickaxe', count: 1, tier: 'iron', damage: 200 };
+  anvilStage = 'anvil';
+  anvilDraw('iron pickaxe damage 200/250, penalty ' +
+    priorWorkPenalty(anvilPick) + ', ready');
+}
+function anvilDraw(note) {
+  const c = document.getElementById('anvilCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 170);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 140, 640, 30);
+  // Anvil: top plate, waist, foot, horn. Cracks when degraded.
+  c.fillStyle = '#3a3f44';
+  c.fillRect(240, 58, 170, 26); c.fillRect(400, 64, 44, 12);
+  c.fillRect(292, 84, 66, 26); c.fillRect(262, 110, 126, 18);
+  c.fillRect(248, 128, 154, 12);
+  c.fillStyle = '#565d63'; c.fillRect(240, 58, 170, 7);
+  if (anvilStage !== 'anvil') { c.strokeStyle = '#111'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(300, 60); c.lineTo(318, 82);
+    c.lineTo(306, 104); c.stroke(); }
+  // Pickaxe above the anvil, durability bar under it.
+  c.strokeStyle = '#b08954'; c.lineWidth = 9; c.beginPath();
+  c.moveTo(300, 52); c.lineTo(356, 14); c.stroke();
+  c.strokeStyle = '#d8dde2'; c.lineWidth = 8; c.beginPath();
+  c.moveTo(322, 8); c.quadraticCurveTo(368, 2, 392, 26); c.stroke();
+  const left = 250 - (anvilPick.damage || 0);
+  c.fillStyle = '#222'; c.fillRect(220, 150, 210, 10);
+  c.fillStyle = left > 125 ? '#5f5' : left > 62 ? '#ff5' : '#f55';
+  c.fillRect(221, 151, Math.round(208 * left / 250), 8);
+  c.fillStyle = '#ffd35c'; c.font = '15px monospace';
+  c.fillText((anvilPick.name || 'iron_pickaxe') + ' ' + left + '/250', 20, 30);
+  c.fillText('uses ' + (anvilPick.anvilUses || 0) + ', penalty ' +
+    priorWorkPenalty(anvilPick) + ', anvil ' + (anvilStage || 'broken'),
+    20, 54);
+  c.fillText('repair unit = 25% = 62, rename +1, too expensive 40+', 20, 78);
+  document.getElementById('anvilStatus').textContent = note;
+}
+document.getElementById('anvilBtn').addEventListener('click', () => {
+  const r = anvilUse(anvilPick, { name: 'Pawfang',
+    material: { id: 'iron_ingot', count: 4 }, anvil: anvilStage,
+    rng: () => 0.99 });
+  if (r.ok) anvilStage = r.anvil;
+  anvilDraw(r.ok ? 'done: cost ' + r.cost + ' levels, ' + r.unitsUsed +
+    ' ingots used, restored ' + r.restored + ', penalty now ' +
+    r.repairCost : 'refused: ' + r.reason + ' cost ' + r.cost);
+});
+document.getElementById('anvilResetBtn')
+  .addEventListener('click', anvilReset);
+anvilReset();
+if (location.hash === '#anvil-demo-done') {
+  document.getElementById('anvilBtn').click();
+  document.querySelectorAll('main > h1, main > p').forEach(
+    (el) => { el.style.display = 'none'; });
+  window.scrollTo(0, 0);
+}
 if (location.hash === '#potion-demo-done') {
   document.getElementById('potionBtn').click();
   // Deep link for screenshots: fold the page header away so the

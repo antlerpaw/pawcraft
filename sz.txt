@@ -24,3 +24,4 @@ c:PC 0.21.0 K=brewing-stand+400t+3-bottles+1-ingredient+fuel20-per-powder+idle-0
 c:PC 0.22.0 K=splash4-falloff+direct-full+1s-floor+lingering-r3-600t+quarter+use-0.5+demo,projectile-0,1:1-NIE
 c:PC 0.23.0 K=tipped8+lingering,1/8-floor-tick,instant-full,ground600+BrickPass10-cosmetic-only,earn-only,pay0,lootbox0+demo,projectile-0,1:1-NIE
 c:PC 0.24.0 K=thrown-potion+power0.5+pitch+20+spread0.0172275+g0.05+drag0.99+burst-splash4/lingering-r3+demo,games-throw-0,vendor-sync-0,1:1-NIE
+c:PC 0.25.0 K=anvil-use+rename1-cap39+repair25%-unit+combine+12%+enchant-merge+penalty2^uses-1+too-expensive40+degrade12%+demo,anvil-UI-0,vendor-sync-0,1:1-NIE

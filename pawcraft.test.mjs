@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.24.0');
+  assert.equal(PAWCRAFT_VERSION, '0.25.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.24.0');
+  assert.equal(PAWCRAFT_VERSION, '0.25.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2429,4 +2429,90 @@ test('0.24.0 thrown potion: entity hit is a full direct hit', () => {
   assert.equal(hit.effect.seconds, 180); // direct hit, no falloff
   const by = r.hits.find((h) => h.entity === bystander);
   assert.ok(by.effect.seconds < 180);
+});
+
+import { ANVIL_MAX_COST, ANVIL_DEGRADE_CHANCE, ANVIL_REPAIR_FRACTION,
+  ANVIL_COMBINE_BONUS, priorWorkPenalty, repairMaterialsFor, anvilUse }
+  from './pawcraft.js';
+
+test('0.25.0 anvil: prior work penalty 0,1,3,7,15,31', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(priorWorkPenalty),
+    [0, 1, 3, 7, 15, 31]);
+  assert.equal(ANVIL_MAX_COST, 39);
+  assert.equal(ANVIL_DEGRADE_CHANCE, 0.12);
+  assert.equal(ANVIL_REPAIR_FRACTION, 0.25);
+  assert.equal(ANVIL_COMBINE_BONUS, 0.12);
+  assert.deepEqual(repairMaterialsFor('iron_pickaxe'), ['iron_ingot']);
+  assert.deepEqual(repairMaterialsFor('diamond_sword'), ['diamond']);
+  assert.equal(repairMaterialsFor('bow'), null);
+});
+
+test('0.25.0 anvil: rename alone 1+penalty, capped 39, no use', () => {
+  const sword = { id: 'iron_sword', count: 1, anvilUses: 2 };
+  const r = anvilUse(sword, { name: 'Pawfang', rng: () => 0.99 });
+  assert.equal(r.ok, true); assert.equal(r.cost, 4); // 1 + penalty 3
+  assert.equal(sword.name, 'Pawfang');
+  assert.equal(sword.anvilUses, 2); // rename adds no use
+  assert.equal(r.degraded, false); assert.equal(r.anvil, 'anvil');
+  const old = { id: 'iron_sword', count: 1, anvilUses: 6 }; // penalty 63
+  const capped = anvilUse(old, { name: 'x'.repeat(60), rng: () => 0.99 });
+  assert.equal(capped.cost, 39); // rename-only cap, still allowed
+  assert.equal(old.name.length, 50);
+  assert.equal(anvilUse(sword, { name: 'Pawfang' }).reason, 'no-op');
+});
+
+test('0.25.0 anvil: material repair 25% per unit, 1 level each', () => {
+  // Iron pickaxe max 250: one ingot restores floor(62.5) = 62.
+  const pick = { id: 'iron_pickaxe', count: 1, tier: 'iron', damage: 200 };
+  const r = anvilUse(pick, { material: { id: 'iron_ingot', count: 5 },
+    rng: () => 0.99 });
+  assert.equal(r.ok, true);
+  assert.equal(r.unitsUsed, 4); // ceil(200 / 62), never over-consume
+  assert.equal(r.materialLeft, 1);
+  assert.equal(pick.damage, 0);
+  assert.equal(r.cost, 4);
+  assert.equal(pick.anvilUses, 1); assert.equal(pick.repairCost, 1);
+  const wrong = { id: 'iron_pickaxe', count: 1, tier: 'iron', damage: 10 };
+  assert.equal(anvilUse(wrong, { material: { id: 'diamond', count: 1 } })
+    .reason, 'wrong-material');
+  assert.equal(wrong.damage, 10); // refusal never mutates
+});
+
+test('0.25.0 anvil: combine durability +12%, enchant merge, uses', () => {
+  const a = { id: 'diamond_sword', count: 1, maxDurability: 100,
+    damage: 60, anvilUses: 1, enchantments: { sharpness: 4, looting: 2 } };
+  const b = { id: 'diamond_sword', count: 1, maxDurability: 100,
+    damage: 70, anvilUses: 3,
+    enchantments: { sharpness: 4, unbreaking: 3 } };
+  const r = anvilUse(a, { sacrifice: b, name: 'Fang', rng: () => 0.99,
+    enchantmentMax: { sharpness: 5 } });
+  assert.equal(r.ok, true);
+  // Remaining 40 + 30 + floor(12) = 82, so damage 18.
+  assert.equal(a.damage, 18);
+  assert.deepEqual(a.enchantments,
+    { sharpness: 5, looting: 2, unbreaking: 3 }); // equal goes one up
+  assert.equal(r.cost, 2 + 1 + 1 + 7); // combine + rename + penalties
+  assert.equal(a.anvilUses, 4); // max(1, 3) + 1
+  assert.equal(a.repairCost, 15);
+  assert.equal(anvilUse(a, { sacrifice: { id: 'iron_sword' } }).reason,
+    'wrong-sacrifice');
+});
+
+test('0.25.0 anvil: too expensive at 40, creative bypass, degrade 12%', () => {
+  const tired = { id: 'iron_pickaxe', count: 1, tier: 'iron',
+    damage: 100, anvilUses: 5 }; // penalty 31, 2 units: 33, fine
+  assert.equal(anvilUse({ ...tired },
+    { material: { id: 'iron_ingot', count: 2 }, rng: () => 0.99 }).cost, 33);
+  const worn = { ...tired, anvilUses: 6 }; // penalty 63
+  const no = anvilUse(worn, { material: { id: 'iron_ingot', count: 1 },
+    rng: () => 0 });
+  assert.equal(no.ok, false); assert.equal(no.reason, 'too-expensive');
+  assert.equal(no.cost, 64); assert.equal(worn.damage, 100);
+  const yes = anvilUse(worn, { material: { id: 'iron_ingot', count: 1 },
+    creative: true, anvil: 'damaged_anvil', rng: () => 0 });
+  assert.equal(yes.ok, true); assert.equal(yes.degraded, true);
+  assert.equal(yes.anvil, null); assert.equal(yes.anvilBroke, true);
+  const chip = anvilUse({ id: 'stone', count: 1 },
+    { name: 'Rock', rng: () => 0.11 });
+  assert.equal(chip.anvil, 'chipped_anvil'); // rng under 0.12 degrades
 });

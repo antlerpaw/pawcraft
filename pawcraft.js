@@ -1,4 +1,4 @@
-// PawCraft 0.24.0
+// PawCraft 0.25.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.24.0';
+export const PAWCRAFT_VERSION = '0.25.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1629,6 +1629,143 @@ export function enchantingOffers(level, bookshelves = 15, rng = Math.random) {
   const offers = [Math.max(1, Math.floor(base / 3)), Math.floor(base * 2 / 3) + 1, Math.max(base, power * 2)];
   return offers.map((required, i) => ({ slot: i + 1, requiredLevel: Math.min(30, required),
     costLevels: i + 1, lapis: i + 1, available: level >= Math.min(30, required) }));
+}
+// Anvil use (wiki Anvil mechanics, Java model): rename, repair with
+// material units, or combine a same-id sacrifice, keeping enchantments.
+// Prior work penalty is 2^uses - 1 (0, 1, 3, 7, 15, 31) and both items'
+// penalties are charged. Rename alone costs 1 + penalty capped at 39
+// and adds no use; every other job sets uses to max(both) + 1. A job
+// costing 40+ levels is refused as too expensive outside creative.
+// Each material unit restores floor(25% of max durability) for 1 level,
+// combining adds both remaining durabilities plus floor(12% of max)
+// for 2 levels, and each completed job has a 12% chance to degrade the
+// anvil one stage (anvil, chipped, damaged, then destroyed). Names cap
+// at 50 chars. Enchantment merge: higher level wins, equal levels go
+// one up (opts.enchantmentMax caps per id); a game may price brought-in
+// enchantments via opts.enchantmentCost(id, level, sacrifice).
+export const ANVIL_MAX_COST = 39;
+export const ANVIL_DEGRADE_CHANCE = 0.12;
+export const ANVIL_REPAIR_FRACTION = 0.25;
+export const ANVIL_COMBINE_BONUS = 0.12;
+export const ANVIL_RENAME_MAX = 50;
+export const ANVIL_STAGES_USE = ['anvil', 'chipped_anvil', 'damaged_anvil'];
+// Repair material by item id prefix (wiki Repair material page).
+export const REPAIR_MATERIALS = {
+  wooden: ['oak_planks', 'spruce_planks', 'birch_planks', 'jungle_planks',
+    'acacia_planks', 'dark_oak_planks', 'mangrove_planks', 'cherry_planks',
+    'bamboo_planks', 'crimson_planks', 'warped_planks', 'planks'],
+  stone: ['cobblestone', 'cobbled_deepslate', 'blackstone'],
+  iron: ['iron_ingot'], chainmail: ['iron_ingot'], gold: ['gold_ingot'],
+  golden: ['gold_ingot'], diamond: ['diamond'],
+  netherite: ['netherite_ingot'], leather: ['leather'],
+  turtle: ['scute'], elytra: ['phantom_membrane'], shield: ['planks',
+    'oak_planks', 'spruce_planks', 'birch_planks', 'jungle_planks',
+    'acacia_planks', 'dark_oak_planks', 'mangrove_planks', 'cherry_planks',
+    'bamboo_planks', 'crimson_planks', 'warped_planks'],
+};
+export function repairMaterialsFor(id) {
+  const s = String(id || '').toLowerCase();
+  if (REPAIR_MATERIALS[s]) return REPAIR_MATERIALS[s];
+  const prefix = s.split(/[_:-]/)[0];
+  return REPAIR_MATERIALS[prefix] || null;
+}
+export function anvilUsesOf(stack) {
+  if (!stack) return 0;
+  if (Number.isFinite(stack.anvilUses)) return Math.max(0, stack.anvilUses | 0);
+  // Derive from a stored repairCost penalty when uses were not kept.
+  const c = stack.repairCost;
+  return Number.isFinite(c) && c > 0 ? Math.round(Math.log2(c + 1)) : 0;
+}
+export function priorWorkPenalty(stackOrUses) {
+  const uses = typeof stackOrUses === 'number'
+    ? Math.max(0, stackOrUses | 0) : anvilUsesOf(stackOrUses);
+  return 2 ** uses - 1;
+}
+function enchantMap(e) {
+  const out = {};
+  if (Array.isArray(e)) {
+    for (const x of e) if (x?.id) out[x.id] = x.level ?? 1;
+  } else if (e && typeof e === 'object') {
+    for (const [k, v] of Object.entries(e))
+      out[k] = typeof v === 'number' ? v : (v?.level ?? 1);
+  }
+  return out;
+}
+export function anvilUse(target, opts = {}) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason, cost: 0,
+    target: target ?? null, ...extra });
+  if (!target?.id) return fail('no-target');
+  const max = opts.maxDurability ?? target.maxDurability ??
+    TOOL_TIERS[target.tier]?.durability ?? 0;
+  const damage = Math.max(0, target.damage || 0);
+  const sacrifice = opts.sacrifice || null;
+  if (sacrifice && sacrifice.id !== target.id) return fail('wrong-sacrifice');
+  const material = opts.material || null;
+  const materialCount = Math.max(0,
+    opts.materialCount ?? material?.count ?? 0) | 0;
+  if (material?.id && materialCount > 0) {
+    const allowed = repairMaterialsFor(target.id);
+    if (allowed && !allowed.includes(String(material.id).toLowerCase()))
+      return fail('wrong-material', { allowed: [...allowed] });
+  }
+  const nameGiven = opts.name !== undefined && opts.name !== null;
+  const newName = nameGiven
+    ? String(opts.name).slice(0, ANVIL_RENAME_MAX) : undefined;
+  const renaming = nameGiven && newName !== (target.name || '');
+  let unitsUsed = 0, restored = 0;
+  if (!sacrifice && materialCount > 0 && max > 0 && damage > 0) {
+    const perUnit = Math.max(1, Math.floor(max * ANVIL_REPAIR_FRACTION));
+    unitsUsed = Math.min(materialCount, Math.ceil(damage / perUnit));
+    restored = Math.min(damage, unitsUsed * perUnit);
+  }
+  const combining = !!sacrifice;
+  if (!renaming && !unitsUsed && !combining) return fail('no-op');
+  let enchantCost = 0;
+  const merged = enchantMap(target.enchantments);
+  if (combining) {
+    for (const [id, level] of Object.entries(enchantMap(sacrifice.enchantments))) {
+      if (typeof opts.enchantmentCost === 'function')
+        enchantCost += Math.max(0, opts.enchantmentCost(id, level, sacrifice) | 0);
+      const cur = merged[id] || 0;
+      const cap = opts.enchantmentMax?.[id];
+      merged[id] = cur === level
+        ? (cap != null ? Math.min(cap, level + 1) : level + 1)
+        : Math.max(cur, level);
+    }
+  }
+  const renameOnly = renaming && !unitsUsed && !combining;
+  const base = (renaming ? 1 : 0) + unitsUsed + (combining ? 2 : 0) + enchantCost;
+  let cost = base + priorWorkPenalty(target) +
+    (combining ? priorWorkPenalty(sacrifice) : 0);
+  if (renameOnly) cost = Math.min(ANVIL_MAX_COST, cost);
+  if (cost > ANVIL_MAX_COST && !opts.creative)
+    return fail('too-expensive', { cost });
+  // Apply only after every refusal check, so failures never mutate.
+  if (renaming) { if (newName) target.name = newName; else delete target.name; }
+  if (unitsUsed) target.damage = damage - restored;
+  if (combining && max > 0) {
+    const left = (max - damage) + Math.max(0, max - (sacrifice.damage || 0)) +
+      Math.floor(max * ANVIL_COMBINE_BONUS);
+    target.damage = Math.max(0, max - Math.min(max, left));
+    restored = damage - target.damage;
+  }
+  if (max > 0) target.maxDurability = max;
+  if (combining && Object.keys(merged).length) target.enchantments = merged;
+  if (!renameOnly) {
+    target.anvilUses = Math.max(anvilUsesOf(target),
+      combining ? anvilUsesOf(sacrifice) : 0) + 1;
+    target.repairCost = priorWorkPenalty(target.anvilUses);
+  }
+  const rng = opts.rng || Math.random;
+  const stage = Math.max(0, ANVIL_STAGES_USE.indexOf(opts.anvil || 'anvil'));
+  const degraded = rng() < ANVIL_DEGRADE_CHANCE;
+  const anvil = !degraded ? (opts.anvil || 'anvil')
+    : stage + 1 < ANVIL_STAGES_USE.length ? ANVIL_STAGES_USE[stage + 1] : null;
+  return { ok: true, cost, renameOnly, renamed: renaming, unitsUsed,
+    materialLeft: materialCount - unitsUsed, restored, combined: combining,
+    enchantments: combining ? merged : enchantMap(target.enchantments),
+    anvilUses: anvilUsesOf(target), repairCost: priorWorkPenalty(target),
+    anvil, degraded, anvilBroke: degraded && anvil === null, target };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {
