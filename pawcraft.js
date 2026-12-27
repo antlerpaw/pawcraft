@@ -1,4 +1,4 @@
-// PawCraft 0.32.0
+// PawCraft 0.33.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.32.0';
+export const PAWCRAFT_VERSION = '0.33.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2522,6 +2522,128 @@ export function composterUse(state, item = null, rng = Math.random) {
   return { ok: true, output: null, level: state.level,
     signal: composterSignal(state), consumed: { item: 1 }, added,
     chance, collected: false };
+}
+// Campfire cooking (wiki Campfire page, Java model): up to 4 food
+// items sit on the fire and cook at the same time, 600 ticks (30 s)
+// each, no fuel of any kind (furnace 10 s, smoker 5 s, one item).
+// Only the 9 campfire foods cook: raw beef, chicken, rabbit,
+// porkchop, mutton, cod and salmon, potato and kelp. Finished
+// items pop off with their cooking XP (0.35, kelp 0.1). Food can
+// be placed on an unlit campfire too; while unlit the cooking
+// progress counts back down at 2 ticks per tick, never below 0.
+// Lit by default when placed, light 15 (soul campfire 10), smoke
+// rises 10 blocks, 24 with a hay bale below (signal fire). Flint
+// and steel or a fire charge lights it, a shovel or water puts it
+// out. Breaking it drops the food still on it plus 2 charcoal,
+// or the campfire itself with Silk Touch. No hopper loading.
+export const CAMPFIRE_SLOTS = 4;
+export const CAMPFIRE_COOK_TICKS = 600;
+export const CAMPFIRE_LIGHT = 15;
+export const SOUL_CAMPFIRE_LIGHT = 10;
+export const CAMPFIRE_SMOKE_HEIGHT = 10;
+export const CAMPFIRE_SIGNAL_SMOKE_HEIGHT = 24;
+export const CAMPFIRE_RECIPES = {
+  beef: { output: 'cooked_beef', xp: 0.35 },
+  chicken: { output: 'cooked_chicken', xp: 0.35 },
+  rabbit: { output: 'cooked_rabbit', xp: 0.35 },
+  porkchop: { output: 'cooked_porkchop', xp: 0.35 },
+  mutton: { output: 'cooked_mutton', xp: 0.35 },
+  cod: { output: 'cooked_cod', xp: 0.35 },
+  salmon: { output: 'cooked_salmon', xp: 0.35 },
+  potato: { output: 'baked_potato', xp: 0.35 },
+  kelp: { output: 'dried_kelp', xp: 0.1 },
+};
+const campfireId = (item) =>
+  String(item?.id ?? item ?? '').toLowerCase().replace(/^raw_/, '');
+export function campfireRecipeFor(item) {
+  if ((item?.count ?? 1) < 1) return null;
+  return CAMPFIRE_RECIPES[campfireId(item)] ?? null;
+}
+export function createCampfire(opts = {}) {
+  return { lit: opts.lit ?? true, soul: !!opts.soul,
+    signal: !!(opts.signal ?? opts.hayBelow),
+    slots: Array.from({ length: CAMPFIRE_SLOTS }, () => null) };
+}
+export function campfireUse(state, item = null) {
+  const fail = (reason) => ({ ok: false, reason, slot: -1,
+    consumed: { item: 0 }, lit: !!state?.lit,
+    cooking: state?.slots?.filter(Boolean).length ?? 0 });
+  if (!state) return fail('no-campfire');
+  if (!item?.id) return fail('no-item');
+  if ((item.count ?? 1) < 1) return fail('empty-slot');
+  const recipe = campfireRecipeFor(item);
+  if (!recipe) return fail('not-campfire-food');
+  const slot = state.slots.findIndex((s) => !s);
+  if (slot < 0) return fail('full');
+  state.slots[slot] = { id: campfireId(item), progress: 0,
+    total: CAMPFIRE_COOK_TICKS, output: recipe.output, xp: recipe.xp };
+  return { ok: true, slot, consumed: { item: 1 }, lit: state.lit,
+    cooking: state.slots.filter(Boolean).length,
+    output: recipe.output, ticks: CAMPFIRE_COOK_TICKS };
+}
+export function tickCampfire(state, ticks = 1) {
+  const done = [];
+  if (!state) return { state, done, xp: 0 };
+  const n = Math.max(0, Math.floor(ticks));
+  state.slots.forEach((s, slot) => {
+    if (!s) return;
+    if (state.lit) {
+      s.progress += n;
+      if (s.progress >= s.total) {
+        done.push({ id: s.output, count: 1, xp: s.xp, slot });
+        state.slots[slot] = null;
+      }
+    } else {
+      s.progress = Math.max(0, s.progress - 2 * n);
+    }
+  });
+  return { state, done,
+    xp: done.reduce((a, d) => a + d.xp, 0),
+    cooking: state.slots.filter(Boolean).length };
+}
+export function campfireLight(state, item = null) {
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!state) return { ok: false, reason: 'no-campfire', consumed: { item: 0 } };
+  if (state.lit) return { ok: false, reason: 'already-lit', consumed: { item: 0 } };
+  if (id !== 'flint_and_steel' && id !== 'fire_charge')
+    return { ok: false, reason: 'cannot-light', consumed: { item: 0 } };
+  state.lit = true;
+  return { ok: true, lit: true,
+    consumed: { item: id === 'fire_charge' ? 1 : 0 } };
+}
+export function campfireExtinguish(state, item = null) {
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!state) return { ok: false, reason: 'no-campfire', consumed: { item: 0 } };
+  if (!state.lit) return { ok: false, reason: 'not-lit', consumed: { item: 0 } };
+  const shovel = id.endsWith('_shovel') || id === 'shovel';
+  if (!shovel && id !== 'water' && id !== 'splash_water_bottle' &&
+      id !== 'water_bucket')
+    return { ok: false, reason: 'cannot-extinguish', consumed: { item: 0 } };
+  state.lit = false;
+  return { ok: true, lit: false,
+    consumed: { item: id === 'splash_water_bottle' ? 1 : 0 } };
+}
+export function campfireLightLevel(state) {
+  if (!state?.lit) return 0;
+  return state.soul ? SOUL_CAMPFIRE_LIGHT : CAMPFIRE_LIGHT;
+}
+export function campfireSmokeHeight(state) {
+  if (!state?.lit) return 0;
+  return state.signal ? CAMPFIRE_SIGNAL_SMOKE_HEIGHT
+    : CAMPFIRE_SMOKE_HEIGHT;
+}
+export function campfirePacifiesBees(state, distance, obstructed = false) {
+  return !!state?.lit && !obstructed && distance <= 5;
+}
+export function campfireBreak(state, opts = {}) {
+  const drops = (state?.slots ?? []).filter(Boolean)
+    .map((s) => ({ id: s.id, count: 1 }));
+  drops.push(opts.silkTouch
+    ? { id: state?.soul ? 'soul_campfire' : 'campfire', count: 1 }
+    : { id: 'charcoal', count: 2 });
+  if (state) state.slots = Array.from(
+    { length: CAMPFIRE_SLOTS }, () => null);
+  return { drops };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

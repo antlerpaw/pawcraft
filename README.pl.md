@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.33.0, gotowanie na campfire.
+  campfireUse plus createCampfire, tickCampfire, campfireLight,
+  campfireExtinguish, campfireLightLevel, campfireSmokeHeight,
+  campfirePacifiesBees, campfireBreak, campfireRecipeFor i
+  CAMPFIRE_RECIPES (strona wiki Campfire, model Java): do 4
+  itemow jedzenia gotuje sie naraz, po 600 tickow (30 s), bez
+  zadnego paliwa, wobec 10 s furnace i 5 s smoker na jeden item.
+  Gotuje sie tylko 9 campfire foods (raw beef, chicken, rabbit,
+  porkchop, mutton, cod, salmon, potato, kelp), gotowe itemy
+  odskakuja ze swoim cooking XP (0.35, kelp 0.1). Jedzenie moze
+  lezec na zgaszonym campfire; bez ognia progress cofa sie o 2
+  ticki na tick, nigdy ponizej 0. Domyslnie zapalony, swiatlo 15
+  (soul campfire 10), dym 10 blokow albo 24 nad hay bale, bees
+  uspokojone do 5 blokow przy czystym powietrzu. Flint and steel
+  albo fire charge zapala, shovel albo woda gasi, rozbicie
+  upuszcza jedzenie z niego plus 2 charcoal, albo sam campfire
+  z Silk Touch. Demo na zywo na stronie PawCraft. Testy 144/144.
+  Uczciwe luki: brak ekranu campfire w UI PawCraft, damage za
+  stanie i hopper pull-through nie wpiete, gry nie wpinaja
+  jeszcze campfire w mapy, kopie vendored w Bedwars i Skyblock
+  nadal czekaja na sync, pelne 1:1 nie jest twierdzone.
+
 - 2026-12-28: PawCraft 0.32.0, uzycie composter.
   composterUse plus createComposter, tickComposter,
   composterSignal, compostChance, compostItemsPerBoneMeal i

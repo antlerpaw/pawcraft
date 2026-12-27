@@ -24,6 +24,15 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Campfire demo" style="background:#17384d;border:3px solid #ff9a3c;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Campfire demo 0.33.0: 4 foods, 600 ticks, no fuel</h2>
+    <canvas id="campCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="campStatus"></span>
+    <button id="campPlaceBtn">Place beef + chicken + potato + kelp</button>
+    <button id="campCookBtn">Cook 600 ticks (30 s)</button>
+    <button id="campResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: up to 4 of the 9 campfire foods (raw beef, chicken, rabbit, porkchop, mutton, cod, salmon, potato, kelp) cook at the same time for 600 ticks with no fuel, then pop off with 0.35 XP each (kelp 0.1). Food can sit on an unlit campfire, progress counts back at 2 ticks per tick, lit light is 15 (soul 10), smoke rises 10 blocks or 24 over a hay bale. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Composter demo" style="background:#17384d;border:3px solid #8bc34a;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Composter demo 0.32.0: 5 chance tiers, level 7 waits, bone meal</h2>
     <canvas id="compostCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -158,7 +167,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.32.0: composter use (5 tiers 30 to 100 percent, first item always, consumed even on a failed roll, level 7 waits 20 ticks to ready 8, collect 1 bone meal, comparator reads level), loom use (42 patterns, 32 dye only, 10 pattern item kept, max 6 layers, cost 0, banner+dye consumed), stonecutter use (38 inputs, slabs x2, stairs walls bricks chiseled polished x1, cost 0, consume 1, wood not cuttable), cartography table use (paper zoom out scale 0 to 4 wiping the drawing, empty map clone x2 same id, glass pane locks a fresh copy, locked zoom refused), enchanting table use (slot cost levels plus lapis, modified level enchantability rolls scaled 0.85 to 1.15, weighted pick, extra chance (modified + 1) / 50 halving, conflicts removed, treasure excluded, book loses one), smithing table use (template + base + addition, cost 0, netherite upgrade keeps enchants name trim penalty damage points, trim pattern plus material cosmetic, same trim no output), grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.33.0: campfire cooking (4 foods at once, 600 ticks, no fuel, 9 foods, pop off with XP, unlit progress counts back 2 per tick, light 15 soul 10, smoke 10 signal 24), composter use (5 tiers 30 to 100 percent, first item always, consumed even on a failed roll, level 7 waits 20 ticks to ready 8, collect 1 bone meal, comparator reads level), loom use (42 patterns, 32 dye only, 10 pattern item kept, max 6 layers, cost 0, banner+dye consumed), stonecutter use (38 inputs, slabs x2, stairs walls bricks chiseled polished x1, cost 0, consume 1, wood not cuttable), cartography table use (paper zoom out scale 0 to 4 wiping the drawing, empty map clone x2 same id, glass pane locks a fresh copy, locked zoom refused), enchanting table use (slot cost levels plus lapis, modified level enchantability rolls scaled 0.85 to 1.15, weighted pick, extra chance (modified + 1) / 50 halving, conflicts removed, treasure excluded, book loses one), smithing table use (template + base + addition, cost 0, netherite upgrade keeps enchants name trim penalty damage points, trim pattern plus material cosmetic, same trim no output), grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -175,7 +184,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, smithingUse, enchantingTableUse, cartographyUse, mapScaleSize, stonecutterUse, loomUse, createComposter, composterUse, tickComposter, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, smithingUse, enchantingTableUse, cartographyUse, mapScaleSize, stonecutterUse, loomUse, createComposter, composterUse, tickComposter, createCampfire, campfireUse, tickCampfire, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -602,6 +611,69 @@ document.getElementById('potionResetBtn').addEventListener('click', () => {
 });
 potionDraw('ready: flat look, eye height 1.62, no spread in demo');
 
+
+// Campfire demo: 4 slots via campfireUse plus tickCampfire.
+let campfire, campDone;
+function campDraw(note) {
+  const c = document.getElementById('campCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 150);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 122, 640, 28);
+  // Logs crossed, hand drawn flames, smoke puffs.
+  c.fillStyle = '#6f5133';
+  c.save(); c.translate(320, 112); c.rotate(0.35);
+  c.fillRect(-70, -8, 140, 16); c.restore();
+  c.save(); c.translate(320, 112); c.rotate(-0.35);
+  c.fillRect(-70, -8, 140, 16); c.restore();
+  if (campfire.lit) {
+    const flame = (x, h, col) => { c.fillStyle = col;
+      c.beginPath(); c.moveTo(x - 16, 112);
+      c.quadraticCurveTo(x, 112 - h, x + 16, 112); c.fill(); };
+    flame(320, 74, '#e8641e'); flame(296, 52, '#f58a2a');
+    flame(344, 56, '#f58a2a'); flame(320, 44, '#ffd35c');
+    c.fillStyle = 'rgba(200,210,220,0.55)';
+    for (let i = 0; i < 4; i++) { c.beginPath();
+      c.arc(314 + (i % 2) * 14, 26 - i * 2, 7 + i * 2, 0, 7); c.fill(); }
+  }
+  // Four food slots above the fire with progress bars.
+  const names = campfire.slots.map((s) => s ? s.id : '-');
+  campfire.slots.forEach((s, i) => {
+    const x = 190 + i * 70;
+    c.fillStyle = '#17384d'; c.fillRect(x, 118, 60, 10);
+    if (s) { c.fillStyle = '#8bc34a';
+      c.fillRect(x, 118, 60 * s.progress / s.total, 10); }
+    c.fillStyle = '#e8f1f8'; c.font = '12px monospace';
+    c.fillText(names[i], x, 142);
+  });
+  c.fillStyle = '#ffd35c'; c.font = '15px monospace';
+  c.fillText('campfire ' + (campfire.lit ? 'lit, light 15' : 'unlit') +
+    (campDone ? ' -> 4 cooked, xp 1.15' : ''), 190, 16);
+  document.getElementById('campStatus').textContent = note;
+}
+function campReset() {
+  campfire = createCampfire(); campDone = '';
+  campDraw('lit campfire, 4 empty slots, no fuel needed');
+}
+document.getElementById('campPlaceBtn').addEventListener('click', () => {
+  for (const id of ['beef', 'chicken', 'potato', 'kelp'])
+    campfireUse(campfire, { id, count: 1 });
+  campDraw('done: 4 foods on the fire, cooking together');
+});
+document.getElementById('campCookBtn').addEventListener('click', () => {
+  const r = tickCampfire(campfire, 600);
+  if (r.done.length) campDone = r.done.map((d) => d.id).join(' + ') +
+    ' (xp ' + r.xp.toFixed(2) + ')';
+  campDraw(r.done.length ? 'done: popped off after 600 ticks, xp ' +
+    r.xp.toFixed(2) : 'nothing finished yet');
+});
+document.getElementById('campResetBtn').addEventListener('click', campReset);
+campReset();
+if (location.hash === '#campfire-demo-done') {
+  document.getElementById('campPlaceBtn').click();
+  document.getElementById('campCookBtn').click();
+  document.querySelectorAll('main > h1, main > p').forEach(
+    (el) => { el.style.display = 'none'; });
+  window.scrollTo(0, 0);
+}
 
 // Composter demo: levels via composterUse plus tickComposter.
 let composter, compostMeal;

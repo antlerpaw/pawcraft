@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.32.0');
+  assert.equal(PAWCRAFT_VERSION, '0.33.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.32.0');
+  assert.equal(PAWCRAFT_VERSION, '0.33.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3078,4 +3078,76 @@ test('0.32.0 composter: level 7 waits 20 ticks, collect bone meal', () => {
   assert.equal(composterUse(c, { id: 'carrot', count: 0 }).reason,
     'empty-slot');
   assert.equal(c.level, 0);
+});
+
+
+import { createCampfire, campfireUse, tickCampfire, campfireLight,
+  campfireExtinguish, campfireLightLevel, campfireSmokeHeight,
+  campfirePacifiesBees, campfireBreak, campfireRecipeFor,
+  CAMPFIRE_RECIPES, CAMPFIRE_COOK_TICKS } from './pawcraft.js';
+
+test('0.33.0 campfire: 4 foods at once, 600 ticks, no fuel', () => {
+  assert.equal(Object.keys(CAMPFIRE_RECIPES).length, 9);
+  assert.equal(CAMPFIRE_COOK_TICKS, 600);
+  assert.equal(campfireRecipeFor('raw_beef').output, 'cooked_beef');
+  assert.equal(campfireRecipeFor('potato').output, 'baked_potato');
+  assert.equal(campfireRecipeFor('kelp').xp, 0.1);
+  for (const bad of ['bread', 'apple', 'iron_ore', 'cooked_beef',
+    'rotten_flesh', 'sweet_berries'])
+    assert.equal(campfireRecipeFor(bad), null, bad);
+  const c = createCampfire();
+  assert.equal(c.lit, true);
+  for (const id of ['beef', 'chicken', 'potato', 'kelp']) {
+    const r = campfireUse(c, { id, count: 3 });
+    assert.equal(r.ok, true, id);
+    assert.deepEqual(r.consumed, { item: 1 });
+  }
+  const full = campfireUse(c, { id: 'cod', count: 1 });
+  assert.equal(full.reason, 'full');
+  assert.deepEqual(full.consumed, { item: 0 });
+  assert.equal(campfireUse(c, { id: 'bread', count: 1 }).reason,
+    'not-campfire-food');
+  tickCampfire(c, 599);
+  assert.equal(c.slots.filter(Boolean).length, 4);
+  const done = tickCampfire(c, 1);
+  assert.deepEqual(done.done.map((d) => d.id),
+    ['cooked_beef', 'cooked_chicken', 'baked_potato', 'dried_kelp']);
+  assert.ok(Math.abs(done.xp - 1.15) < 1e-9);
+  assert.equal(done.cooking, 0);
+});
+
+test('0.33.0 campfire: unlit holds food, progress runs back, light', () => {
+  const c = createCampfire({ signal: true });
+  assert.equal(campfireLightLevel(c), 15);
+  assert.equal(campfireSmokeHeight(c), 24);
+  assert.equal(campfirePacifiesBees(c, 5), true);
+  assert.equal(campfirePacifiesBees(c, 6), false);
+  assert.equal(campfirePacifiesBees(c, 3, true), false);
+  campfireUse(c, { id: 'salmon', count: 1 });
+  tickCampfire(c, 300);
+  assert.equal(c.slots[0].progress, 300);
+  const out = campfireExtinguish(c, { id: 'iron_shovel' });
+  assert.equal(out.ok, true); assert.deepEqual(out.consumed, { item: 0 });
+  assert.equal(campfireLightLevel(c), 0);
+  assert.equal(campfireSmokeHeight(c), 0);
+  // Unlit: progress counts back at 2 per tick, floor 0.
+  tickCampfire(c, 100); assert.equal(c.slots[0].progress, 100);
+  tickCampfire(c, 100); assert.equal(c.slots[0].progress, 0);
+  // Food still goes on an unlit campfire, it just does not cook.
+  assert.equal(campfireUse(c, { id: 'mutton', count: 1 }).ok, true);
+  tickCampfire(c, 600);
+  assert.equal(c.slots.filter(Boolean).length, 2);
+  assert.equal(campfireLight(c, { id: 'stick' }).reason, 'cannot-light');
+  const lit = campfireLight(c, { id: 'fire_charge' });
+  assert.equal(lit.ok, true); assert.deepEqual(lit.consumed, { item: 1 });
+  assert.equal(campfireLight(c, 'flint_and_steel').reason, 'already-lit');
+  // Breaking drops the raw food plus 2 charcoal, silk touch itself.
+  const broken = campfireBreak(c);
+  assert.deepEqual(broken.drops, [{ id: 'salmon', count: 1 },
+    { id: 'mutton', count: 1 }, { id: 'charcoal', count: 2 }]);
+  const soul = createCampfire({ soul: true });
+  assert.equal(campfireLightLevel(soul), 10);
+  assert.equal(campfireSmokeHeight(soul), 10);
+  assert.deepEqual(campfireBreak(soul, { silkTouch: true }).drops,
+    [{ id: 'soul_campfire', count: 1 }]);
 });

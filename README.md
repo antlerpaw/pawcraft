@@ -19,6 +19,29 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.33.0, campfire cooking.
+  campfireUse plus createCampfire, tickCampfire, campfireLight,
+  campfireExtinguish, campfireLightLevel, campfireSmokeHeight,
+  campfirePacifiesBees, campfireBreak, campfireRecipeFor and
+  CAMPFIRE_RECIPES (wiki Campfire page, Java model): up to 4 food
+  items cook at the same time, 600 ticks (30 s) each, no fuel of
+  any kind, against 10 s for a furnace and 5 s for a smoker on
+  one item. Only the 9 campfire foods cook (raw beef, chicken,
+  rabbit, porkchop, mutton, cod, salmon, potato, kelp), finished
+  items pop off with their cooking XP (0.35, kelp 0.1). Food can
+  sit on an unlit campfire; while unlit the progress counts back
+  down at 2 ticks per tick, never below 0. Lit by default, light
+  15 (soul campfire 10), smoke 10 blocks or 24 over a hay bale,
+  bees pacified within 5 blocks with clear air. Flint and steel
+  or a fire charge lights it, a shovel or water puts it out,
+  breaking it drops the food still on it plus 2 charcoal, or the
+  campfire itself with Silk Touch. Live demo on the PawCraft
+  page. Tests 144/144. Honest gaps: no campfire screen in
+  PawCraft UI yet, standing damage and hopper pull-through not
+  wired, games do not wire a campfire into their maps yet,
+  vendored copies in Bedwars and Skyblock still need the sync,
+  full 1:1 is not claimed.
+
 - 2026-12-28: PawCraft 0.32.0, composter use.
   composterUse plus createComposter, tickComposter,
   composterSignal, compostChance, compostItemsPerBoneMeal and
