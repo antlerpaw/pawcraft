@@ -40,6 +40,15 @@ and wired into a game, not only present as core helpers.
   blocks break into drops, glazed terracotta push no pull,
   rails/carpets need support after the push, 12 limit with
   piston-blocked events, live demo.
+- Tipped arrows and Brick Pass cosmetics (0.23.0):
+  craftTippedArrows (8 arrows around 1 lingering potion make 8),
+  tippedArrowEffect (1/8 drinkable duration floor ticks, instant
+  full, bow power ignored), createTippedArrow, tickTippedArrow
+  (ground tip fades at 600 ticks), hitTippedArrow applies.
+  Brick Pass: createBrickPass, awardBrickPassXp (play sources
+  only, purchase and lootbox refused), claimBrickPassTier,
+  brickPassCosmetics, equipCosmetic. 10 free tiers, own
+  cosmetics only, gameplay:false, price:null, demo.
 - Splash and lingering areas (0.22.0): splashPotionEffect,
   splashPotionTargets, createLingeringCloud, tickLingeringCloud
   and advanceLingeringCloud. Splash radius 4 with linear falloff
@@ -78,8 +87,10 @@ and wired into a game, not only present as core helpers.
   suffocation, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing stand timing and fuel landed in 0.21.0 and
-  splash/lingering areas in 0.22.0; a brewing screen, thrown
-  bottle projectile and tipped arrows are not done. Villager offer pools are a representative subset, not every wiki trade.
+  splash/lingering areas in 0.22.0 and tipped arrows plus Brick
+  Pass cosmetics in 0.23.0; a brewing screen and thrown bottle
+  projectile are not done, games do not shoot tipped arrows or
+  show the Brick Pass track yet. Villager offer pools are a representative subset, not every wiki trade.
 - Fluids: source creation (0.11.0), flow step (0.12.0), decay
   (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling
   in a fluid world (0.15.0, water 5 game ticks, lava 30

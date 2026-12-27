@@ -23,6 +23,29 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.23.0, strzaly tipped i kosmetyki
+  Brick Pass. craftTippedArrows plus tippedArrowEffect,
+  createTippedArrow, tickTippedArrow i hitTippedArrow (strona
+  wiki Tipped Arrow, model Java): 8 zwyklych strzal wokol 1
+  lingering potion daje 8 strzal tipped tego efektu, trafienie
+  naklada 1/8 czasu wersji do picia w zaokragleniu w dol do
+  calych tickow (Speed 180 s daje 22,5 s, Poison 45 s daje 112
+  tickow), efekty natychmiastowe wchodza na pelna sile, sila
+  luku nic nie zmienia, rozne efekty to rozne id itemow wiec
+  nigdy sie nie stackuja, a strzala wbita w ziemie traci grot
+  po 600 tickach. Brick Pass: createBrickPass plus
+  awardBrickPassXp, claimBrickPassTier, brickPassCosmetics i
+  equipCosmetic, darmowa sciezka kosmetyczna 10 tierow tylko za
+  granie (wlasne traile, czapki, koce na lozko, aury, bannery,
+  emotki) wspolna dla gier pochodnych, kazda nagroda
+  gameplay:false i price:null, XP tylko z grania, zrodla zakupu
+  i lootboxa odrzucane, zero premium. Demo na zywo na stronie
+  PawCraft. Zvendorowane bajt w bajt do Bedwars i Skyblock.
+  Testy 113/113. Uczciwe braki: brak ekranu brewing w UI
+  PawCraft, brak rzucanej butelki jako pocisku, gry nie
+  strzelaja jeszcze strzalami tipped ani nie pokazuja sciezki
+  Brick Pass na mapach, pelne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.22.0, obszary splash i lingering.
   splashPotionEffect plus splashPotionTargets oraz
   createLingeringCloud z tickLingeringCloud i advanceLingeringCloud

@@ -24,6 +24,14 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Tipped arrow and Brick Pass demo" style="background:#17384d;border:3px solid #ffb35c;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Tipped arrows + Brick Pass demo 0.23.0: 1/8 effect, cosmetics only</h2>
+    <canvas id="brickCanvas" width="640" height="168" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="brickStatus"></span>
+    <button id="brickBtn">Craft 8 tipped + win match (+50 XP x2)</button>
+    <button id="brickResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: 8 arrows around 1 lingering potion craft 8 tipped arrows, a hit applies 1/8 of the drinkable duration rounded down to ticks (Speed 180 s gives 22.5 s), instant effects land full, bow power changes nothing, a stuck arrow loses its tip after 600 ticks. Brick Pass is a free earn-only cosmetic track: 10 tiers of own trails, hats, bed blankets, auras, banners and emotes, gameplay false, price null, no purchase and no lootbox. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Splash and lingering demo" style="background:#17384d;border:3px solid #7fe8c9;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Splash + lingering demo 0.22.0: 4 block falloff, cloud radius 3</h2>
     <canvas id="splashCanvas" width="640" height="170" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -71,7 +79,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.22.0: splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.23.0: tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -88,7 +96,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -402,6 +410,69 @@ document.getElementById('lingerBtn').addEventListener('click', () => {
 document.getElementById('splashResetBtn')
   .addEventListener('click', splashReset);
 splashReset();
+// Tipped arrow + Brick Pass demo: own shapes, core does the rules.
+let brickPass, brickArrows;
+function brickReset() {
+  brickPass = createBrickPass(); brickArrows = null;
+  claimBrickPassTier(brickPass, 1);
+  equipCosmetic(brickPass, 'brick_trail_spark');
+  brickDraw('ready: lingering_swiftness + 8 arrows, Brick Pass tier 1');
+}
+function brickDraw(note) {
+  const c = document.getElementById('brickCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 168);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 138, 640, 30);
+  // Crafting grid: lingering centre, arrows around.
+  for (let i = 0; i < 9; i++) {
+    const x = 30 + (i % 3) * 44, y = 18 + Math.floor(i / 3) * 44;
+    c.fillStyle = i === 4 ? '#7fe8c9' : '#3a4a5a'; c.fillRect(x, y, 38, 38);
+    c.fillStyle = '#e8f1f8'; c.font = '11px monospace';
+    c.fillText(i === 4 ? 'ling' : 'arrow', x + 3, y + 22);
+  }
+  // Tipped arrows out.
+  const n = brickArrows ? brickArrows.count : 0;
+  for (let i = 0; i < n; i++) {
+    const x = 200 + i * 26, y = 70;
+    c.strokeStyle = '#d8c9a3'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x, y + 34); c.lineTo(x + 14, y); c.stroke();
+    c.fillStyle = '#7fe8c9'; c.fillRect(x + 10, y - 6, 9, 9);
+  }
+  c.fillStyle = '#ffb35c'; c.font = '14px monospace';
+  c.fillText(brickArrows ? brickArrows.id + ' x8, Speed hit ' +
+    tippedArrowEffect({ id: 'speed', seconds: 180 }).seconds + ' s'
+    : 'not crafted yet', 190, 34);
+  // Brick Pass track: 10 tier bricks, filled when unlocked.
+  brickPassCosmetics(brickPass).forEach((cos, i) => {
+    const x = 190 + i * 44, y = 104;
+    c.fillStyle = cos.claimed ? '#ffb35c' : cos.unlocked ? '#7fe8c9' : '#3a4a5a';
+    c.fillRect(x, y, 38, 24);
+    c.fillStyle = '#0d2233'; c.font = '13px monospace';
+    c.fillText('T' + cos.tier, x + 8, y + 16);
+  });
+  c.fillStyle = '#e8f1f8'; c.font = '13px monospace';
+  c.fillText('Brick Pass XP ' + brickPass.xp + ' equipped trail: ' +
+    (brickPass.equipped.trail || 'none') + ' hat: ' +
+    (brickPass.equipped.hat || 'none'), 190, 152);
+  document.getElementById('brickStatus').textContent = note;
+}
+document.getElementById('brickBtn').addEventListener('click', () => {
+  brickArrows = craftTippedArrows('lingering_swiftness', 8);
+  awardBrickPassXp(brickPass, 'match_won');
+  const r = awardBrickPassXp(brickPass, 'match_won');
+  claimBrickPassTier(brickPass, 2);
+  equipCosmetic(brickPass, 'paw_cap_brick');
+  brickDraw('crafted ' + brickArrows.id + ' x8, Brick Pass tier ' +
+    r.tier + ' unlocked ' + r.unlocked.join(',') +
+    ', claimed + equipped paw_cap_brick, cosmetics only');
+});
+document.getElementById('brickResetBtn')
+  .addEventListener('click', brickReset);
+brickReset();
+if (location.hash === '#brick-demo-done') {
+  document.getElementById('brickBtn').click();
+  document.getElementById('brickCanvas').scrollIntoView();
+  window.scrollBy(0, -46);
+}
 if (location.hash === '#splash-demo-done') {
   document.getElementById('lingerBtn').click();
   window.scrollTo(0, 150);

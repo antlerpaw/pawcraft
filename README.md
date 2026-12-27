@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.23.0, tipped arrows and Brick Pass
+  cosmetics. craftTippedArrows plus tippedArrowEffect,
+  createTippedArrow, tickTippedArrow and hitTippedArrow (wiki
+  Tipped Arrow page, Java model): 8 plain arrows around 1
+  lingering potion craft 8 tipped arrows of that effect, a hit
+  applies 1/8 of the drinkable duration rounded down to whole
+  ticks (Speed 180 s gives 22.5 s, Poison 45 s gives 112 ticks),
+  instant effects land at full potency, bow power changes
+  nothing, different effects are different item ids so they never
+  stack together, and an arrow stuck in the ground loses its tip
+  after 600 ticks. Brick Pass: createBrickPass plus
+  awardBrickPassXp, claimBrickPassTier, brickPassCosmetics and
+  equipCosmetic, a free earn-only 10 tier cosmetic track (own
+  trails, hats, bed blankets, auras, banners, emotes) shared by
+  the derived games, every reward gameplay:false and price:null,
+  XP only from playing, purchase and lootbox sources refused, no
+  premium lane. Live demo on the PawCraft page. Vendored byte
+  identical to Bedwars and Skyblock. Tests 113/113. Honest gaps:
+  no brewing screen in PawCraft UI yet, no thrown bottle
+  projectile, games do not shoot tipped arrows or show the Brick
+  Pass track in their maps yet, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.22.0, splash and lingering areas.
   splashPotionEffect plus splashPotionTargets and
   createLingeringCloud with tickLingeringCloud and the frame-loop

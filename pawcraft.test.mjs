@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.22.0');
+  assert.equal(PAWCRAFT_VERSION, '0.23.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.22.0');
+  assert.equal(PAWCRAFT_VERSION, '0.23.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2234,4 +2234,102 @@ test('0.22.0 lingering cloud: expiry and frame loop', () => {
   assert.equal(advanceLingeringCloud(f, 0.25, []).ticks, 5);
   assert.equal(advanceLingeringCloud(f, 60, []).ticks, 5);
   assert.equal(f.ageTicks, 10);
+});
+
+import { TIPPED_ARROW_COUNT, TIPPED_ARROW_GROUND_TICKS, tippedArrowId,
+  tippedArrowEffect, craftTippedArrows, createTippedArrow,
+  tickTippedArrow, hitTippedArrow, BRICK_PASS_TIERS,
+  BRICK_PASS_XP_SOURCES, createBrickPass, brickPassTier,
+  awardBrickPassXp, claimBrickPassTier, brickPassCosmetics,
+  equipCosmetic, unequipCosmetic } from './pawcraft.js';
+
+test('0.23.0 tipped arrows: 8 arrows around lingering craft 8', () => {
+  assert.equal(TIPPED_ARROW_COUNT, 8);
+  assert.equal(tippedArrowId('lingering_swiftness'),
+    'tipped_arrow_swiftness');
+  assert.equal(tippedArrowId('splash_swiftness'), null);
+  assert.equal(tippedArrowId('swiftness'), null);
+  const made = craftTippedArrows('lingering_swiftness', 12);
+  assert.deepEqual(made, { id: 'tipped_arrow_swiftness', count: 8,
+    consumedArrows: 8, consumedPotion: 1, effectId: 'swiftness' });
+  assert.equal(craftTippedArrows('lingering_swiftness', 7), null);
+  assert.equal(craftTippedArrows('splash_swiftness', 8), null);
+  const grid = Array(9).fill('arrow'); grid[4] = 'lingering_poison';
+  assert.equal(craftTippedArrows(grid).id, 'tipped_arrow_poison');
+  grid[0] = 'stick'; assert.equal(craftTippedArrows(grid), null);
+  // Different effects never share an item id, so never stack.
+  assert.notEqual(tippedArrowId('lingering_poison'),
+    tippedArrowId('lingering_swiftness'));
+});
+test('0.23.0 tipped arrows: 1/8 duration floor, instant full', () => {
+  const speed = { id: 'speed', seconds: 180, amplifier: 0 };
+  assert.equal(tippedArrowEffect(speed).seconds, 22.5);
+  // Poison 45 s: 900 ticks / 8 = 112 ticks, rounded down.
+  assert.equal(tippedArrowEffect({ id: 'poison', seconds: 45 }).ticks, 112);
+  // Freezing 45 s arrow shows 0:05 on the wiki, 5.6 s exact ticks.
+  assert.equal(tippedArrowEffect({ id: 'freezing', seconds: 45 }).seconds, 5.6);
+  // Bow power does not change the effect.
+  assert.equal(tippedArrowEffect(speed, { bowPower: 5 }).seconds, 22.5);
+  const harm = tippedArrowEffect({ id: 'harming', instant: true, potency: 6 });
+  assert.equal(harm.potency, 6); assert.equal(harm.scale, 1);
+});
+test('0.23.0 tipped arrows: hit applies, ground tip fades at 600', () => {
+  const arrow = createTippedArrow({ id: 'speed', seconds: 180 });
+  const stats = { effects: {} };
+  const applied = hitTippedArrow(arrow, stats);
+  assert.equal(applied.seconds, 22.5);
+  assert.equal(stats.effects.speed.seconds, 22.5);
+  assert.equal(TIPPED_ARROW_GROUND_TICKS, 600);
+  assert.equal(tickTippedArrow(arrow, 1000).effectLost, false);
+  arrow.inGround = true;
+  assert.equal(tickTippedArrow(arrow, 599).effectLost, false);
+  assert.equal(tickTippedArrow(arrow, 1).effectLost, true);
+  assert.equal(arrow.effect, null);
+  assert.equal(hitTippedArrow(arrow, stats), null);
+});
+test('0.23.0 Brick Pass: earn, claim, equip, no pay no lootbox', () => {
+  const pass = createBrickPass();
+  assert.equal(brickPassTier(pass), 1);
+  assert.equal(claimBrickPassTier(pass, 1).id, 'brick_trail_spark');
+  assert.equal(claimBrickPassTier(pass, 1), null); // no double claim
+  assert.equal(claimBrickPassTier(pass, 2), null); // locked at 0 xp
+  assert.equal(equipCosmetic(pass, 'paw_cap_brick'), null);
+  assert.equal(equipCosmetic(pass, 'brick_trail_spark').slot, 'trail');
+  const r = awardBrickPassXp(pass, 'match_won');
+  assert.equal(r.gained, 50); assert.equal(r.tier, 1);
+  const r2 = awardBrickPassXp(pass, 'match_won');
+  assert.equal(r2.tier, 2);
+  assert.deepEqual(r2.unlocked, ['paw_cap_brick']);
+  // Buying or gambling XP is refused, nothing is granted.
+  for (const bad of ['purchase', 'lootbox', 'premium', 'gems']) {
+    const refused = awardBrickPassXp(pass, bad);
+    assert.equal(refused.gained, 0); assert.equal(refused.refused, true);
+  }
+  assert.equal(pass.xp, 100);
+  claimBrickPassTier(pass, 2);
+  equipCosmetic(pass, 'paw_cap_brick');
+  assert.equal(pass.equipped.hat, 'paw_cap_brick');
+  assert.equal(unequipCosmetic(pass, 'hat'), 'paw_cap_brick');
+  assert.equal(pass.equipped.hat, undefined);
+});
+test('0.23.0 Brick Pass: every reward cosmetic only, own, free', () => {
+  assert.equal(BRICK_PASS_TIERS.length, 10);
+  const ids = new Set();
+  let lastXp = -1;
+  for (const t of BRICK_PASS_TIERS) {
+    assert.ok(t.xp > lastXp); lastXp = t.xp;
+    assert.equal(t.cosmetic.gameplay, false);
+    assert.equal(t.cosmetic.price, null);
+    assert.equal(t.cosmetic.own, true);
+    assert.ok(!ids.has(t.cosmetic.id)); ids.add(t.cosmetic.id);
+  }
+  assert.ok(Object.keys(BRICK_PASS_XP_SOURCES).length >= 5);
+  const full = createBrickPass({ xp: 99999 });
+  assert.equal(brickPassTier(full), 10);
+  for (const t of BRICK_PASS_TIERS) claimBrickPassTier(full, t.tier);
+  const list = brickPassCosmetics(full);
+  assert.equal(list.filter((c) => c.claimed).length, 10);
+  equipCosmetic(full, 'trail_pawprints_glow');
+  assert.equal(full.equipped.trail, 'trail_pawprints_glow');
+  assert.equal(list.find((c) => c.id === 'brick_trail_spark').unlocked, true);
 });
