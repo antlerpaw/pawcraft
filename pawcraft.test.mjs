@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.7.0');
+  assert.equal(PAWCRAFT_VERSION, '0.8.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -807,7 +807,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.7.0');
+  assert.equal(PAWCRAFT_VERSION, '0.8.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -975,4 +975,39 @@ test('0.7.0 durability hooks: useHeldItem wears and breaks, offhand shield block
   inv.slots[OFFHAND_SLOT].damage = SHIELD_DURABILITY - 2;
   r = blockWithOffhand(inv, 8, { blocking: true, now: 200 });
   assert.equal(r.broken, true); assert.equal(inv.slots[OFFHAND_SLOT], null);
+});
+
+import { itemIconPixels, hasItemIcon, drawItemIcon, itemIconHTML } from './pawcraft-ui.js';
+test('0.8.0 hand drawn pixel icons: tools, armor, food, tiers, fallback', () => {
+  const ids = ['wooden_sword','stone_pickaxe','iron_axe','diamond_shovel','golden_hoe',
+    'netherite_sword','paw_pickaxe','bow','arrow','shield','shears','fishing_rod',
+    'flint_and_steel','stick','leather_helmet','chainmail_chestplate','iron_leggings',
+    'diamond_boots','leaf_cap','leaf_wrap','stone_plates','iron_greaves','bread','apple',
+    'golden_apple','carrot','golden_carrot','potato','baked_potato','beetroot','melon_slice',
+    'sweet_berries','cookie','cake','pumpkin_pie','mushroom_stew','rabbit_stew','beetroot_soup',
+    'dried_kelp','honey_bottle','cooked_beef','beef','cooked_porkchop','cooked_chicken',
+    'chicken','cooked_cod','salmon','rotten_flesh','egg','heal','kb'];
+  for (const id of ids) {
+    const p = itemIconPixels(id);
+    assert.ok(p, id + ' has an icon');
+    assert.equal(p.rows.length, 16, id);
+    for (const row of p.rows) assert.equal(row.length, 16, id + ' row ' + row);
+    for (const row of p.rows) for (const ch of row)
+      if (ch !== '.') assert.match(p.palette[ch] || '', /^#[0-9a-f]{6}$/i, id + ' ' + ch);
+  }
+  assert.notEqual(itemIconPixels('wooden_sword').palette.M, itemIconPixels('diamond_sword').palette.M);
+  assert.equal(itemIconPixels('sword', { tier: 1 }).material, 'wooden');
+  assert.equal(itemIconPixels('sword', { tier: 4 }).material, 'diamond');
+  assert.equal(itemIconPixels('pick', { tier: 3 }).material, 'iron');
+  assert.equal(itemIconPixels('armor', { tier: 0 }).material, 'leather');
+  assert.equal(itemIconPixels('armor', { tier: 3 }).material, 'diamond');
+  assert.equal(itemIconPixels('heal').palette.A, itemIconPixels('golden_apple').palette.A);
+  assert.equal(hasItemIcon('wool'), false);
+  assert.equal(itemIconPixels('nope_xyz'), null);
+  assert.equal(itemIconHTML('nope_xyz'), '');
+  const painted = [];
+  const g = { fillStyle: '', fillRect: (x, y, w, h) => painted.push([x, y, w, h, g.fillStyle]) };
+  assert.equal(drawItemIcon(g, 'iron_sword', 32), true);
+  assert.ok(painted.length > 40 && painted.every(([, , w, h]) => w === 2 && h === 2));
+  assert.equal(drawItemIcon(g, 'wool', 32), false);
 });

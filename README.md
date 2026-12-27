@@ -160,7 +160,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.7.0'` |
+| `PAWCRAFT_VERSION` | `'0.8.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
@@ -271,6 +271,12 @@ on top of this inventory, they do not replace it.
 - 0.7.0: durability hooks (`useHeldItem` wears/breaks the held stack,
   `blockWithOffhand` blocks only with a real offhand shield, 336 pool,
   axe disable 5 s, broken shield empties the offhand), DAO #576 step 3.
+- 0.8.0: hand drawn pixel item icons in `pawcraft-ui.js`
+  (`itemIconHTML(id, stack)`, `drawItemIcon(ctx, id, size, stack)`,
+  `hasItemIcon(id, stack)`, `itemIconPixels(id, stack)`): own 16x16
+  sprite maps for tools, armor and food in every material tier, no
+  emoji item art, unknown ids fall back to the game's own block icons.
+  Vendored byte-identical into Bedwars and PawBlock (Skyblock).
 - Next: wiring chest/furnace screens into the games,
   touch controls for inventory,
   shared voxel chunk helpers once Bedwars and PawBlock agree on a format.

@@ -23,7 +23,7 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
-  <div id="demoVillager"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
+  <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
   <div class="cards">
     <div class="card"><h3>Template game</h3><p>Empty hotbar, E inventory, drop and pickup, crafting planks, sticks and table.</p><a href="template/">Play the template</a></div>
@@ -39,14 +39,14 @@ addItem(inv, 'log', 4);</code></pre>
 </main>
 <script type="module">
 import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace } from './pawcraft.js';
-import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI } from './pawcraft-ui.js';
+import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
-const tradeUI = createTradingUI({ villager, iconFor: (id) => id === 'emerald' ? '💚' : '📦',
+const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
   nameFor: (id) => id.replaceAll('_', ' '),
   onTrade: (idx) => { villagerTrade(villager, idx); villagerHmmSound('trade'); } });
 document.getElementById('demoVillager').appendChild(tradeUI.el);
 const inventory = createInventory();
-const hotbar = createHotbarUI({ inventory, iconFor: () => '🪵', nameFor: (id) => id });
+const hotbar = createHotbarUI({ inventory, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : '🪵', nameFor: (id) => id });
 document.getElementById('demoHotbar').appendChild(hotbar.el);
 document.getElementById('status').textContent = 'PawCraft ' + PAWCRAFT_VERSION;
 const stats = createPlayerStats({ health: 17, hunger: 14, xp: 315 });
@@ -71,8 +71,13 @@ document.getElementById('giveBtn').addEventListener('click', () => {
 // text, hand picked, zero AI graphics.
 const ICONS = { log: '🪵', raw_iron: '🪨', coal: '⚫', cobblestone: '🧱',
   iron_ingot: '🔩', stone: '🗿', sand: '🏖️', glass: '🪟', planks: '🟫' };
-const iconFor = (id) => ICONS[id] || '📦';
+const iconFor = (id) => hasItemIcon(id) ? itemIconHTML(id) : ICONS[id] || '📦';
 const nameFor = (id) => id.replaceAll('_', ' ');
+// Hand drawn pixel icons (tools, armor, food) shared with the games.
+const GALLERY = ['wooden_sword','stone_sword','iron_sword','diamond_sword','iron_pickaxe','paw_pickaxe','diamond_axe','iron_shovel','golden_hoe','bow','arrow','shield','shears','leather_helmet','chainmail_chestplate','iron_leggings','diamond_boots','bread','apple','golden_apple','carrot','cake','cooked_beef','cooked_chicken','salmon','cookie','honey_bottle','mushroom_stew'];
+document.getElementById('demoIcons').innerHTML = '<h3>Hand drawn pixel icons</h3>' +
+  GALLERY.map((id) => `<span title="${id}" style="display:inline-block;background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737;margin:2px;padding:3px">${itemIconHTML(id)}</span>`).join('');
+addItem(inventory, 'iron_sword', 1); addItem(inventory, 'bread', 3); addItem(inventory, 'diamond_boots', 1);
 addItem(inventory, 'raw_iron', 12);
 addItem(inventory, 'coal', 4);
 addItem(inventory, 'cobblestone', 20);
