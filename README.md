@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.29.0, cartography table use.
+  cartographyUse plus cartographyOperations, mapScaleSize,
+  mapBlocksPerPixel, mapCenterFor, MAP_MAX_SCALE and
+  CARTOGRAPHY_ADDITIONS (wiki Map and Cartography Table pages, Java
+  model): a filled map plus one addition, no experience cost, one
+  map and one addition consumed when the output is taken, inputs
+  never mutated. Paper zooms out one scale level (0 to 4, size
+  128 * 2^scale blocks, 2^scale blocks per pixel), wiping the
+  drawing and snapping the centre to the new scale grid so
+  same-scale maps tile a wall. An empty map clones into two linked
+  copies sharing the map id, lock and name included. A plain glass
+  pane locks a fresh copy that never updates again; locked maps
+  cannot zoom out, stained glass panes do not lock, and locking an
+  already locked map or zooming past scale 4 gives no output.
+  Zooming and locking create a new map (opts.newMapId, else the
+  game assigns the id). Live demo on the PawCraft page. Tests
+  136/136. Honest gaps: no map rendering or exploration tracking in
+  PawCraft yet, no cartography screen in PawCraft UI yet, games do
+  not wire a cartography table into their maps yet, vendored copies
+  in Bedwars and Skyblock still need the sync, full 1:1 is not
+  claimed.
+
 - 2026-12-27: PawCraft 0.28.0, enchanting table use.
   enchantingTableUse plus enchantabilityFor, modifiedEnchantLevel,
   enchantmentsConflict, ENCHANTABILITY_BY_MATERIAL,

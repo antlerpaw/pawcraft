@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.28.0');
+  assert.equal(PAWCRAFT_VERSION, '0.29.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.28.0');
+  assert.equal(PAWCRAFT_VERSION, '0.29.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2819,4 +2819,86 @@ test('0.28.0 enchanting: refusal cases and creative bypass', () => {
   assert.equal(free.ok, true);
   assert.equal(free.costLevels, 0); assert.equal(free.lapisUsed, 0);
   assert.deepEqual(free.enchantments, { sharpness: 4 });
+});
+
+import { MAP_MAX_SCALE, mapScaleSize, mapBlocksPerPixel,
+  mapCenterFor, cartographyOperations, cartographyUse }
+  from './pawcraft.js';
+
+test('0.29.0 cartography: scale sizes, pixels and centre snap', () => {
+  assert.equal(MAP_MAX_SCALE, 4);
+  assert.deepEqual([0, 1, 2, 3, 4].map(mapScaleSize),
+    [128, 256, 512, 1024, 2048]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(mapBlocksPerPixel),
+    [1, 2, 4, 8, 16]);
+  assert.equal(mapScaleSize(9), 2048); // clamped
+  assert.deepEqual(mapCenterFor(0, 0, 0), { x: 0, z: 0 });
+  assert.deepEqual(mapCenterFor(100, -100, 0), { x: 128, z: -128 });
+  assert.deepEqual(mapCenterFor(128, -128, 1), { x: 64, z: -192 });
+});
+
+test('0.29.0 cartography: clone, zoom out and lock', () => {
+  const map = { id: 'filled_map', count: 1, mapId: 7, scale: 1,
+    name: 'Base', center: { x: 64, z: -192 }, explored: true,
+    markers: [{ type: 'banner', x: 10, z: 20 }] };
+  const clone = cartographyUse(map, { id: 'empty_map', count: 3 });
+  assert.equal(clone.ok, true);
+  assert.equal(clone.operation, 'clone');
+  assert.equal(clone.output.count, 2);
+  assert.equal(clone.output.mapId, 7); // linked copies share the id
+  assert.equal(clone.output.name, 'Base');
+  assert.deepEqual(clone.consumed, { map: 1, addition: 1 });
+  assert.equal(clone.costLevels, 0);
+  clone.output.markers[0].x = 99;
+  assert.equal(map.markers[0].x, 10); // inputs never mutate
+  const zoom = cartographyUse(map, 'paper', { newMapId: 8 });
+  assert.equal(zoom.operation, 'zoom-out');
+  assert.equal(zoom.output.scale, 2);
+  assert.equal(zoom.size, 512);
+  assert.equal(zoom.output.mapId, 8); // zooming breaks the link
+  assert.equal(zoom.output.explored, false); // drawing wiped
+  assert.deepEqual(zoom.output.center, { x: 192, z: -320 });
+  assert.equal(map.scale, 1);
+  const lock = cartographyUse(map, { id: 'glass_pane', count: 1 });
+  assert.equal(lock.operation, 'lock');
+  assert.equal(lock.output.locked, true);
+  assert.equal(lock.output.mapId, undefined); // fresh map, game ids it
+  assert.equal(lock.output.explored, true); // picture kept
+  assert.equal(map.locked, undefined);
+  // A locked map still clones, into locked copies.
+  const lockedClone = cartographyUse(lock.output, 'empty_map');
+  assert.equal(lockedClone.output.count, 2);
+  assert.equal(lockedClone.output.locked, true);
+  assert.deepEqual(cartographyOperations(map).map((o) => o.operation),
+    ['clone', 'zoom-out', 'lock']);
+  assert.deepEqual(
+    cartographyOperations(lock.output).map((o) => o.operation),
+    ['clone']);
+});
+
+test('0.29.0 cartography: refusal cases', () => {
+  const map = { id: 'filled_map', count: 1, scale: 0 };
+  assert.equal(cartographyUse(null, 'paper').reason, 'no-map');
+  assert.equal(cartographyUse({ ...map, count: 0 }, 'paper').reason,
+    'empty-slot');
+  assert.equal(cartographyUse({ id: 'empty_map', count: 1 },
+    'paper').reason, 'not-filled-map');
+  assert.equal(cartographyUse(map, null).reason, 'no-addition');
+  assert.equal(cartographyUse(map,
+    { id: 'paper', count: 0 }).reason, 'empty-addition');
+  const wrong = cartographyUse(map, 'compass'); // Java model
+  assert.equal(wrong.reason, 'wrong-addition');
+  assert.deepEqual(wrong.allowed, ['paper', 'empty_map', 'glass_pane']);
+  assert.deepEqual(wrong.consumed, { map: 0, addition: 0 });
+  assert.equal(cartographyUse(map, 'red_stained_glass_pane').reason,
+    'stained-glass-pane');
+  assert.equal(cartographyUse({ ...map, locked: true },
+    'paper').reason, 'locked');
+  assert.equal(cartographyUse({ ...map, locked: true },
+    'glass_pane').reason, 'already-locked');
+  assert.equal(cartographyUse({ ...map, scale: 4 },
+    'paper').reason, 'max-scale');
+  assert.deepEqual(cartographyOperations({ ...map, scale: 4 })
+    .map((o) => o.operation), ['clone', 'lock']);
+  assert.deepEqual(cartographyOperations(null), []);
 });

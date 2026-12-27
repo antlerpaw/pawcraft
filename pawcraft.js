@@ -1,4 +1,4 @@
-// PawCraft 0.28.0
+// PawCraft 0.29.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.28.0';
+export const PAWCRAFT_VERSION = '0.29.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2132,6 +2132,103 @@ export function enchantingTableUse(item, opts = {}) {
   return { ok: true, slot, requiredLevel, modifiedLevel,
     enchantability, costLevels, lapisUsed, enchantments, output,
     consumed: { item: 1, lapis: lapisUsed } };
+}
+// Cartography table use (wiki Map and Cartography Table pages, Java
+// model): a filled map plus one addition. Paper zooms out one scale
+// level (0..4, size 128 * 2^scale blocks, 2^scale blocks per pixel),
+// an empty map clones into two linked copies sharing the map id, and
+// a plain glass pane locks a fresh copy so it never updates again.
+// Locked maps cannot zoom out and stained glass panes do not lock.
+// Zooming and locking create a new map (opts.newMapId, else no id
+// yet for the game to assign), zooming wipes the drawing, cloning
+// keeps everything including the lock. No experience cost. Inputs
+// are never mutated: the caller consumes one map and one addition
+// when it takes the output, like the other station uses.
+export const MAP_BASE_SIZE = 128;
+export const MAP_MAX_SCALE = 4;
+export const CARTOGRAPHY_ADDITIONS = { paper: 'zoom-out',
+  empty_map: 'clone', glass_pane: 'lock' };
+export function mapScaleSize(scale) {
+  const k = Math.min(MAP_MAX_SCALE, Math.max(0, Math.floor(scale) || 0));
+  return MAP_BASE_SIZE * 2 ** k;
+}
+export function mapBlocksPerPixel(scale) {
+  const k = Math.min(MAP_MAX_SCALE, Math.max(0, Math.floor(scale) || 0));
+  return 2 ** k;
+}
+// Map centres snap to the scale grid so same-scale maps tile a wall:
+// centre = floor((pos + 64) / size) * size + size / 2 - 64 per axis.
+export function mapCenterFor(x, z, scale = 0) {
+  const size = mapScaleSize(scale);
+  const snap = (v) => Math.floor((v + 64) / size) * size + size / 2 - 64;
+  return { x: snap(x || 0), z: snap(z || 0) };
+}
+function cloneMapStack(map, count) {
+  const out = { ...map, count };
+  if (map.center) out.center = { ...map.center };
+  if (Array.isArray(map.markers))
+    out.markers = map.markers.map((m) => ({ ...m }));
+  return out;
+}
+export function cartographyOperations(map) {
+  if (!map?.id || !['filled_map', 'map'].includes(
+      String(map.id).toLowerCase()) || (map.count ?? 1) < 1) return [];
+  const scale = Math.min(MAP_MAX_SCALE,
+    Math.max(0, Math.floor(map.scale) || 0));
+  const ops = [{ operation: 'clone', addition: 'empty_map',
+    outputCount: 2 }];
+  if (!map.locked && scale < MAP_MAX_SCALE)
+    ops.push({ operation: 'zoom-out', addition: 'paper',
+      scale: scale + 1, size: mapScaleSize(scale + 1) });
+  if (!map.locked)
+    ops.push({ operation: 'lock', addition: 'glass_pane' });
+  return ops;
+}
+export function cartographyUse(map, addition, opts = {}) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason,
+    operation: null, output: null, costLevels: 0,
+    consumed: { map: 0, addition: 0 }, ...extra });
+  if (!map?.id) return fail('no-map');
+  if ((map.count ?? 1) < 1) return fail('empty-slot');
+  if (!['filled_map', 'map'].includes(String(map.id).toLowerCase()))
+    return fail('not-filled-map', { allowed: ['filled_map'] });
+  const addId = String(addition?.id ?? addition ?? '').toLowerCase();
+  if (!addId) return fail('no-addition',
+    { allowed: Object.keys(CARTOGRAPHY_ADDITIONS) });
+  if ((addition?.count ?? 1) < 1) return fail('empty-addition');
+  if (/_stained_glass_pane$/.test(addId))
+    return fail('stained-glass-pane',
+      { allowed: Object.keys(CARTOGRAPHY_ADDITIONS) });
+  const operation = CARTOGRAPHY_ADDITIONS[addId];
+  if (!operation) return fail('wrong-addition',
+    { allowed: Object.keys(CARTOGRAPHY_ADDITIONS) });
+  const scale = Math.min(MAP_MAX_SCALE,
+    Math.max(0, Math.floor(map.scale) || 0));
+  const done = (output, extra = {}) => ({ ok: true, operation,
+    output, costLevels: 0, consumed: { map: 1, addition: 1 },
+    ...extra });
+  if (operation === 'clone')
+    return done(cloneMapStack(map, 2), { scale,
+      size: mapScaleSize(scale) });
+  const fresh = cloneMapStack(map, 1);
+  if (opts.newMapId != null) fresh.mapId = opts.newMapId;
+  else delete fresh.mapId;
+  if (operation === 'lock') {
+    if (map.locked) return fail('already-locked');
+    fresh.locked = true;
+    return done(fresh, { scale, size: mapScaleSize(scale) });
+  }
+  // zoom-out
+  if (map.locked) return fail('locked');
+  if (scale >= MAP_MAX_SCALE) return fail('max-scale',
+    { scale, size: mapScaleSize(scale) });
+  fresh.scale = scale + 1;
+  fresh.explored = false; // the bigger map starts blank
+  delete fresh.pixels;
+  if (map.center) fresh.center = mapCenterFor(
+    map.center.x, map.center.z, scale + 1);
+  return done(fresh, { scale: scale + 1,
+    size: mapScaleSize(scale + 1) });
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

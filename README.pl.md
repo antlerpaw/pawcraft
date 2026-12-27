@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.29.0, uzycie cartography table.
+  cartographyUse plus cartographyOperations, mapScaleSize,
+  mapBlocksPerPixel, mapCenterFor, MAP_MAX_SCALE i
+  CARTOGRAPHY_ADDITIONS (strony wiki Map i Cartography Table,
+  model Java): wypelniona mapa plus jeden dodatek, koszt 0
+  poziomow, jedna mapa i jeden dodatek zuzywane przy wzieciu
+  wyniku, wejscia nigdy nie sa mutowane. Papier oddala o jeden
+  poziom skali (0 do 4, rozmiar 128 * 2^scale blokow, 2^scale
+  blokow na piksel), czyszczac rysunek i przyciagajac srodek do
+  siatki nowej skali, zeby mapy tej samej skali skladaly sie w
+  sciane. Pusta mapa klonuje sie w dwie polaczone kopie o tym
+  samym id mapy, z blokada i nazwa wlacznie. Zwykla szyba blokuje
+  swieza kopie, ktora juz nigdy sie nie aktualizuje; zablokowanej
+  mapy nie da sie oddalic, barwione szyby nie blokuja, a blokowanie
+  juz zablokowanej mapy i oddalanie poza skale 4 nie daje wyniku.
+  Oddalanie i blokowanie tworza nowa mape (opts.newMapId, inaczej
+  id nadaje gra). Demo na zywo na stronie PawCraft. Testy 136/136.
+  Uczciwe luki: brak renderowania map i sledzenia eksploracji w
+  PawCraft, brak ekranu cartography w UI PawCraft, gry nie wpinaja
+  jeszcze cartography table w mapy, kopie vendored w Bedwars i
+  Skyblock czekaja na sync, pelne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.28.0, uzycie enchanting table.
   enchantingTableUse plus enchantabilityFor, modifiedEnchantLevel,
   enchantmentsConflict, ENCHANTABILITY_BY_MATERIAL,
