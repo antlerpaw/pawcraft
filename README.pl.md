@@ -23,6 +23,22 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.30.0, uzycie stonecutter.
+  stonecutterUse plus stonecutterOutputs i STONECUTTER_RECIPES
+  (38 wejsc, strona wiki Stonecutter, model Java): jeden blok
+  kamienny wchodzi, jeden wybrany cut wychodzi, koszt 0, dokladnie
+  jedno wejscie zuzyte przy odebraniu wyjscia, wejscia nigdy nie
+  mutowane. Slaby wychodza po 2 z bloku, schody, sciany, cegly,
+  chiseled i polished po 1, wiec schody sa 1:1 zamiast craftingu
+  6 blokow na 4 schody. Rodziny stone, cobblestone, granite,
+  diorite, andesite, sandstone, quartz, nether brick, blackstone,
+  deepslate, end stone brick, prismarine, purpur, brick, mud brick
+  i tuff; drewno w Java nie jest ciete. Demo na zywo na stronie
+  PawCraft. Testy 138/138. Uczciwe luki: brak ekranu stonecutter w
+  UI PawCraft, gry nie wpinaja jeszcze stonecutter w mapy, kopie
+  vendored w Bedwars i Skyblock nadal czekaja na sync, pelne 1:1
+  nie jest twierdzone.
+
 - 2026-12-27: PawCraft 0.29.0, uzycie cartography table.
   cartographyUse plus cartographyOperations, mapScaleSize,
   mapBlocksPerPixel, mapCenterFor, MAP_MAX_SCALE i

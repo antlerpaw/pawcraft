@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.29.0');
+  assert.equal(PAWCRAFT_VERSION, '0.30.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.29.0');
+  assert.equal(PAWCRAFT_VERSION, '0.30.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2901,4 +2901,52 @@ test('0.29.0 cartography: refusal cases', () => {
   assert.deepEqual(cartographyOperations({ ...map, scale: 4 })
     .map((o) => o.operation), ['clone', 'lock']);
   assert.deepEqual(cartographyOperations(null), []);
+});
+
+import { stonecutterUse, stonecutterOutputs,
+  STONECUTTER_RECIPES } from './pawcraft.js';
+
+test('0.30.0 stonecutter: slabs x2, stairs/wall/bricks x1, cost 0', () => {
+  const stone = { id: 'stone', count: 64 };
+  assert.deepEqual(stonecutterOutputs(stone).map((o) => o.id),
+    ['stone_slab', 'stone_stairs', 'stone_wall', 'stone_bricks',
+      'chiseled_stone_bricks']);
+  const slab = stonecutterUse(stone, 'stone_slab');
+  assert.deepEqual(slab.output, { id: 'stone_slab', count: 2 });
+  assert.deepEqual(slab.consumed, { input: 1 });
+  assert.equal(slab.costLevels, 0);
+  assert.equal(stone.count, 64); // inputs never mutate
+  // Stairs are 1:1 here, unlike 6 blocks to 4 stairs crafting.
+  assert.deepEqual(stonecutterUse(stone, 'stone_stairs').output,
+    { id: 'stone_stairs', count: 1 });
+  assert.deepEqual(
+    stonecutterUse({ id: 'deepslate', count: 1 },
+      'deepslate_tiles').output,
+    { id: 'deepslate_tiles', count: 1 });
+  assert.deepEqual(
+    stonecutterUse({ id: 'quartz_block', count: 3 },
+      { id: 'quartz_pillar' }).output,
+    { id: 'quartz_pillar', count: 1 });
+  // Every recipe output slab count is 2, everything else 1.
+  for (const outs of Object.values(STONECUTTER_RECIPES))
+    for (const o of outs)
+      assert.equal(o.count, o.id.endsWith('_slab') ? 2 : 1, o.id);
+});
+
+test('0.30.0 stonecutter: refusal cases', () => {
+  assert.equal(stonecutterUse(null, 'stone_slab').reason, 'no-input');
+  assert.equal(stonecutterUse({ id: 'stone', count: 0 },
+    'stone_slab').reason, 'empty-slot');
+  const wood = stonecutterUse({ id: 'oak_planks', count: 1 },
+    'oak_slab');
+  assert.equal(wood.reason, 'not-cuttable'); // no wood in Java
+  assert.deepEqual(wood.consumed, { input: 0 });
+  assert.equal(stonecutterUse({ id: 'stone', count: 1 }, null).reason,
+    'no-output-chosen');
+  const wrong = stonecutterUse({ id: 'stone', count: 1 },
+    'cobblestone_wall');
+  assert.equal(wrong.reason, 'wrong-output');
+  assert.equal(wrong.outputs.length, 5);
+  assert.deepEqual(stonecutterOutputs({ id: 'dirt', count: 1 }), []);
+  assert.deepEqual(stonecutterOutputs(null), []);
 });

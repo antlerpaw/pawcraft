@@ -19,6 +19,22 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.30.0, stonecutter use.
+  stonecutterUse plus stonecutterOutputs and STONECUTTER_RECIPES
+  (38 inputs, wiki Stonecutter page, Java model): one stone-like
+  block in, one chosen cut out, no experience cost, exactly one
+  input consumed when the output is taken, inputs never mutated.
+  Slabs come out two per block, stairs, walls, bricks, chiseled and
+  polished variants one per block, so stairs are 1:1 instead of the
+  6 blocks to 4 stairs crafting ratio. Stone, cobblestone, granite,
+  diorite, andesite, sandstone, quartz, nether brick, blackstone,
+  deepslate, end stone brick, prismarine, purpur, brick, mud brick
+  and tuff families included; wood is not cuttable in Java. Live
+  demo on the PawCraft page. Tests 138/138. Honest gaps: no
+  stonecutter screen in PawCraft UI yet, games do not wire a
+  stonecutter into their maps yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.29.0, cartography table use.
   cartographyUse plus cartographyOperations, mapScaleSize,
   mapBlocksPerPixel, mapCenterFor, MAP_MAX_SCALE and

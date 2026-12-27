@@ -1,4 +1,4 @@
-// PawCraft 0.29.0
+// PawCraft 0.30.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.29.0';
+export const PAWCRAFT_VERSION = '0.30.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2229,6 +2229,122 @@ export function cartographyUse(map, addition, opts = {}) {
     map.center.x, map.center.z, scale + 1);
   return done(fresh, { scale: scale + 1,
     size: mapScaleSize(scale + 1) });
+}
+
+// Stonecutter use (wiki Stonecutter page, Java model): one stone-like
+// block in, one chosen cut out, no experience cost, exactly one input
+// consumed when the output is taken. Slabs come out two per block,
+// stairs, walls and chiseled or brick variants one per block, which
+// is why the stonecutter beats crafting for stairs (1:1 vs 6:4).
+// Inputs are never mutated, like the other station uses.
+const cut = (id, count = 1) => ({ id, count });
+export const STONECUTTER_RECIPES = {
+  stone: [cut('stone_slab', 2), cut('stone_stairs'), cut('stone_wall'),
+    cut('stone_bricks'), cut('chiseled_stone_bricks')],
+  cobblestone: [cut('cobblestone_slab', 2), cut('cobblestone_stairs'),
+    cut('cobblestone_wall')],
+  mossy_cobblestone: [cut('mossy_cobblestone_slab', 2),
+    cut('mossy_cobblestone_stairs'), cut('mossy_cobblestone_wall')],
+  stone_bricks: [cut('stone_brick_slab', 2), cut('stone_brick_stairs'),
+    cut('stone_brick_wall'), cut('chiseled_stone_bricks')],
+  mossy_stone_bricks: [cut('mossy_stone_brick_slab', 2),
+    cut('mossy_stone_brick_stairs'), cut('mossy_stone_brick_wall')],
+  granite: [cut('granite_slab', 2), cut('granite_stairs'),
+    cut('granite_wall'), cut('polished_granite')],
+  polished_granite: [cut('polished_granite_slab', 2),
+    cut('polished_granite_stairs')],
+  diorite: [cut('diorite_slab', 2), cut('diorite_stairs'),
+    cut('diorite_wall'), cut('polished_diorite')],
+  polished_diorite: [cut('polished_diorite_slab', 2),
+    cut('polished_diorite_stairs')],
+  andesite: [cut('andesite_slab', 2), cut('andesite_stairs'),
+    cut('andesite_wall'), cut('polished_andesite')],
+  polished_andesite: [cut('polished_andesite_slab', 2),
+    cut('polished_andesite_stairs')],
+  sandstone: [cut('sandstone_slab', 2), cut('sandstone_stairs'),
+    cut('sandstone_wall'), cut('cut_sandstone'),
+    cut('chiseled_sandstone')],
+  cut_sandstone: [cut('cut_sandstone_slab', 2)],
+  red_sandstone: [cut('red_sandstone_slab', 2),
+    cut('red_sandstone_stairs'), cut('red_sandstone_wall'),
+    cut('cut_red_sandstone'), cut('chiseled_red_sandstone')],
+  cut_red_sandstone: [cut('cut_red_sandstone_slab', 2)],
+  quartz_block: [cut('quartz_slab', 2), cut('quartz_stairs'),
+    cut('quartz_bricks'), cut('chiseled_quartz_block'),
+    cut('quartz_pillar')],
+  smooth_quartz: [cut('smooth_quartz_slab', 2),
+    cut('smooth_quartz_stairs')],
+  nether_bricks: [cut('nether_brick_slab', 2),
+    cut('nether_brick_stairs'), cut('nether_brick_wall'),
+    cut('chiseled_nether_bricks')],
+  red_nether_bricks: [cut('red_nether_brick_slab', 2),
+    cut('red_nether_brick_stairs'), cut('red_nether_brick_wall')],
+  blackstone: [cut('blackstone_slab', 2), cut('blackstone_stairs'),
+    cut('blackstone_wall'), cut('polished_blackstone')],
+  polished_blackstone: [cut('polished_blackstone_slab', 2),
+    cut('polished_blackstone_stairs'), cut('polished_blackstone_wall'),
+    cut('polished_blackstone_bricks'),
+    cut('chiseled_polished_blackstone')],
+  polished_blackstone_bricks: [cut('polished_blackstone_brick_slab', 2),
+    cut('polished_blackstone_brick_stairs'),
+    cut('polished_blackstone_brick_wall')],
+  deepslate: [cut('cobbled_deepslate_slab', 2),
+    cut('cobbled_deepslate_stairs'), cut('cobbled_deepslate_wall'),
+    cut('polished_deepslate'), cut('deepslate_bricks'),
+    cut('deepslate_tiles')],
+  cobbled_deepslate: [cut('cobbled_deepslate_slab', 2),
+    cut('cobbled_deepslate_stairs'), cut('cobbled_deepslate_wall'),
+    cut('polished_deepslate'), cut('deepslate_bricks'),
+    cut('deepslate_tiles')],
+  polished_deepslate: [cut('polished_deepslate_slab', 2),
+    cut('polished_deepslate_stairs'), cut('polished_deepslate_wall'),
+    cut('deepslate_bricks'), cut('deepslate_tiles')],
+  deepslate_bricks: [cut('deepslate_brick_slab', 2),
+    cut('deepslate_brick_stairs'), cut('deepslate_brick_wall'),
+    cut('cracked_deepslate_bricks'), cut('deepslate_tiles')],
+  deepslate_tiles: [cut('deepslate_tile_slab', 2),
+    cut('deepslate_tile_stairs'), cut('deepslate_tile_wall'),
+    cut('cracked_deepslate_tiles')],
+  end_stone_bricks: [cut('end_stone_brick_slab', 2),
+    cut('end_stone_brick_stairs'), cut('end_stone_brick_wall')],
+  prismarine: [cut('prismarine_slab', 2), cut('prismarine_stairs'),
+    cut('prismarine_wall')],
+  prismarine_bricks: [cut('prismarine_brick_slab', 2),
+    cut('prismarine_brick_stairs')],
+  dark_prismarine: [cut('dark_prismarine_slab', 2),
+    cut('dark_prismarine_stairs')],
+  purpur_block: [cut('purpur_slab', 2), cut('purpur_stairs'),
+    cut('purpur_pillar')],
+  brick: [cut('brick_slab', 2), cut('brick_stairs'), cut('brick_wall')],
+  mud_bricks: [cut('mud_brick_slab', 2), cut('mud_brick_stairs'),
+    cut('mud_brick_wall')],
+  tuff: [cut('tuff_slab', 2), cut('tuff_stairs'), cut('tuff_wall'),
+    cut('polished_tuff'), cut('tuff_bricks'), cut('chiseled_tuff')],
+  polished_tuff: [cut('polished_tuff_slab', 2),
+    cut('polished_tuff_stairs'), cut('polished_tuff_wall'),
+    cut('tuff_bricks')],
+  tuff_bricks: [cut('tuff_brick_slab', 2), cut('tuff_brick_stairs'),
+    cut('tuff_brick_wall'), cut('chiseled_tuff_bricks')],
+};
+export function stonecutterOutputs(input) {
+  const id = String(input?.id ?? input ?? '').toLowerCase();
+  if ((input?.count ?? 1) < 1) return [];
+  return (STONECUTTER_RECIPES[id] ?? []).map((o) => ({ ...o }));
+}
+export function stonecutterUse(input, outputId) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason,
+    output: null, costLevels: 0, consumed: { input: 0 }, ...extra });
+  if (!input?.id) return fail('no-input');
+  if ((input.count ?? 1) < 1) return fail('empty-slot');
+  const outputs = stonecutterOutputs(input);
+  if (!outputs.length) return fail('not-cuttable',
+    { allowed: Object.keys(STONECUTTER_RECIPES) });
+  const want = String(outputId?.id ?? outputId ?? '').toLowerCase();
+  if (!want) return fail('no-output-chosen', { outputs });
+  const found = outputs.find((o) => o.id === want);
+  if (!found) return fail('wrong-output', { outputs });
+  return { ok: true, output: { ...found }, outputs, costLevels: 0,
+    consumed: { input: 1 } };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {
