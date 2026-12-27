@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.26.0, uzycie grindstone.
+  grindstoneUse plus grindstoneXp i isCurseEnchantment (strona wiki
+  Grindstone, model Java): jeden enchantowany item traci enchanty,
+  klatwy, nazwa i durability zostaja, enchanted book wraca jako
+  zwykla ksiazka, a kara prior work resetuje sie do 0. Dwa itemy o
+  tym samym id naprawiaja sie przez laczenie: obie pozostale
+  durability plus floor(5% max), z limitem max, enchanty poza
+  klatwami zdejmowane z obu wejsc, nazwa i trim gornego itemu
+  zostaja, koszt 0 poziomow. Zwrot XP to losowa liczba calkowita od
+  ceil(polowy) do sumy minimum modified levels zdjetych enchantow
+  (Sharpness V placi 23-45, Mending 13-25); mala zweryfikowana
+  tabela jest w kodzie, reszte gra wycenia przez
+  opts.enchantmentXp. Brak outputu dla zwyklego albo tylko
+  przekletego itemu i dla dwoch enchanted books, wejscia nigdy nie
+  sa mutowane, gra zuzywa je przy odbiorze outputu. Demo na zywo na
+  stronie PawCraft. Testy 127/127. Uczciwe luki: brak ekranu
+  grindstone w UI PawCraft, pelna tabela minimum modified levels
+  zostaje w hooku gry, gry nie wpinaja jeszcze grindstone w mapy,
+  kopie vendored w Bedwars i Skyblock czekaja na sync, pelne 1:1
+  nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.25.0, uzycie kowadla.
   anvilUse plus priorWorkPenalty i repairMaterialsFor (strony wiki
   Anvil mechanics i Repair material, model Java): sama zmiana nazwy

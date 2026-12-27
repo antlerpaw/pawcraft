@@ -19,6 +19,27 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.26.0, grindstone use.
+  grindstoneUse plus grindstoneXp and isCurseEnchantment (wiki
+  Grindstone page, Java model): one enchanted item disenchants,
+  keeping curses, the custom name and the durability, an enchanted
+  book comes back as a plain book and the prior work penalty resets
+  to 0. Two same-id items repair by combining: both remaining
+  durabilities plus floor(5% of max), capped at max, non-curse
+  enchantments stripped from both inputs, the top item name and trim
+  kept, no level cost. The XP refund is a uniform integer from
+  ceil(half) to the sum of the removed enchantments minimum modified
+  levels (Sharpness V pays 23-45, Mending 13-25); a small verified
+  table ships and games price the rest via opts.enchantmentXp. No
+  output for a plain or curse-only single item or two enchanted
+  books, inputs are never mutated, the caller consumes them when it
+  takes the output. Live demo on the PawCraft page. Tests 127/127.
+  Honest gaps: no grindstone screen in PawCraft UI yet, the full
+  per-enchantment minimum modified level table is left to the game
+  hook, games do not wire a grindstone into their maps yet, vendored
+  copies in Bedwars and Skyblock still need the sync, full 1:1 is
+  not claimed.
+
 - 2026-12-27: PawCraft 0.25.0, anvil use.
   anvilUse plus priorWorkPenalty and repairMaterialsFor (wiki Anvil
   mechanics and Repair material pages, Java model): rename alone

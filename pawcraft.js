@@ -1,4 +1,4 @@
-// PawCraft 0.25.0
+// PawCraft 0.26.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.25.0';
+export const PAWCRAFT_VERSION = '0.26.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1766,6 +1766,110 @@ export function anvilUse(target, opts = {}) {
     enchantments: combining ? merged : enchantMap(target.enchantments),
     anvilUses: anvilUsesOf(target), repairCost: priorWorkPenalty(target),
     anvil, degraded, anvilBroke: degraded && anvil === null, target };
+}
+// Grindstone use (wiki Grindstone page, Java model): one enchanted
+// item disenchants, two same-id items repair by combining. Removing
+// enchantments keeps curses, the custom name and the durability, an
+// enchanted book comes back as a plain book, and the prior work
+// penalty resets to 0. Combining adds both remaining durabilities
+// plus floor(5% of max), capped at max, strips non-curse
+// enchantments from both inputs and keeps the top item name and trim.
+// Experience refund is a uniform integer from ceil(half) to the sum
+// of the removed enchantments' minimum modified levels; a game may
+// price each one via opts.enchantmentXp(id, level, stack), otherwise
+// a small verified table and any minModified stored on the entry are
+// used. No output for a single item with nothing removable (plain or
+// curse-only, unbreakable included) or for two enchanted books.
+// Inputs are never mutated: the caller consumes them when it takes
+// the returned output, like taking the grindstone output slot.
+export const GRINDSTONE_REPAIR_BONUS = 0.05;
+export const GRINDSTONE_CURSES = ['binding_curse', 'vanishing_curse',
+  'curse_of_binding', 'curse_of_vanishing'];
+export function isCurseEnchantment(id) {
+  const s = String(id || '').toLowerCase();
+  return GRINDSTONE_CURSES.includes(s) || s.startsWith('curse_') ||
+    s.endsWith('_curse');
+}
+// Minimum modified levels verified against the wiki grindstone XP
+// ranges (Sharpness V 23-45, Efficiency V 21-41, Fortune III 17-33,
+// Mending 13-25, Unbreaking III 11-21). Other enchantments price via
+// opts.enchantmentXp or a minModified value stored on the entry.
+export const GRINDSTONE_XP_BASE = { 'sharpness:5': 45,
+  'efficiency:5': 41, 'fortune:3': 33, 'mending:1': 25,
+  'unbreaking:3': 21 };
+function grindstoneSplit(stack) {
+  const removed = [], curses = {};
+  const raw = stack?.enchantments;
+  const entries = Array.isArray(raw)
+    ? raw.filter((x) => x?.id).map((x) => [x.id, x])
+    : Object.entries(raw || {}).map(([id, v]) =>
+      [id, typeof v === 'number' ? { level: v } : (v || {})]);
+  for (const [id, v] of entries) {
+    const level = Math.max(1, v.level ?? 1);
+    if (isCurseEnchantment(id)) curses[id] = Math.max(curses[id] || 0, level);
+    else removed.push({ id, level,
+      minModified: Number.isFinite(v.minModified) ? v.minModified : null,
+      stack });
+  }
+  return { removed, curses };
+}
+export function grindstoneXp(removed = [], opts = {}) {
+  let base = 0;
+  for (const e of removed) {
+    const priced = typeof opts.enchantmentXp === 'function'
+      ? opts.enchantmentXp(e.id, e.level, e.stack) : null;
+    const value = Number.isFinite(priced) ? priced
+      : Number.isFinite(e.minModified) ? e.minModified
+      : GRINDSTONE_XP_BASE[e.id + ':' + e.level] || 0;
+    base += Math.max(0, Math.floor(value));
+  }
+  const min = Math.ceil(base / 2), max = base;
+  const rng = opts.rng || Math.random;
+  const xp = base === 0 ? 0
+    : min + Math.min(max - min, Math.floor(rng() * (max - min + 1)));
+  return { base, min, max, xp };
+}
+export function grindstoneUse(top, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason, cost: 0, xp: 0,
+    output: null, removed: [], keptCurses: {} });
+  if (!top?.id) return fail('no-input');
+  const second = opts.second || opts.bottom || null;
+  if (second && second.id !== top.id) return fail('wrong-second');
+  if (second && top.id === 'enchanted_book') return fail('two-books');
+  const a = grindstoneSplit(top);
+  const b = second ? grindstoneSplit(second)
+    : { removed: [], curses: {} };
+  const removed = [...a.removed, ...b.removed];
+  const max = opts.maxDurability ?? top.maxDurability ??
+    TOOL_TIERS[top.tier]?.durability ?? 0;
+  const damageOf = (st) => Math.max(0, Math.min(max, st.damage || 0));
+  const repairing = !!second && max > 0 &&
+    (damageOf(top) > 0 || damageOf(second) > 0);
+  if (!removed.length && !repairing) return fail('no-output');
+  const output = { ...top, count: 1 };
+  if (top.id === 'enchanted_book') output.id = 'book';
+  const keptCurses = { ...a.curses };
+  for (const [id, level] of Object.entries(b.curses))
+    keptCurses[id] = Math.max(keptCurses[id] || 0, level);
+  if (Object.keys(keptCurses).length) output.enchantments = keptCurses;
+  else delete output.enchantments;
+  let bonus = 0, restored = 0;
+  if (repairing) {
+    bonus = Math.floor(max * GRINDSTONE_REPAIR_BONUS);
+    const left = Math.min(max,
+      (max - damageOf(top)) + (max - damageOf(second)) + bonus);
+    output.damage = max - left;
+    output.maxDurability = max;
+    restored = damageOf(top) - output.damage;
+  }
+  output.anvilUses = 0;
+  output.repairCost = 0;
+  const refund = grindstoneXp(removed, opts);
+  return { ok: true, cost: 0, output, removed: removed.map(
+      ({ id, level }) => ({ id, level })),
+    keptCurses, repaired: repairing, bonus, restored,
+    xp: refund.xp, xpMin: refund.min, xpMax: refund.max,
+    xpBase: refund.base };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

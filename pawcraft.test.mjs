@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.25.0');
+  assert.equal(PAWCRAFT_VERSION, '0.26.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.25.0');
+  assert.equal(PAWCRAFT_VERSION, '0.26.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2515,4 +2515,88 @@ test('0.25.0 anvil: too expensive at 40, creative bypass, degrade 12%', () => {
   const chip = anvilUse({ id: 'stone', count: 1 },
     { name: 'Rock', rng: () => 0.11 });
   assert.equal(chip.anvil, 'chipped_anvil'); // rng under 0.12 degrades
+});
+
+import { GRINDSTONE_REPAIR_BONUS, isCurseEnchantment, grindstoneXp,
+  grindstoneUse } from './pawcraft.js';
+
+test('0.26.0 grindstone: disenchant keeps curse, name, damage, resets penalty', () => {
+  const sword = { id: 'diamond_sword', count: 1, name: 'Pawfang',
+    damage: 300, maxDurability: 1561, anvilUses: 4, repairCost: 15,
+    enchantments: { sharpness: 5, binding_curse: 1 } };
+  const r = grindstoneUse(sword, { rng: () => 0 });
+  assert.equal(r.ok, true); assert.equal(r.cost, 0);
+  assert.equal(r.output.name, 'Pawfang');
+  assert.equal(r.output.damage, 300); // durability unchanged
+  assert.deepEqual(r.output.enchantments, { binding_curse: 1 });
+  assert.deepEqual(r.removed, [{ id: 'sharpness', level: 5 }]);
+  assert.equal(r.output.anvilUses, 0); assert.equal(r.output.repairCost, 0);
+  // Sharpness V wiki range 23-45, rng 0 takes the low end.
+  assert.equal(r.xpBase, 45); assert.equal(r.xpMin, 23);
+  assert.equal(r.xpMax, 45); assert.equal(r.xp, 23);
+  assert.equal(sword.enchantments.sharpness, 5); // inputs never mutate
+  assert.equal(isCurseEnchantment('vanishing_curse'), true);
+  assert.equal(isCurseEnchantment('mending'), false);
+});
+
+test('0.26.0 grindstone: XP refund uniform ceil(half) to sum', () => {
+  const removed = [{ id: 'mending', level: 1 },
+    { id: 'unbreaking', level: 3 }];
+  assert.deepEqual(grindstoneXp(removed, { rng: () => 0 }),
+    { base: 46, min: 23, max: 46, xp: 23 });
+  assert.equal(grindstoneXp(removed, { rng: () => 0.999 }).xp, 46);
+  // Game hook prices enchantments outside the verified table.
+  const hooked = grindstoneXp([{ id: 'looting', level: 3 }],
+    { rng: () => 0, enchantmentXp: () => 21 });
+  assert.deepEqual(hooked, { base: 21, min: 11, max: 21, xp: 11 });
+  assert.deepEqual(grindstoneXp([], {}),
+    { base: 0, min: 0, max: 0, xp: 0 });
+});
+
+test('0.26.0 grindstone: combine repair plus 5%, strips both, top name', () => {
+  assert.equal(GRINDSTONE_REPAIR_BONUS, 0.05);
+  const top = { id: 'iron_pickaxe', count: 1, tier: 'iron', name: 'Top',
+    damage: 100, enchantments: { efficiency: 5 } };
+  const second = { id: 'iron_pickaxe', count: 1, tier: 'iron',
+    name: 'Spare', damage: 150,
+    enchantments: { unbreaking: 3, vanishing_curse: 1 } };
+  const r = grindstoneUse(top, { second, rng: () => 0.999 });
+  assert.equal(r.ok, true); assert.equal(r.repaired, true);
+  // Remaining 150 + 100 + floor(5% of 250) = 262, capped at 250.
+  assert.equal(r.bonus, 12);
+  assert.equal(r.output.damage, 0);
+  assert.equal(r.output.name, 'Top'); // top slot name wins
+  assert.deepEqual(r.output.enchantments, { vanishing_curse: 1 });
+  assert.equal(r.xpBase, 41 + 21); // both inputs refund
+  assert.equal(r.xp, 62);
+  const worn = grindstoneUse(
+    { id: 'iron_pickaxe', count: 1, tier: 'iron', damage: 200 },
+    { second: { id: 'iron_pickaxe', count: 1, tier: 'iron',
+      damage: 200 } });
+  assert.equal(worn.output.damage, 250 - (50 + 50 + 12));
+  assert.equal(worn.xp, 0); // plain repair pays nothing, costs nothing
+});
+
+test('0.26.0 grindstone: book, no-output and refusal cases', () => {
+  const book = { id: 'enchanted_book', count: 1,
+    enchantments: { mending: 1 } };
+  const r = grindstoneUse(book, { rng: () => 0 });
+  assert.equal(r.output.id, 'book');
+  assert.equal(r.output.enchantments, undefined);
+  assert.equal(r.xp, 13); // Mending wiki range 13-25
+  assert.equal(grindstoneUse(book, { second: { ...book } }).reason,
+    'two-books');
+  assert.equal(grindstoneUse({ id: 'iron_sword', count: 1 }).reason,
+    'no-output'); // plain single item
+  assert.equal(grindstoneUse({ id: 'iron_sword', count: 1,
+    enchantments: { vanishing_curse: 1 } }).reason, 'no-output');
+  assert.equal(grindstoneUse({ id: 'iron_sword', count: 1,
+    unbreakable: true }).reason, 'no-output');
+  assert.equal(grindstoneUse(null).reason, 'no-input');
+  assert.equal(grindstoneUse({ id: 'iron_sword', count: 1 },
+    { second: { id: 'iron_axe', count: 1 } }).reason, 'wrong-second');
+  // Two undamaged plain items have nothing to repair or strip.
+  const fresh = { id: 'iron_pickaxe', count: 1, tier: 'iron' };
+  assert.equal(grindstoneUse(fresh, { second: { ...fresh } }).reason,
+    'no-output');
 });
