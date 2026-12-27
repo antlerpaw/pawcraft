@@ -1,4 +1,4 @@
-// PawCraft 0.26.0
+// PawCraft 0.27.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.26.0';
+export const PAWCRAFT_VERSION = '0.27.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1870,6 +1870,108 @@ export function grindstoneUse(top, opts = {}) {
     keptCurses, repaired: repairing, bonus, restored,
     xp: refund.xp, xpMin: refund.min, xpMax: refund.max,
     xpBase: refund.base };
+}
+// Smithing table use (wiki Smithing Table and Netherite Upgrade
+// pages, Java model): three slots, template + base + addition, no
+// experience cost, every input is consumed by one when the output is
+// taken (inputs here are never mutated, like grindstoneUse). The
+// netherite upgrade template turns one diamond tool, weapon or armor
+// piece plus one netherite ingot into its netherite version, keeping
+// enchantments, custom name, trim, prior work penalty and the number
+// of durability points lost (not the remaining durability), so the
+// bigger netherite max durability is the only durability gain. A trim
+// template stamps its pattern onto one armor piece in the addition
+// material colour, keeping everything else; stamping the exact trim
+// already present gives no output. Trimming is cosmetic only.
+export const SMITHING_NETHERITE_TEMPLATE =
+  'netherite_upgrade_smithing_template';
+export const NETHERITE_UPGRADES = {
+  diamond_sword: 'netherite_sword', diamond_pickaxe: 'netherite_pickaxe',
+  diamond_axe: 'netherite_axe', diamond_shovel: 'netherite_shovel',
+  diamond_hoe: 'netherite_hoe', diamond_helmet: 'netherite_helmet',
+  diamond_chestplate: 'netherite_chestplate',
+  diamond_leggings: 'netherite_leggings',
+  diamond_boots: 'netherite_boots',
+};
+// Wiki max durability of the netherite results: tools and weapons
+// 2031, armor helmet 407, chestplate 592, leggings 555, boots 481.
+export const NETHERITE_MAX_DURABILITY = {
+  netherite_sword: 2031, netherite_pickaxe: 2031, netherite_axe: 2031,
+  netherite_shovel: 2031, netherite_hoe: 2031, netherite_helmet: 407,
+  netherite_chestplate: 592, netherite_leggings: 555,
+  netherite_boots: 481,
+};
+export const SMITHING_TRIM_PATTERNS = ['bolt', 'coast', 'dune', 'eye',
+  'flow', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence',
+  'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild'];
+// Addition item id to trim material name (wiki Armor Trim page).
+export const SMITHING_TRIM_MATERIALS = {
+  quartz: 'quartz', nether_quartz: 'quartz', iron_ingot: 'iron',
+  netherite_ingot: 'netherite', redstone: 'redstone',
+  copper_ingot: 'copper', gold_ingot: 'gold', emerald: 'emerald',
+  diamond: 'diamond', lapis_lazuli: 'lapis', amethyst_shard: 'amethyst',
+  resin_brick: 'resin',
+};
+// Template slot classification: { kind: 'netherite-upgrade' },
+// { kind: 'armor-trim', pattern }, or null for anything else. Real
+// ids end in _armor_trim_smithing_template; the shorter
+// _smithing_template ending is accepted for game-defined ids.
+export function smithingTemplateKind(template) {
+  const id = String(template?.id ?? template ?? '').toLowerCase();
+  if (id === SMITHING_NETHERITE_TEMPLATE)
+    return { kind: 'netherite-upgrade' };
+  const m = id.match(/^([a-z]+)_(?:armor_trim_)?smithing_template$/);
+  if (m && SMITHING_TRIM_PATTERNS.includes(m[1]))
+    return { kind: 'armor-trim', pattern: m[1] };
+  return null;
+}
+const isArmorPiece = (id) =>
+  /(helmet|chestplate|leggings|boots)$/.test(String(id || ''));
+export function smithingUse(template, base, addition, opts = {}) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason, cost: 0,
+    output: null, consumed: { template: 0, base: 0, addition: 0 },
+    ...extra });
+  if (!template?.id) return fail('no-template');
+  if (!base?.id) return fail('no-base');
+  if (!addition?.id) return fail('no-addition');
+  const kind = smithingTemplateKind(template);
+  if (!kind) return fail('wrong-template');
+  if ((template.count ?? 1) < 1 || (base.count ?? 1) < 1 ||
+      (addition.count ?? 1) < 1) return fail('empty-slot');
+  const consumed = { template: 1, base: 1, addition: 1 };
+  if (kind.kind === 'netherite-upgrade') {
+    const upgraded = NETHERITE_UPGRADES[String(base.id).toLowerCase()];
+    if (!upgraded) return fail('wrong-base',
+      { allowed: Object.keys(NETHERITE_UPGRADES) });
+    if (String(addition.id).toLowerCase() !== 'netherite_ingot')
+      return fail('wrong-addition', { allowed: ['netherite_ingot'] });
+    const output = { ...base, id: upgraded, count: 1 };
+    if (base.tier) output.tier = 'netherite';
+    // Damage points lost carry over unchanged; only the max grows.
+    const max = opts.maxDurability ??
+      NETHERITE_MAX_DURABILITY[upgraded];
+    if (Number.isFinite(max) && max > 0) {
+      output.maxDurability = max;
+      if (Number.isFinite(output.damage))
+        output.damage = Math.max(0, Math.min(max, output.damage));
+    }
+    return { ok: true, cost: 0, mode: 'netherite-upgrade', output,
+      consumed };
+  }
+  // Armor trim: armor piece plus a trim material, cosmetic only.
+  if (!isArmorPiece(base.id)) return fail('wrong-base',
+    { allowed: ['helmet', 'chestplate', 'leggings', 'boots'] });
+  const material =
+    SMITHING_TRIM_MATERIALS[String(addition.id).toLowerCase()];
+  if (!material) return fail('wrong-addition',
+    { allowed: Object.keys(SMITHING_TRIM_MATERIALS) });
+  const trim = { pattern: kind.pattern, material };
+  if (base.trim?.pattern === trim.pattern &&
+      base.trim?.material === trim.material)
+    return fail('same-trim', { trim });
+  const output = { ...base, count: 1, trim };
+  return { ok: true, cost: 0, mode: 'armor-trim', output, trim,
+    consumed };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

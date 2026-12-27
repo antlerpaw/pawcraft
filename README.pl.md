@@ -23,6 +23,29 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.27.0, uzycie smithing table.
+  smithingUse plus smithingTemplateKind, NETHERITE_UPGRADES,
+  NETHERITE_MAX_DURABILITY, SMITHING_TRIM_PATTERNS i
+  SMITHING_TRIM_MATERIALS (strony wiki Smithing Table, Netherite
+  Upgrade i Armor Trim, model Java): trzy sloty template + base +
+  addition, koszt 0 poziomow, wszystkie trzy wejscia zuzywane po 1
+  przy odbiorze outputu, wejscia nigdy nie sa mutowane. Template
+  netherite upgrade zamienia jeden z 9 diamentowych narzedzi, broni
+  i czesci zbroi plus jeden netherite ingot w wersje netherite,
+  zachowujac enchanty, nazwe, trim, kare prior work i liczbe
+  utraconych punktow durability; rosnie tylko max durability
+  (narzedzia 2031, chestplate 592, helmet 407, leggings 555, boots
+  481). Template trimu (18 wzorow wiki) wybija wzor na jednej czesci
+  zbroi w kolorze materialu z addition (quartz, iron, netherite,
+  redstone, copper, gold, emerald, diamond, lapis, amethyst, resin),
+  tylko kosmetycznie, reszta zostaje, a identyczny trim nie daje
+  outputu. Zly template, base albo addition odrzucany z lista
+  dozwolonych. Demo na zywo na stronie PawCraft. Testy 130/130.
+  Uczciwe luki: brak ekranu smithing w UI PawCraft, duplikowanie
+  template nie jest modelowane, gry nie wpinaja jeszcze smithing
+  table w mapy, kopie vendored w Bedwars i Skyblock czekaja na
+  sync, pelne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.26.0, uzycie grindstone.
   grindstoneUse plus grindstoneXp i isCurseEnchantment (strona wiki
   Grindstone, model Java): jeden enchantowany item traci enchanty,

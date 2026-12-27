@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.26.0');
+  assert.equal(PAWCRAFT_VERSION, '0.27.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.26.0');
+  assert.equal(PAWCRAFT_VERSION, '0.27.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2599,4 +2599,101 @@ test('0.26.0 grindstone: book, no-output and refusal cases', () => {
   const fresh = { id: 'iron_pickaxe', count: 1, tier: 'iron' };
   assert.equal(grindstoneUse(fresh, { second: { ...fresh } }).reason,
     'no-output');
+});
+
+import { SMITHING_NETHERITE_TEMPLATE, NETHERITE_UPGRADES,
+  SMITHING_TRIM_PATTERNS, SMITHING_TRIM_MATERIALS,
+  smithingTemplateKind, smithingUse } from './pawcraft.js';
+
+test('0.27.0 smithing: netherite upgrade keeps name, enchants, trim, penalty, damage points', () => {
+  const base = { id: 'diamond_chestplate', count: 1, tier: 'diamond',
+    name: 'Pawplate', damage: 200, maxDurability: 528, anvilUses: 3,
+    repairCost: 7, enchantments: { protection: 4, mending: 1 },
+    trim: { pattern: 'sentry', material: 'gold' } };
+  const r = smithingUse(
+    { id: SMITHING_NETHERITE_TEMPLATE, count: 2 }, base,
+    { id: 'netherite_ingot', count: 3 });
+  assert.equal(r.ok, true); assert.equal(r.cost, 0);
+  assert.equal(r.mode, 'netherite-upgrade');
+  assert.equal(r.output.id, 'netherite_chestplate');
+  assert.equal(r.output.tier, 'netherite');
+  assert.equal(r.output.name, 'Pawplate');
+  assert.deepEqual(r.output.enchantments, { protection: 4, mending: 1 });
+  assert.deepEqual(r.output.trim, { pattern: 'sentry', material: 'gold' });
+  assert.equal(r.output.anvilUses, 3); assert.equal(r.output.repairCost, 7);
+  // Damage points lost stay 200, only the max grows 528 to 592.
+  assert.equal(r.output.damage, 200);
+  assert.equal(r.output.maxDurability, 592);
+  assert.deepEqual(r.consumed, { template: 1, base: 1, addition: 1 });
+  assert.equal(base.id, 'diamond_chestplate'); // inputs never mutate
+  assert.equal(Object.keys(NETHERITE_UPGRADES).length, 9);
+  const pick = smithingUse({ id: SMITHING_NETHERITE_TEMPLATE, count: 1 },
+    { id: 'diamond_pickaxe', count: 1, damage: 1560 },
+    { id: 'netherite_ingot', count: 1 });
+  assert.equal(pick.output.maxDurability, 2031);
+  assert.equal(pick.output.damage, 1560);
+});
+
+test('0.27.0 smithing: armor trim stamps pattern and material, cosmetic only', () => {
+  assert.equal(SMITHING_TRIM_PATTERNS.length, 18);
+  assert.deepEqual(smithingTemplateKind(
+    { id: 'wild_armor_trim_smithing_template' }),
+    { kind: 'armor-trim', pattern: 'wild' });
+  assert.deepEqual(smithingTemplateKind(SMITHING_NETHERITE_TEMPLATE),
+    { kind: 'netherite-upgrade' });
+  assert.equal(smithingTemplateKind({ id: 'stick' }), null);
+  const boots = { id: 'iron_boots', count: 1, damage: 40,
+    enchantments: { feather_falling: 4 } };
+  const r = smithingUse(
+    { id: 'coast_armor_trim_smithing_template', count: 1 }, boots,
+    { id: 'amethyst_shard', count: 1 });
+  assert.equal(r.ok, true); assert.equal(r.mode, 'armor-trim');
+  assert.deepEqual(r.output.trim, { pattern: 'coast', material: 'amethyst' });
+  assert.equal(r.output.id, 'iron_boots');
+  assert.equal(r.output.damage, 40);
+  assert.deepEqual(r.output.enchantments, { feather_falling: 4 });
+  assert.equal(boots.trim, undefined); // inputs never mutate
+  // Every wiki trim material item maps to its material name.
+  for (const [item, material] of Object.entries(SMITHING_TRIM_MATERIALS)) {
+    const t = smithingUse({ id: 'rib_armor_trim_smithing_template', count: 1 },
+      { id: 'leather_helmet', count: 1 }, { id: item, count: 1 });
+    assert.equal(t.output.trim.material, material, item);
+  }
+  // Re-trimming over an old trim replaces it, same trim is no output.
+  const over = smithingUse(
+    { id: 'eye_armor_trim_smithing_template', count: 1 }, r.output,
+    { id: 'emerald', count: 1 });
+  assert.deepEqual(over.output.trim, { pattern: 'eye', material: 'emerald' });
+  assert.equal(smithingUse(
+    { id: 'coast_armor_trim_smithing_template', count: 1 }, r.output,
+    { id: 'amethyst_shard', count: 1 }).reason, 'same-trim');
+});
+
+test('0.27.0 smithing: refusal cases consume and mutate nothing', () => {
+  const up = { id: SMITHING_NETHERITE_TEMPLATE, count: 1 };
+  const ingot = { id: 'netherite_ingot', count: 1 };
+  assert.equal(smithingUse(null, { id: 'diamond_sword', count: 1 },
+    ingot).reason, 'no-template');
+  assert.equal(smithingUse(up, null, ingot).reason, 'no-base');
+  assert.equal(smithingUse(up, { id: 'diamond_sword', count: 1 },
+    null).reason, 'no-addition');
+  assert.equal(smithingUse({ id: 'stick', count: 1 },
+    { id: 'diamond_sword', count: 1 }, ingot).reason, 'wrong-template');
+  // Iron gear cannot jump straight to netherite, diamond needs ingot.
+  assert.equal(smithingUse(up, { id: 'iron_sword', count: 1 },
+    ingot).reason, 'wrong-base');
+  assert.equal(smithingUse(up, { id: 'netherite_sword', count: 1 },
+    ingot).reason, 'wrong-base');
+  assert.equal(smithingUse(up, { id: 'diamond_sword', count: 1 },
+    { id: 'iron_ingot', count: 1 }).reason, 'wrong-addition');
+  const trimT = { id: 'tide_armor_trim_smithing_template', count: 1 };
+  assert.equal(smithingUse(trimT, { id: 'diamond_sword', count: 1 },
+    { id: 'diamond', count: 1 }).reason, 'wrong-base');
+  assert.equal(smithingUse(trimT, { id: 'golden_leggings', count: 1 },
+    { id: 'stick', count: 1 }).reason, 'wrong-addition');
+  const no = smithingUse(up, { id: 'diamond_sword', count: 1 },
+    { id: 'netherite_ingot', count: 0 });
+  assert.equal(no.reason, 'empty-slot');
+  assert.deepEqual(no.consumed, { template: 0, base: 0, addition: 0 });
+  assert.equal(no.output, null);
 });

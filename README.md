@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.27.0, smithing table use.
+  smithingUse plus smithingTemplateKind, NETHERITE_UPGRADES,
+  NETHERITE_MAX_DURABILITY, SMITHING_TRIM_PATTERNS and
+  SMITHING_TRIM_MATERIALS (wiki Smithing Table, Netherite Upgrade and
+  Armor Trim pages, Java model): three slots template + base +
+  addition, no experience cost, all three inputs consumed by one
+  when the output is taken, inputs never mutated. The netherite
+  upgrade template turns one of the 9 diamond tools, weapons and
+  armor pieces plus one netherite ingot into its netherite version,
+  keeping enchantments, custom name, trim, prior work penalty and
+  the number of durability points lost; only max durability grows
+  (tools 2031, chestplate 592, helmet 407, leggings 555, boots 481).
+  A trim template (18 wiki patterns) stamps its pattern onto one
+  armor piece in the addition material colour (quartz, iron,
+  netherite, redstone, copper, gold, emerald, diamond, lapis,
+  amethyst, resin), cosmetic only, everything else kept, and the
+  exact trim already present gives no output. Wrong template, base
+  or addition is refused with the allowed list. Live demo on the
+  PawCraft page. Tests 130/130. Honest gaps: no smithing screen in
+  PawCraft UI yet, template duplication crafting is not modelled,
+  games do not wire a smithing table into their maps yet, vendored
+  copies in Bedwars and Skyblock still need the sync, full 1:1 is
+  not claimed.
+
 - 2026-12-27: PawCraft 0.26.0, grindstone use.
   grindstoneUse plus grindstoneXp and isCurseEnchantment (wiki
   Grindstone page, Java model): one enchanted item disenchants,

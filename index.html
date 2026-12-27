@@ -24,6 +24,15 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Smithing demo" style="background:#17384d;border:3px solid #b8e986;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Smithing demo 0.27.0: netherite upgrade + armor trim, cost 0</h2>
+    <canvas id="smithCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="smithStatus"></span>
+    <button id="smithBtn">Upgrade diamond chestplate (template + netherite ingot)</button>
+    <button id="smithTrimBtn">Trim coast + amethyst</button>
+    <button id="smithResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: template + base + addition, no experience cost, all three inputs consumed by one. Netherite upgrade keeps enchantments, name, trim, prior work penalty and damage points lost, only max durability grows. A trim template stamps its pattern in the addition material colour, cosmetic only, same trim gives no output. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Grindstone demo" style="background:#17384d;border:3px solid #c9a86a;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Grindstone demo 0.26.0: disenchant, repair plus 5%, XP refund</h2>
     <canvas id="grindCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -104,7 +113,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.26.0: grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.27.0: smithing table use (template + base + addition, cost 0, netherite upgrade keeps enchants name trim penalty damage points, trim pattern plus material cosmetic, same trim no output), grindstone use (disenchant keeps curses name durability, book becomes plain, penalty resets, combine plus 5% strips both, XP refund half rounded up to sum), anvil use (rename 1 level capped 39 alone, material repair 25% per unit, combine plus 12% and enchant merge, prior work penalty 2^uses - 1, too expensive at 40, degrade 12%), thrown potion projectile (power 0.5, pitch up 20 degrees, gravity 0.05, drag 0.99, bursts into splash falloff or a lingering cloud), tipped arrows (8 around lingering, 1/8 duration floor ticks, instant full, ground tip fades 600 ticks) and Brick Pass cosmetics (10 free earn-only tiers, trails hats bed blankets auras banners emotes, gameplay false, no purchase no lootbox), splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -121,7 +130,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud, craftTippedArrows, tippedArrowEffect, throwPotion, tickThrownPotion, anvilUse, priorWorkPenalty, grindstoneUse, smithingUse, createBrickPass, awardBrickPassXp, claimBrickPassTier, equipCosmetic, brickPassCosmetics } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -547,6 +556,90 @@ document.getElementById('potionResetBtn').addEventListener('click', () => {
   potionDraw('ready: flat look, eye height 1.62, no spread in demo');
 });
 potionDraw('ready: flat look, eye height 1.62, no spread in demo');
+
+// Smithing demo: netherite upgrade, then armor trim, via smithingUse.
+let smithBase, smithOut;
+function smithReset() {
+  smithBase = { id: 'diamond_chestplate', count: 1, tier: 'diamond',
+    name: 'Pawplate', damage: 200, maxDurability: 528, anvilUses: 3,
+    repairCost: 7, enchantments: { protection: 4, mending: 1 } };
+  smithOut = null;
+  smithDraw('diamond chestplate Pawplate, damage 200/528, penalty 7, ready');
+}
+function smithDraw(note) {
+  const c = document.getElementById('smithCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 150);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 122, 640, 28);
+  // Smithing table: dark top, wooden legs, hand drawn shapes.
+  c.fillStyle = '#3a3f44'; c.fillRect(240, 78, 160, 16);
+  c.fillStyle = '#7a5c38';
+  c.fillRect(252, 94, 18, 28); c.fillRect(370, 94, 18, 28);
+  c.fillRect(240, 94, 160, 8);
+  // Three input slots: template, base, addition, then output.
+  const slot = (x, label) => { c.fillStyle = '#12202c';
+    c.fillRect(x, 30, 52, 52); c.strokeStyle = '#c9a86a';
+    c.lineWidth = 3; c.strokeRect(x, 30, 52, 52);
+    c.fillStyle = '#9fc3dd'; c.font = '12px monospace';
+    c.fillText(label, x + 2, 96); };
+  slot(30, 'template'); slot(120, 'base'); slot(210, 'addition');
+  slot(430, 'output');
+  c.fillStyle = '#ffd35c'; c.font = '28px monospace';
+  c.fillText('+', 92, 66); c.fillText('+', 182, 66);
+  c.fillText('->', 352, 66);
+  // Template scroll and netherite ingot shapes.
+  c.fillStyle = '#e8dcc0'; c.fillRect(42, 40, 28, 32);
+  c.fillStyle = '#8a6d3b'; c.fillRect(42, 40, 28, 6);
+  c.fillStyle = '#4a3436'; c.beginPath();
+  c.moveTo(222, 66); c.lineTo(234, 44); c.lineTo(254, 44);
+  c.lineTo(248, 66); c.closePath(); c.fill();
+  // Chestplate in base slot (diamond cyan) and output (netherite
+  // dark, amethyst trim stripe once trimmed).
+  const plate = (x, body, trim) => { c.fillStyle = body;
+    c.fillRect(x + 10, 38, 32, 36); c.fillRect(x + 2, 38, 10, 18);
+    c.fillRect(x + 40, 38, 10, 18);
+    if (trim) { c.fillStyle = trim; c.fillRect(x + 10, 52, 32, 6);
+      c.fillRect(x + 23, 38, 6, 36); } };
+  plate(120, '#5fe8dd', null);
+  if (smithOut) plate(430, smithOut.id.startsWith('netherite')
+    ? '#4a3436' : '#5fe8dd', smithOut.trim ? '#c77dff' : null);
+  const shown = smithOut || smithBase;
+  const left = shown.maxDurability - shown.damage;
+  c.fillStyle = '#222'; c.fillRect(215, 134, 210, 10);
+  c.fillStyle = '#5f5';
+  c.fillRect(216, 135, Math.round(208 * left / shown.maxDurability), 8);
+  c.fillStyle = '#ffd35c'; c.font = '15px monospace';
+  c.fillText(shown.id + ' ' + left + '/' + shown.maxDurability +
+    ', penalty 7, cost 0', 20, 22);
+  document.getElementById('smithStatus').textContent = note;
+}
+document.getElementById('smithBtn').addEventListener('click', () => {
+  const r = smithingUse(
+    { id: 'netherite_upgrade_smithing_template', count: 1 }, smithBase,
+    { id: 'netherite_ingot', count: 1 });
+  if (r.ok) smithOut = r.output;
+  smithDraw(r.ok ? 'done: ' + r.output.id + ' Pawplate, Protection IV + ' +
+    'Mending kept, damage 200/' + r.output.maxDurability +
+    ', template + ingot consumed, cost 0 levels'
+    : 'refused: ' + r.reason);
+});
+document.getElementById('smithTrimBtn').addEventListener('click', () => {
+  const r = smithingUse(
+    { id: 'coast_armor_trim_smithing_template', count: 1 },
+    smithOut || smithBase, { id: 'amethyst_shard', count: 1 });
+  if (r.ok) smithOut = r.output;
+  smithDraw(r.ok ? 'done: trim coast + amethyst on ' + r.output.id +
+    ', cosmetic only, cost 0 levels' : 'refused: ' + r.reason);
+});
+document.getElementById('smithResetBtn')
+  .addEventListener('click', smithReset);
+smithReset();
+if (location.hash === '#smithing-demo-done') {
+  document.getElementById('smithBtn').click();
+  document.getElementById('smithTrimBtn').click();
+  document.querySelectorAll('main > h1, main > p').forEach(
+    (el) => { el.style.display = 'none'; });
+  window.scrollTo(0, 0);
+}
 
 // Grindstone demo: combine repair + disenchant through grindstoneUse.
 let grindTop, grindSecond, grindOut;
