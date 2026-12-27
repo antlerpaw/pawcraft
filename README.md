@@ -19,6 +19,18 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.12.0, fluid flow simulation step.
+  tickFluidFlow spreads water to level 7 and lava to level 3 in
+  the overworld (7 in the nether), falls before spreading
+  sideways, respects solid blocks, improves weaker same-fluid
+  cells, and entering the opposite fluid forms cobblestone,
+  obsidian or stone by the contact rules, so a mined generator
+  cell reflows. One snapshot tick at a time. Vendored byte
+  identical to Bedwars and Skyblock. Tests 75/75. Honest gaps:
+  no hole seeking, no decay of unsupported flow, per-fluid tick
+  rates and wiring the flow into the game worlds are still open,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.11.0, fluid source creation.
   tickFluidSources implements the infinite water rule: flowing
   water with at least two horizontally adjacent water sources on
@@ -215,7 +227,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.10.1'` |
+| `PAWCRAFT_VERSION` | `'0.12.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |

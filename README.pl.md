@@ -23,6 +23,26 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.12.0, krok symulacji przepływu płynów.
+  tickFluidFlow rozlewa wodę do poziomu 7 i lawę do poziomu 3
+  w overworldzie (7 w netherze), najpierw spada w dół, potem
+  rozchodzi się na boki, respektuje solidne bloki, wzmacnia
+  słabsze komórki tego samego płynu, a wejście w przeciwny płyn
+  daje cobblestone, obsydian albo kamień według zasad kontaktu,
+  więc wykopana komórka generatora zalewa się znowu. Jeden tick
+  na snapshot. Zvendorowane bajt-identycznie do Bedwars
+  i Skyblock. Testy 75/75. Uczciwe luki: brak szukania dziur,
+  brak zanikania niepodpartego przepływu, osobne tempa ticków
+  płynów i podpięcie przepływu w światach gier są otwarte,
+  pełne 1:1 nie jest deklarowane.
+- 2026-12-27: PawCraft 0.11.0, tworzenie źródeł płynów.
+  tickFluidSources robi zasadę nieskończonej wody: płynąca woda
+  z co najmniej dwoma sąsiednimi źródłami wody w poziomie, na
+  solidnym podparciu albo źródle wody, sama staje się źródłem,
+  jeden tick snapshot naraz; lawa nigdy nie tworzy tak źródeł.
+  Zvendorowane bajt-identycznie do Bedwars i Skyblock.
+  Testy 72/72. Uczciwe luki: gry nadal nie mają symulacji
+  przepływu płynów, pełne 1:1 nie jest deklarowane.
 - 2026-12-27: PawCraft 0.10.1, osłona przed ujemnym dt. Nieaktualny
   znacznik requestAnimationFrame po wolnym ładowaniu robił ujemne dt
   klatki w Skyblock i tickMovement teleportował gracza pod wyspę,
@@ -225,11 +245,11 @@ Wybrany slot hotbara to ręka. Pusty slot znaczy pięść.
 - Fizyka voxeli, raycast DDA, stawianie bloków, kopanie z etapami
   pękania, villagerowie z profesjami, tradingiem, gossipem i raidami
   (własne nazwy i ręcznie rysowany design, liczby faktyczne z wiki).
-- Ruch 0.9.0–0.10.1: sprint, sneak ze strażą krawędzi, pływanie,
-  obrażenia od upadku, step assist, kontakt płynów i generator
-  cobblestone'a, Deep Freeze (Freezing, lodowa kula, Potion of
+- Ruch 0.9.0–0.12.0: sprint, sneak ze strażą krawędzi, pływanie,
+  obrażenia od upadku, step assist, kontakt i przepływ płynów, generator
+  cobblestone'a i nieskończona woda, Deep Freeze (Freezing, lodowa kula, Potion of
   Freezing, frostbite) z frost HUD-em oraz osłona przed ujemnym dt.
-  Wersja API: `PAWCRAFT_VERSION` to `'0.10.1'`.
+  Wersja API: `PAWCRAFT_VERSION` to `'0.12.0'`.
 - Ręcznie rysowane pikselowe ikony itemów 0.8.0 w `pawcraft-ui.js`
   (`itemIconHTML`, `drawItemIcon`, `hasItemIcon`, `itemIconPixels`):
   własne mapy sprite'ów 16x16 dla narzędzi, armora i jedzenia
@@ -256,8 +276,9 @@ Pełne 1:1 nie jest jeszcze deklarowane; luki są wypisane wprost.
   (własne mapy 16x16, narzędzia/armor/jedzenie w każdym tierze,
   zero emoji), zvendorowane bajt-identycznie do Bedwars i PawBlock
   (Skyblock).
-- 0.9.0–0.10.1: podpięcie ruchu i Deep Freeze, kontakt płynów
-  i generator cobblestone'a, osłona przed ujemnym dt.
+- 0.9.0–0.12.0: podpięcie ruchu i Deep Freeze, kontakt i przepływ
+  płynów, generator cobblestone'a, nieskończona woda, osłona
+  przed ujemnym dt.
 - Następne: podpięcie ekranów skrzyni/pieca w grach, sterowanie
   dotykowe inventory, wspólne helpery chunków voxeli, gdy Bedwars
   i PawBlock uzgodnią format.

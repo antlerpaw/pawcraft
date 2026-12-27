@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.11.0');
+  assert.equal(PAWCRAFT_VERSION, '0.12.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.11.0');
+  assert.equal(PAWCRAFT_VERSION, '0.12.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1285,4 +1285,71 @@ test('0.11.0 fluid: two adjacent sources make infinite water, lava never', () =>
   const step2 = tickFluidSources(step1.cells, { solid: () => true });
   assert.ok(step2.formed.length >= 1);
   assert.equal(step2.cells.get(blockKey(2, 0, 0)).source, true);
+});
+
+import { tickFluidFlow } from './pawcraft.js';
+
+test('0.12.0 fluid flow: water spreads one cell per tick to level 7, wall blocks', () => {
+  const floor = (x, y) => y < 0 || x === -1;
+  let cells = new Map([[blockKey(0, 0, 0), { type: 'water', source: true }]]);
+  let r = tickFluidFlow(cells, { solid: floor });
+  assert.equal(cells.size, 1); // input intact, snapshot tick
+  assert.equal(r.cells.get(blockKey(1, 0, 0)).level, 1);
+  assert.equal(r.cells.has(blockKey(2, 0, 0)), false);
+  assert.equal(r.cells.has(blockKey(-1, 0, 0)), false); // solid wall
+  cells = r.cells;
+  for (let i = 0; i < 9; i++) cells = tickFluidFlow(cells, { solid: floor }).cells;
+  assert.equal(cells.get(blockKey(7, 0, 0)).level, 7);
+  assert.equal(cells.has(blockKey(8, 0, 0)), false); // max reach
+  // A weaker flowing cell next to a source improves to level 1.
+  const weak = new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'water', source: false, level: 5 }],
+  ]);
+  assert.equal(tickFluidFlow(weak, { solid: floor }).cells.get(blockKey(1, 0, 0)).level, 1);
+});
+
+test('0.12.0 fluid flow: falls before spreading, lava reach 3 overworld 7 nether', () => {
+  const air = new Map([[blockKey(0, 5, 0), { type: 'water', source: true }]]);
+  const fell = tickFluidFlow(air);
+  assert.deepEqual(fell.flowed, [{ x: 0, y: 4, z: 0, type: 'water', level: 1 }]);
+  assert.equal(fell.cells.get(blockKey(0, 4, 0)).falling, true);
+  const floor = (x, y) => y < 0;
+  for (const [opts, reach] of [[{}, 3], [{ dimension: 'nether' }, 7]]) {
+    let cells = new Map([[blockKey(0, 0, 0), { type: 'lava', source: true }]]);
+    for (let i = 0; i < 9; i++)
+      cells = tickFluidFlow(cells, { solid: floor, ...opts }).cells;
+    assert.equal(cells.get(blockKey(reach, 0, 0)).level, reach);
+    assert.equal(cells.has(blockKey(reach + 1, 0, 0)), false);
+  }
+});
+
+test('0.12.0 fluid flow: contact forms cobble, obsidian, stone; generator reflows', () => {
+  const floor = (x, y) => y < 0;
+  // Water spreading into flowing lava: cobblestone in the lava cell.
+  let r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: false, level: 1 }],
+  ]), { solid: floor });
+  assert.ok(r.formed.some((f) => f.id === 'cobblestone' && f.x === 1));
+  assert.equal(r.cells.has(blockKey(1, 0, 0)), false);
+  // Water spreading into a lava source: obsidian, source consumed.
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: true }],
+  ]), { solid: floor });
+  assert.ok(r.formed.some((f) => f.id === 'obsidian' && f.x === 1));
+  // Lava falling onto water: stone in the water cell.
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 1, 0), { type: 'lava', source: false, level: 1 }],
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: floor });
+  assert.deepEqual(r.formed, [{ x: 0, y: 0, z: 0, id: 'stone', rule: 'lava-from-above-on-water' }]);
+  // Generator: mined cobble cell is empty, lava source reflows in.
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }],
+    [blockKey(2, 0, 0), { type: 'water', source: true }],
+  ]), { solid: floor });
+  assert.equal(r.cells.get(blockKey(1, 0, 0)).type, 'lava');
+  assert.equal(r.cells.get(blockKey(1, 0, 0)).level, 1);
 });
