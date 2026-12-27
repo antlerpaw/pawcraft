@@ -1,4 +1,4 @@
-// PawCraft 0.23.0
+// PawCraft 0.24.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.23.0';
+export const PAWCRAFT_VERSION = '0.24.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1931,6 +1931,93 @@ export function advanceLingeringCloud(cloud, dtSeconds, entities = [],
   if (ticks > maxTicks) { ticks = maxTicks; cloud.frameAcc = 0; }
   else cloud.frameAcc -= ticks;
   return { ticks, ...tickLingeringCloud(cloud, ticks, entities) };
+}
+// Thrown potion projectile (0.24.0, wiki Projectile and Splash
+// Potion pages, Java model): a player throw starts at power 0.5
+// blocks per tick, aimed 20 degrees above the look pitch (wiki
+// pitch -20, positive pitch points down there; lookDirection here
+// is positive up, so the offset is added). Each axis gets a
+// triangular random nudge in [-0.0172275, 0.0172275] before the
+// power scale, then the thrower velocity is added, except its Y
+// component while the thrower stands on the ground. Flight ticks
+// in acceleration, drag, position order: gravity 0.05 blocks per
+// tick^2, drag keeps 0.99 of velocity, then the 0.25 block bottle
+// moves. Impact with a solid cell or an entity (hitbox inflated
+// 0.3) bursts it: splash applies splashPotionTargets at the
+// impact point, lingering leaves a createLingeringCloud there.
+export const POTION_THROW_POWER = 0.5;
+export const POTION_THROW_PITCH_DEG = 20; // above look pitch
+export const POTION_THROW_SPREAD = 0.0172275;
+export const POTION_GRAVITY = 0.05;
+export const POTION_DRAG = 0.99;
+export const POTION_SIZE = 0.25;
+export const POTION_ENTITY_INFLATE = 0.3;
+export function throwPotion(effect, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const spread = opts.spread === false ? 0 : POTION_THROW_SPREAD;
+  const nudge = () => (rng() + rng() - 1) * spread;
+  const dir = lookDirection(opts.yaw || 0,
+    (opts.pitch || 0) + POTION_THROW_PITCH_DEG * Math.PI / 180);
+  const tv = opts.throwerVel || { x: 0, y: 0, z: 0 };
+  const vel = {
+    x: (dir.x + nudge()) * POTION_THROW_POWER + (tv.x || 0),
+    y: (dir.y + nudge()) * POTION_THROW_POWER +
+      (opts.onGround ? 0 : (tv.y || 0)),
+    z: (dir.z + nudge()) * POTION_THROW_POWER + (tv.z || 0) };
+  return { id: (opts.kind || 'splash') + '_potion',
+    kind: opts.kind || 'splash', effect: effect || null,
+    pos: { x: 0, y: 0, z: 0, ...(opts.pos || {}) }, vel,
+    ageTicks: 0, done: false, impact: null, frameAcc: 0 };
+}
+// Advance whole ticks. opts.isSolid(x, y, z) answers for integer
+// cells, opts.entities are splash targets checked for a direct
+// hit. Returns the impact (block or entity), splash hits or the
+// lingering cloud, and how many ticks actually ran.
+export function tickThrownPotion(potion, ticks = 1, opts = {}) {
+  let left = Math.max(0, Math.floor(Number(ticks) || 0));
+  let ran = 0, hits = [], cloud = null;
+  while (left-- > 0 && !potion.done) {
+    potion.vel.y -= POTION_GRAVITY;
+    potion.vel.x *= POTION_DRAG;
+    potion.vel.y *= POTION_DRAG;
+    potion.vel.z *= POTION_DRAG;
+    potion.pos.x += potion.vel.x;
+    potion.pos.y += potion.vel.y;
+    potion.pos.z += potion.vel.z;
+    potion.ageTicks += 1; ran += 1;
+    const cell = { x: Math.floor(potion.pos.x),
+      y: Math.floor(potion.pos.y), z: Math.floor(potion.pos.z) };
+    const direct = (opts.entities || []).find((e) =>
+      entityDistanceTo(potion.pos, e) <= POTION_ENTITY_INFLATE);
+    if (direct || opts.isSolid?.(cell.x, cell.y, cell.z)) {
+      potion.done = true;
+      potion.impact = direct
+        ? { type: 'entity', entity: direct, pos: { ...potion.pos } }
+        : { type: 'block', cell, pos: { ...potion.pos } };
+      if (potion.kind === 'lingering') {
+        cloud = createLingeringCloud(potion.effect, potion.pos);
+      } else {
+        const targets = (opts.entities || []).map((e) =>
+          e === direct ? { ...e, directHit: true, ref: e } : e);
+        hits = splashPotionTargets(potion.pos, targets,
+          potion.effect).map((h) =>
+            ({ ...h, entity: h.entity.ref || h.entity }));
+      }
+    }
+  }
+  return { impact: potion.impact, hits, cloud, ticks: ran,
+    ageTicks: potion.ageTicks, pos: { ...potion.pos },
+    vel: { ...potion.vel }, done: potion.done };
+}
+// Frame-loop wiring: dt seconds to 20 TPS game ticks, hitch capped.
+export function advanceThrownPotion(potion, dtSeconds, opts = {}) {
+  const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? dtSeconds : 0;
+  potion.frameAcc = (potion.frameAcc || 0) + dt * 20;
+  const maxTicks = Math.max(1, opts.maxTicks ?? 5);
+  let ticks = Math.floor(potion.frameAcc + 1e-9);
+  if (ticks > maxTicks) { ticks = maxTicks; potion.frameAcc = 0; }
+  else potion.frameAcc -= ticks;
+  return { ticks, ...tickThrownPotion(potion, ticks, opts) };
 }
 // Tipped arrows (0.23.0, wiki Tipped Arrow page, Java model):
 // 8 plain arrows around 1 lingering potion craft 8 tipped arrows

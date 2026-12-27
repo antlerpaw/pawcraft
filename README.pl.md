@@ -23,6 +23,24 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.24.0, rzucona butelka potion.
+  throwPotion plus tickThrownPotion i petla klatek
+  advanceThrownPotion (strony wiki Projectile i Splash Potion,
+  model Java): rzut gracza leci z moca 0,5 bloku na tick, 20
+  stopni nad kierunek patrzenia, kazda os dostaje trojkatny
+  rozrzut do 0,0172275 przed skala mocy, a predkosc rzucajacego
+  dodaje sie oprocz skladowej Y na ziemi. Lot tickuje
+  przyspieszenie, opor, pozycje: grawitacja 0,05, opor 0,99,
+  butelka 0,25 bloku. Uderzenie w blok albo byt (hitbox
+  powiekszony o 0,3) rozbija ja: splash naklada falloff 4 blokow
+  w punkcie uderzenia z pelnym trafieniem bezposrednim, lingering
+  zostawia tam chmure o promieniu 3. Plaski rzut z wysokosci oczu
+  laduje 5,28 bloku dalej w 12 tickow. Demo na zywo na stronie
+  PawCraft. Testy 118/118. Uczciwe luki: brak ekranu warzenia w
+  UI PawCraft, gry nie rzucaja jeszcze potion ani nie strzelaja
+  strzalami tipped na swoich mapach, kopie vendored w Bedwars i
+  Skyblock czekaja na sync, pelne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.23.0, strzaly tipped i kosmetyki
   Brick Pass. craftTippedArrows plus tippedArrowEffect,
   createTippedArrow, tickTippedArrow i hitTippedArrow (strona

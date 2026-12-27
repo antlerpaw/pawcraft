@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.24.0, thrown potion projectile.
+  throwPotion plus tickThrownPotion and the frame-loop
+  advanceThrownPotion (wiki Projectile and Splash Potion pages,
+  Java model): a player throw leaves at power 0.5 blocks per
+  tick aimed 20 degrees above the look pitch, each axis gets a
+  triangular nudge within 0.0172275 before the power scale, and
+  the thrower velocity is added except its Y part on the ground.
+  Flight ticks acceleration, drag, position: gravity 0.05, drag
+  0.99, bottle 0.25 blocks. Impact with a solid cell or an entity
+  (hitbox inflated 0.3) bursts it: splash applies the 4 block
+  falloff at the impact point with a full direct hit, lingering
+  leaves a radius 3 cloud there. A flat throw from eye height
+  lands 5.28 blocks out in 12 ticks. Live demo on the PawCraft
+  page. Tests 118/118. Honest gaps: no brewing screen in PawCraft
+  UI yet, games do not throw potions or shoot tipped arrows in
+  their maps yet, vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.23.0, tipped arrows and Brick Pass
   cosmetics. craftTippedArrows plus tippedArrowEffect,
   createTippedArrow, tickTippedArrow and hitTippedArrow (wiki

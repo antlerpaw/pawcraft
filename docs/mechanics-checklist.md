@@ -40,6 +40,13 @@ and wired into a game, not only present as core helpers.
   blocks break into drops, glazed terracotta push no pull,
   rails/carpets need support after the push, 12 limit with
   piston-blocked events, live demo.
+- Thrown potion projectile (0.24.0): throwPotion,
+  tickThrownPotion and advanceThrownPotion. Power 0.5 blocks per
+  tick, 20 degrees above look pitch, triangular spread 0.0172275
+  before scaling, thrower velocity added except Y on ground,
+  gravity 0.05, drag 0.99, acceleration-drag-position tick order,
+  0.25 bottle, block or entity impact (hitbox inflated 0.3)
+  bursts into splash falloff or a lingering cloud, demo.
 - Tipped arrows and Brick Pass cosmetics (0.23.0):
   craftTippedArrows (8 arrows around 1 lingering potion make 8),
   tippedArrowEffect (1/8 drinkable duration floor ticks, instant
@@ -87,9 +94,10 @@ and wired into a game, not only present as core helpers.
   suffocation, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing stand timing and fuel landed in 0.21.0 and
-  splash/lingering areas in 0.22.0 and tipped arrows plus Brick
-  Pass cosmetics in 0.23.0; a brewing screen and thrown bottle
-  projectile are not done, games do not shoot tipped arrows or
+  splash/lingering areas in 0.22.0, tipped arrows plus Brick
+  Pass cosmetics in 0.23.0 and the thrown bottle projectile in
+  0.24.0; a brewing screen is not done, games do not throw
+  potions or shoot tipped arrows or
   show the Brick Pass track yet. Villager offer pools are a representative subset, not every wiki trade.
 - Fluids: source creation (0.11.0), flow step (0.12.0), decay
   (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling

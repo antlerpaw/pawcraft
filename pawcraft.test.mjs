@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.23.0');
+  assert.equal(PAWCRAFT_VERSION, '0.24.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.23.0');
+  assert.equal(PAWCRAFT_VERSION, '0.24.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2332,4 +2332,101 @@ test('0.23.0 Brick Pass: every reward cosmetic only, own, free', () => {
   equipCosmetic(full, 'trail_pawprints_glow');
   assert.equal(full.equipped.trail, 'trail_pawprints_glow');
   assert.equal(list.find((c) => c.id === 'brick_trail_spark').unlocked, true);
+});
+
+import { POTION_THROW_POWER, POTION_THROW_PITCH_DEG,
+  POTION_THROW_SPREAD, POTION_GRAVITY, POTION_DRAG, POTION_SIZE,
+  throwPotion, tickThrownPotion, advanceThrownPotion }
+  from './pawcraft.js';
+
+test('0.24.0 thrown potion: power 0.5, pitch up 20, spread', () => {
+  assert.equal(POTION_THROW_POWER, 0.5);
+  assert.equal(POTION_THROW_PITCH_DEG, 20);
+  assert.equal(POTION_THROW_SPREAD, 0.0172275);
+  assert.equal(POTION_GRAVITY, 0.05);
+  assert.equal(POTION_DRAG, 0.99);
+  assert.equal(POTION_SIZE, 0.25);
+  // Flat look, no spread: velocity is 0.5 along 20 degrees up.
+  const p = throwPotion({ id: 'speed', seconds: 180 },
+    { pos: { x: 0, y: 1.62, z: 0 }, spread: false });
+  assert.ok(Math.abs(p.vel.y - 0.5 * Math.sin(Math.PI / 9)) < 1e-12);
+  assert.ok(Math.abs(p.vel.z + 0.5 * Math.cos(Math.PI / 9)) < 1e-12);
+  assert.equal(p.vel.x, 0);
+  // Spread is triangular and bounded by the wiki nudge, pre-scale.
+  const seq = [1, 1, 0, 0, 0.5, 0.5];
+  const q = throwPotion(null, { rng: () => seq.shift() });
+  assert.ok(Math.abs(q.vel.x - POTION_THROW_SPREAD * 0.5) < 1e-12);
+  assert.ok(q.vel.y < 0.5 * Math.sin(Math.PI / 9));
+});
+
+test('0.24.0 thrown potion: thrower velocity, ground Y ignored', () => {
+  const tv = { x: 0.2, y: 0.3, z: -0.1 };
+  const ground = throwPotion(null,
+    { spread: false, throwerVel: tv, onGround: true });
+  assert.ok(Math.abs(ground.vel.x - 0.2) < 1e-12);
+  assert.ok(Math.abs(ground.vel.y -
+    0.5 * Math.sin(Math.PI / 9)) < 1e-12);
+  const air = throwPotion(null,
+    { spread: false, throwerVel: tv, onGround: false });
+  assert.ok(Math.abs(air.vel.y - ground.vel.y - 0.3) < 1e-12);
+});
+
+test('0.24.0 thrown potion: gravity, drag, position tick order', () => {
+  const p = throwPotion({ id: 'speed', seconds: 180 },
+    { pos: { x: 0, y: 10, z: 0 }, spread: false });
+  const vy0 = p.vel.y, vz0 = p.vel.z;
+  const r = tickThrownPotion(p, 1, { isSolid: () => false });
+  // Acceleration first, then drag, then the move.
+  assert.ok(Math.abs(p.vel.y - (vy0 - 0.05) * 0.99) < 1e-12);
+  assert.ok(Math.abs(p.vel.z - vz0 * 0.99) < 1e-12);
+  assert.ok(Math.abs(p.pos.y - (10 + p.vel.y)) < 1e-12);
+  assert.ok(Math.abs(p.pos.z - p.vel.z) < 1e-12);
+  assert.equal(r.done, false); assert.equal(r.impact, null);
+  // Frame loop: 0.25 s is 5 ticks, a hitch is capped at 5.
+  assert.equal(advanceThrownPotion(p, 0.25,
+    { isSolid: () => false }).ticks, 5);
+  assert.equal(advanceThrownPotion(p, 60,
+    { isSolid: () => false }).ticks, 5);
+});
+
+test('0.24.0 thrown potion: block burst splashes, lingering clouds', () => {
+  const ground = (x, y) => y < 0;
+  const p = throwPotion({ id: 'speed', seconds: 180 },
+    { pos: { x: 0, y: 1.62, z: 0 }, spread: false });
+  const near = { id: 'near', pos: { x: 1, y: 0, z: -5 } };
+  const far = { id: 'far', pos: { x: 0, y: 0, z: -12 } };
+  const r = tickThrownPotion(p, 100,
+    { isSolid: ground, entities: [near, far] });
+  assert.equal(r.done, true);
+  assert.equal(r.impact.type, 'block');
+  assert.equal(r.ageTicks, 12);
+  assert.ok(Math.abs(r.pos.z + 5.28) < 0.01); // flat throw range
+  assert.deepEqual(r.hits.map((h) => h.entity.id), ['near']);
+  assert.ok(r.hits[0].effect.seconds > 90);
+  // A done bottle never ticks again.
+  assert.equal(tickThrownPotion(p, 10, { isSolid: ground }).ticks, 0);
+  // Lingering leaves a cloud at the impact point instead.
+  const l = throwPotion({ id: 'speed', seconds: 180 },
+    { kind: 'lingering', pos: { x: 0, y: 1.62, z: 0 },
+      spread: false });
+  const lr = tickThrownPotion(l, 100, { isSolid: ground });
+  assert.equal(lr.cloud.radius, 3);
+  assert.equal(lr.cloud.pos.z, lr.pos.z);
+  assert.equal(lr.hits.length, 0);
+});
+
+test('0.24.0 thrown potion: entity hit is a full direct hit', () => {
+  const target = { id: 'mob', box: { min: { x: -0.3, y: 0, z: -3.3 },
+    max: { x: 0.3, y: 1.8, z: -2.7 } } };
+  const bystander = { id: 'by', pos: { x: 2, y: 0, z: -3 } };
+  const p = throwPotion({ id: 'speed', seconds: 180 },
+    { pos: { x: 0, y: 1.62, z: 0 }, spread: false });
+  const r = tickThrownPotion(p, 100,
+    { isSolid: (x, y) => y < 0, entities: [target, bystander] });
+  assert.equal(r.impact.type, 'entity');
+  assert.equal(r.impact.entity, target);
+  const hit = r.hits.find((h) => h.entity === target);
+  assert.equal(hit.effect.seconds, 180); // direct hit, no falloff
+  const by = r.hits.find((h) => h.entity === bystander);
+  assert.ok(by.effect.seconds < 180);
 });
