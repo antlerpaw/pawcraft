@@ -23,6 +23,25 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.22.0, obszary splash i lingering.
+  splashPotionEffect plus splashPotionTargets oraz
+  createLingeringCloud z tickLingeringCloud i advanceLingeringCloud
+  w petli klatek (strony wiki Splash Potion i Lingering Potion,
+  model Java): splash trafia w promieniu 4 blokow od uderzenia
+  (najblizszy punkt hitboxa), trafienie bezposrednie jest pelne,
+  inaczej czas albo sila efektu natychmiastowego spada liniowo
+  do 0 przy 4 blokach, w zaokragleniu do 1/20 sekundy, a wynik
+  1 sekundy albo mniej nie jest nakladany. Chmura lingering
+  czeka 10 tickow, zaczyna od promienia 3, znika w 600 tickow,
+  naklada efekt co 20 tickow na 1/4 czasu (natychmiastowe na
+  polowe sily) i traci 0,5 promienia za kazde uzycie. Gunpowder
+  i dragon breath zachowuja teraz id efektu (splash_swiftness,
+  lingering_swiftness). Demo na zywo na stronie PawCraft.
+  Zvendorowane bajt w bajt do Bedwars i Skyblock. Testy 108/108.
+  Uczciwe luki: brak ekranu warzenia w PawCraft UI, brak
+  rzucanej butelki i tipped arrows, gry nie rzucaja jeszcze
+  mikstur na mapach, pelne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.21.0, czas i paliwo stojaka
   alchemicznego. createBrewingStand plus tickBrewingStand i
   advanceBrewingStand w petli klatek (model wiki Brewing

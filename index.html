@@ -24,6 +24,15 @@
   <h1>PawCraft</h1>
   <p class="tag">Common Minecraft clone framework for Antler &amp; Paw derived games. Hand coded, zero dependencies, no copied assets.</p>
   <p>One shared base for inventory, stacks, crafting, item entities, hotbar and inventory UI, so every derived game gets real Minecraft mechanics instead of preset equipment.</p>
+  <section aria-label="Splash and lingering demo" style="background:#17384d;border:3px solid #7fe8c9;padding:10px;margin:10px 0">
+    <h2 style="margin:0 0 6px;font-size:20px">Splash + lingering demo 0.22.0: 4 block falloff, cloud radius 3</h2>
+    <canvas id="splashCanvas" width="640" height="170" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
+    <p style="margin:6px 0"><span id="splashStatus"></span>
+    <button id="splashBtn">Throw splash (Speed 180 s)</button>
+    <button id="lingerBtn">Throw lingering + stand 31 ticks</button>
+    <button id="splashResetBtn">Reset</button></p>
+    <p style="margin:0;font-size:14px">Wiki Java model: splash hits within 4 blocks of impact, duration falls linearly to 0 at 4 blocks (direct hit is full, 1 s or less is not applied). Lingering waits 10 ticks, then a radius 3 cloud shrinks to 0 over 600 ticks, reapplies every 20 ticks at 1/4 duration and loses 0.5 radius per use. Own hand drawn shapes, no copied assets.</p>
+  </section>
   <section aria-label="Brewing demo" style="background:#17384d;border:3px solid #ffb3d9;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Brewing demo 0.21.0: stand timing and fuel</h2>
     <canvas id="brewCanvas" width="640" height="150" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
@@ -62,7 +71,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.21.0: brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.22.0: splash and lingering areas (4 block linear falloff, direct hit full, 1 s floor, lingering cloud radius 3 over 600 ticks, 1/4 duration, 0.5 radius per use), brewing stand timing and fuel (400 ticks, 3 bottles, 1 ingredient, 20 charges per blaze powder, idle burns nothing), slime and honey sticky structures (side blocks drag and pull back, slime and honey split, glazed and immovable neighbours stay, 12 limit counts the structure), piston push rules (fragile breaks, immovable and block entity holders block, glazed terracotta push no pull, rail support, 12 limit), falling blocks (createGravityWorld, sand/gravel/anvil/concrete powder fall, anvil landing damage, powder solidifies in water), fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -79,7 +88,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate, createGravityWorld, advanceGravityWorld, createBrewingStand, tickBrewingStand, splashPotionTargets, createLingeringCloud, tickLingeringCloud } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -334,6 +343,69 @@ document.getElementById('brewBtn').addEventListener('click', () => {
 });
 document.getElementById('brewResetBtn').addEventListener('click', brewReset);
 brewReset();
+// Splash + lingering demo: pawns at 0/1/2/3/5 blocks from impact.
+const splashPawns = [0, 1, 2, 3, 5].map((d, i) =>
+  ({ id: 'pawn' + i, pos: { x: d, y: 0, z: 0 }, label: d + ' blk',
+    applied: null }));
+let splashCloud = null;
+function splashDraw(note) {
+  const c = document.getElementById('splashCanvas').getContext('2d');
+  c.fillStyle = '#0d2233'; c.fillRect(0, 0, 640, 170);
+  c.fillStyle = '#5a4632'; c.fillRect(0, 132, 640, 38);
+  const ix = 90, scale = 95; // impact x, px per block
+  if (splashCloud) { c.fillStyle = 'rgba(127,232,201,0.35)';
+    c.beginPath(); c.arc(ix, 118, splashCloud.radius * scale, 0, 7);
+    c.fill(); }
+  c.strokeStyle = '#7fe8c9'; c.setLineDash([5, 5]);
+  c.beginPath(); c.arc(ix, 118, 4 * scale, 0, 7); c.stroke();
+  c.setLineDash([]);
+  c.fillStyle = '#ffb3d9'; c.fillRect(ix - 5, 108, 10, 18); // bottle
+  splashPawns.forEach((pawn) => {
+    const x = ix + pawn.pos.x * scale;
+    c.fillStyle = pawn.applied ? '#7fe8c9' : '#9fc3dd';
+    c.fillRect(x - 9, 84, 18, 34); c.fillRect(x - 7, 66, 14, 14);
+    c.fillStyle = '#e8f1f8'; c.font = '13px monospace';
+    c.fillText(pawn.label, x - 16, 152);
+    c.fillText(pawn.applied ? pawn.applied.seconds + ' s' : 'no hit',
+      x - 16, 58);
+  });
+  c.fillStyle = '#7fe8c9'; c.font = '14px monospace';
+  c.fillText(splashCloud ? 'cloud radius ' +
+    splashCloud.radius.toFixed(2) + ' age ' + splashCloud.ageTicks +
+    ' ticks' : 'dashed ring: splash radius 4 blocks', 20, 24);
+  document.getElementById('splashStatus').textContent = note;
+}
+function splashReset() {
+  splashCloud = null;
+  splashPawns.forEach((pawn) => { pawn.applied = null; });
+  splashDraw('ready: Speed 180 s, pawns at 0/1/2/3/5 blocks');
+}
+document.getElementById('splashBtn').addEventListener('click', () => {
+  splashCloud = null;
+  splashPawns.forEach((pawn) => { pawn.applied = null; });
+  const hits = splashPotionTargets({ x: 0, y: 0, z: 0 }, splashPawns,
+    { id: 'speed', seconds: 180 });
+  hits.forEach((h) => { h.entity.applied = h.effect; });
+  splashDraw('splash hit ' + hits.length + ' pawns: ' +
+    hits.map((h) => h.effect.seconds + ' s').join(', '));
+});
+document.getElementById('lingerBtn').addEventListener('click', () => {
+  splashPawns.forEach((pawn) => { pawn.applied = null; });
+  splashCloud = createLingeringCloud({ id: 'speed', seconds: 180 },
+    { x: 0, y: 0, z: 0 });
+  const r = tickLingeringCloud(splashCloud, 31, splashPawns);
+  r.applications.forEach((a) => { a.entity.applied = a.effect; });
+  splashDraw('lingering: ' + r.applications.length +
+    ' applications in 31 ticks, 45 s each, radius now ' +
+    r.radius.toFixed(2));
+});
+document.getElementById('splashResetBtn')
+  .addEventListener('click', splashReset);
+splashReset();
+if (location.hash === '#splash-demo-done') {
+  document.getElementById('lingerBtn').click();
+  window.scrollTo(0, 150);
+}
 if (location.hash === '#brew-demo-done')
   document.getElementById('brewBtn').click();
 </script>

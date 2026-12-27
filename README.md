@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.22.0, splash and lingering areas.
+  splashPotionEffect plus splashPotionTargets and
+  createLingeringCloud with tickLingeringCloud and the frame-loop
+  advanceLingeringCloud (wiki Splash Potion and Lingering Potion
+  pages, Java model): splash hits within 4 blocks of the impact
+  (closest hitbox point), a direct hit is full, otherwise the
+  duration or instant potency falls linearly to 0 at 4 blocks,
+  rounded to the nearest 1/20 second, and 1 second or less is
+  not applied. A lingering cloud waits 10 ticks, starts at
+  radius 3, shrinks to 0 over 600 ticks, reapplies every 20
+  ticks at 1/4 duration (instant effects at half potency) and
+  loses 0.5 radius per use. Gunpowder and dragon breath brewing
+  now keep the effect id (splash_swiftness, lingering_swiftness).
+  Live demo on the PawCraft page. Vendored byte identical to
+  Bedwars and Skyblock. Tests 108/108. Honest gaps: no brewing
+  screen in PawCraft UI yet, no thrown bottle projectile or
+  tipped arrows, games do not throw potions in their maps yet,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.21.0, brewing stand timing and fuel.
   createBrewingStand plus tickBrewingStand and the frame-loop
   advanceBrewingStand (wiki Brewing Stand model): one brew takes

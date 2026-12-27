@@ -40,6 +40,14 @@ and wired into a game, not only present as core helpers.
   blocks break into drops, glazed terracotta push no pull,
   rails/carpets need support after the push, 12 limit with
   piston-blocked events, live demo.
+- Splash and lingering areas (0.22.0): splashPotionEffect,
+  splashPotionTargets, createLingeringCloud, tickLingeringCloud
+  and advanceLingeringCloud. Splash radius 4 with linear falloff
+  to 0, direct hit full, closest hitbox point distance, 1/20 s
+  rounding, 1 s floor, instant potency scaling. Lingering cloud
+  wait 10 ticks, radius 3 to 0 over 600 ticks, reapply every 20
+  ticks at 1/4 duration or half instant potency, 0.5 radius per
+  use, gunpowder and dragon breath keep the effect id, demo.
 - Brewing stand (0.21.0): createBrewingStand, tickBrewingStand
   and advanceBrewingStand, 400 ticks per brew, 3 bottles share
   1 ingredient, 20 fuel charges per blaze powder spent only on
@@ -69,8 +77,9 @@ and wired into a game, not only present as core helpers.
   structures in 0.20.0; still no entity pushing, launching or
   suffocation, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
-  pool, weights and incompatibilities. Brewing stand timing and fuel landed in 0.21.0;
-  splash/lingering areas and a brewing screen are not done. Villager offer pools are a representative subset, not every wiki trade.
+  pool, weights and incompatibilities. Brewing stand timing and fuel landed in 0.21.0 and
+  splash/lingering areas in 0.22.0; a brewing screen, thrown
+  bottle projectile and tipped arrows are not done. Villager offer pools are a representative subset, not every wiki trade.
 - Fluids: source creation (0.11.0), flow step (0.12.0), decay
   (0.13.0), hole seeking (0.14.0) and per-fluid tick scheduling
   in a fluid world (0.15.0, water 5 game ticks, lava 30

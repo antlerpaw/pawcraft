@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.21.0');
+  assert.equal(PAWCRAFT_VERSION, '0.22.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.21.0');
+  assert.equal(PAWCRAFT_VERSION, '0.22.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2136,4 +2136,102 @@ test('0.21.0 brewing stand: swap resets, chain and frame loop', () => {
   assert.equal(f.brewTicks, 5);
   assert.equal(advanceBrewingStand(f, 60).ticks, 5);
   assert.equal(f.brewTicks, 10);
+});
+
+import { SPLASH_RADIUS, LINGERING_RADIUS, LINGERING_TICKS,
+  splashPotionEffect, splashPotionTargets, entityDistanceTo,
+  createLingeringCloud, tickLingeringCloud, advanceLingeringCloud }
+  from './pawcraft.js';
+
+test('0.22.0 splash: 4 block falloff, direct hit, 1 s floor', () => {
+  assert.equal(SPLASH_RADIUS, 4);
+  const speed = { id: 'speed', seconds: 180, amplifier: 0 };
+  assert.equal(splashPotionEffect(speed, 0).seconds, 180);
+  assert.equal(splashPotionEffect(speed, 2).seconds, 90);
+  assert.equal(splashPotionEffect(speed, 3).seconds, 45);
+  assert.equal(splashPotionEffect(speed, 4), null);
+  assert.equal(splashPotionEffect(speed, 9), null);
+  // Direct hit is full even at range, amplifier is kept.
+  const direct = splashPotionEffect({ ...speed, amplifier: 1 }, 3.9,
+    { directHit: true });
+  assert.equal(direct.seconds, 180); assert.equal(direct.amplifier, 1);
+  // Rounded to the nearest 1/20 s; 1 s or less is not applied.
+  assert.equal(splashPotionEffect({ id: 'x', seconds: 10 }, 3.5).seconds, 1.25);
+  assert.equal(splashPotionEffect({ id: 'x', seconds: 4 }, 3), null);
+  // Instant effects scale potency instead of duration.
+  const heal = { id: 'healing', instant: true, potency: 4 };
+  assert.equal(splashPotionEffect(heal, 0).potency, 4);
+  assert.equal(splashPotionEffect(heal, 2).potency, 2);
+  assert.equal(splashPotionEffect(heal, 4), null);
+  // Gunpowder and dragon breath keep the effect id.
+  assert.equal(brewPotion('swiftness', 'gunpowder'), 'splash_swiftness');
+  assert.equal(brewPotion('splash_swiftness', 'dragon_breath'),
+    'lingering_swiftness');
+  assert.equal(brewPotion('swiftness', 'dragon_breath'), 'swiftness');
+  assert.equal(brewPotion('splash_swiftness', 'gunpowder'),
+    'splash_swiftness');
+});
+
+test('0.22.0 splash targets: closest hitbox point distance', () => {
+  const tall = { id: 'tall', box: { min: { x: 2, y: 0, z: -0.3 },
+    max: { x: 2.6, y: 1.8, z: 0.3 } } };
+  assert.equal(entityDistanceTo({ x: 0, y: 1, z: 0 }, tall), 2);
+  const hits = splashPotionTargets({ x: 0, y: 0, z: 0 }, [
+    { id: 'near', pos: { x: 1, y: 0, z: 0 } }, tall,
+    { id: 'far', pos: { x: 5, y: 0, z: 0 } },
+    { id: 'direct', pos: { x: 3.5, y: 0, z: 0 }, directHit: true },
+  ], { id: 'speed', seconds: 180 });
+  assert.deepEqual(hits.map((h) => h.entity.id),
+    ['near', 'tall', 'direct']);
+  assert.equal(hits[0].effect.seconds, 135);
+  assert.equal(hits[1].effect.seconds, 90);
+  assert.equal(hits[2].effect.seconds, 180);
+});
+
+test('0.22.0 lingering cloud: wait, quarter duration, shrink on use', () => {
+  assert.equal(LINGERING_RADIUS, 3);
+  assert.equal(LINGERING_TICKS, 600);
+  const cloud = createLingeringCloud({ id: 'speed', seconds: 180 },
+    { x: 0, y: 0, z: 0 });
+  const inside = [{ id: 'a', pos: { x: 1, y: 0, z: 0 } },
+    { id: 'out', pos: { x: 9, y: 0, z: 0 } }];
+  // Nothing during the 10 tick wait.
+  assert.equal(tickLingeringCloud(cloud, 10, inside).applications.length, 0);
+  const first = tickLingeringCloud(cloud, 1, inside);
+  assert.equal(first.applications.length, 1);
+  assert.equal(first.applications[0].entity.id, 'a');
+  assert.equal(first.applications[0].effect.seconds, 45); // 180 / 4
+  assert.ok(Math.abs(first.radius - 2.495) < 1e-9); // tick + 0.5 use
+  // Reapply only after 20 ticks, each use cuts another 0.5.
+  assert.equal(tickLingeringCloud(cloud, 19, inside).applications.length, 0);
+  const again = tickLingeringCloud(cloud, 1, inside);
+  assert.equal(again.applications.length, 1);
+  assert.ok(Math.abs(again.radius - 1.895) < 1e-9);
+  // Instant cloud: half potency.
+  const healCloud = createLingeringCloud(
+    { id: 'healing', instant: true, potency: 4 }, { x: 0, y: 0, z: 0 });
+  const heal = tickLingeringCloud(healCloud, 11,
+    [{ id: 'a', pos: { x: 0, y: 0, z: 0 } }]);
+  assert.equal(heal.applications[0].effect.potency, 2);
+});
+
+test('0.22.0 lingering cloud: expiry and frame loop', () => {
+  // Empty cloud shrinks to 0 over 600 ticks after the wait.
+  const empty = createLingeringCloud({ id: 'speed', seconds: 180 });
+  const done = tickLingeringCloud(empty, 700, []);
+  assert.equal(done.expired, true);
+  assert.equal(done.radius, 0);
+  assert.ok(done.ageTicks <= 611);
+  // A crowd uses the cloud up faster: 6 uses eat the whole radius.
+  const crowd = createLingeringCloud({ id: 'speed', seconds: 180 });
+  const many = Array.from({ length: 8 }, (_, i) =>
+    ({ id: 'e' + i, pos: { x: 0, y: 0, z: 0 } }));
+  const used = tickLingeringCloud(crowd, 11, many);
+  assert.equal(used.expired, true);
+  assert.ok(used.applications.length <= 6);
+  // Frame loop: 0.25 s is 5 ticks, hitch capped at 5.
+  const f = createLingeringCloud({ id: 'speed', seconds: 180 });
+  assert.equal(advanceLingeringCloud(f, 0.25, []).ticks, 5);
+  assert.equal(advanceLingeringCloud(f, 60, []).ticks, 5);
+  assert.equal(f.ageTicks, 10);
 });
