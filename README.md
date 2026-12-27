@@ -19,6 +19,20 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.14.0, fluid hole seeking.
+  tickFluidFlow now scores each sideways direction by the
+  shortest path, around corners and walls, to a hole (a cell
+  with no solid or same-fluid support below). Water looks 4
+  blocks ahead, lava 2 in the overworld and 4 in the nether,
+  and only directions tied for the closest hole receive fluid,
+  so a stream bends toward a drop and falls through it instead
+  of spreading evenly; with no hole in range it spreads to
+  every open side. Cobblestone, obsidian and stone contact
+  rules are unchanged. Vendored byte identical to Bedwars and
+  Skyblock. Tests 80/80. Honest gaps: per-fluid tick rates and
+  wiring the flow into the game worlds are still open, full
+  1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.13.0, fluid decay. tickFluidFlow now
   recedes unsupported flow: a flowing cell with no feeder (no
   same fluid above, no stronger same-fluid neighbour) weakens
@@ -240,7 +254,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.12.0'` |
+| `PAWCRAFT_VERSION` | `'0.14.0'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |

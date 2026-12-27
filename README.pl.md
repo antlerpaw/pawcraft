@@ -23,6 +23,20 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.14.0, szukanie dziur przez płyny.
+  tickFluidFlow ocenia teraz każdy kierunek na boki najkrótszą
+  ścieżką, za rogami i ścianami, do dziury (komórki bez
+  solidnego podparcia ani tego samego płynu pod spodem). Woda
+  patrzy 4 bloki do przodu, lawa 2 w overworldzie i 4 w
+  netherze, a płyn dostają tylko kierunki remisujące na
+  najbliższą dziurę, więc strumień skręca do spadku i spada
+  przez niego zamiast rozlewać się równo; bez dziury w zasięgu
+  rozchodzi się na każdą otwartą stronę. Zasady kontaktu
+  cobblestone, obsydian i kamień bez zmian. Zvendorowane
+  bajt-identycznie do Bedwars i Skyblock. Testy 80/80.
+  Uczciwe luki: osobne tempa ticków płynów i podpięcie
+  przepływu w światach gier są otwarte, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-27: PawCraft 0.13.0, zanikanie płynów. tickFluidFlow
   cofa teraz niepodparty przepływ: płynąca komórka bez zasilania
   (brak tego samego płynu nad nią i brak silniejszego sąsiada

@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.13.0');
+  assert.equal(PAWCRAFT_VERSION, '0.14.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.13.0');
+  assert.equal(PAWCRAFT_VERSION, '0.14.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1413,4 +1413,100 @@ test('0.13.0 fluid decay: fed flow, falling column and sources never decay', () 
   for (let i = 0; i < 20 && loop.size; i++)
     loop = tickFluidFlow(loop, { solid: floor }).cells;
   assert.equal(loop.size, 0);
+});
+
+test('0.14.0 hole seeking: water bends to a drop within 4, ignores farther', () => {
+  // Floor at y<0 with a hole in the floor under x=3: the cell at
+  // (3,0,0) is a hole 3 steps east of the source, so only east
+  // receives water, not west, north or south.
+  const holeAt3 = (x, y, z) => y < 0 && !(x === 3 && z === 0);
+  let r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: holeAt3 });
+  assert.deepEqual(r.flowed, [{ x: 1, y: 0, z: 0, type: 'water', level: 1 }]);
+  // The stream keeps seeking: next tick only east again, then the
+  // hole cell itself, then it falls through the hole.
+  let cells = r.cells;
+  cells = tickFluidFlow(cells, { solid: holeAt3 }).cells;
+  assert.equal(cells.get(blockKey(2, 0, 0)).level, 2);
+  assert.equal(cells.has(blockKey(1, 0, 1)), false);
+  cells = tickFluidFlow(cells, { solid: holeAt3 }).cells;
+  assert.equal(cells.get(blockKey(3, 0, 0)).level, 3);
+  cells = tickFluidFlow(cells, { solid: holeAt3 }).cells;
+  assert.equal(cells.get(blockKey(3, -1, 0)).falling, true);
+  // A hole 5 steps away is out of the 4 block seek range: water
+  // spreads to every open side again.
+  const holeAt5 = (x, y, z) => y < 0 && !(x === 5 && z === 0);
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: holeAt5 });
+  assert.equal(r.flowed.length, 4);
+  // A hole exactly 4 steps away still counts.
+  const holeAt4 = (x, y, z) => y < 0 && !(x === 4 && z === 0);
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: holeAt4 });
+  assert.deepEqual(r.flowed, [{ x: 1, y: 0, z: 0, type: 'water', level: 1 }]);
+});
+
+test('0.14.0 hole seeking: closest hole wins, ties share, walls route around', () => {
+  // Holes east at step 3 and west at step 2: only west spreads.
+  const both = (x, y, z) => y < 0 && !((x === 3 || x === -2) && z === 0);
+  let r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: both });
+  assert.deepEqual(r.flowed, [{ x: -1, y: 0, z: 0, type: 'water', level: 1 }]);
+  // Equidistant holes east and west: both directions spread,
+  // north and south do not.
+  const tied = (x, y, z) => y < 0 && !(Math.abs(x) === 2 && z === 0);
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: tied });
+  assert.deepEqual(r.flowed.map((f) => f.x).sort(), [-1, 1]);
+  // Wall directly east at (1,0,0), hole beyond it at (2,0,0): the
+  // search routes around the wall via north or south, so the
+  // side cells spread and the walled east cell stays dry.
+  const walled = (x, y, z) => (y < 0 && !(x === 2 && z === 0)) ||
+    (x === 1 && y === 0 && z === 0);
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: walled });
+  assert.equal(r.cells.has(blockKey(1, 0, 0)), false);
+  assert.ok(r.cells.has(blockKey(0, 0, 1)) && r.cells.has(blockKey(0, 0, -1)));
+  assert.equal(r.cells.has(blockKey(-1, 0, 0)), false);
+});
+
+test('0.14.0 hole seeking: lava seeks 2 overworld, 4 nether; contact rules hold', () => {
+  const holeAt3 = (x, y, z) => y < 0 && !(x === 3 && z === 0);
+  const lava = () => new Map([[blockKey(0, 0, 0), { type: 'lava', source: true }]]);
+  // Overworld lava only looks 2 ahead: hole at 3 is unseen, all sides.
+  assert.equal(tickFluidFlow(lava(), { solid: holeAt3 }).flowed.length, 4);
+  // Nether lava looks 4 ahead like water: only east.
+  assert.deepEqual(
+    tickFluidFlow(lava(), { solid: holeAt3, dimension: 'nether' }).flowed,
+    [{ x: 1, y: 0, z: 0, type: 'lava', level: 1 }]);
+  // opts.holeSeek overrides per fluid.
+  assert.deepEqual(
+    tickFluidFlow(lava(), { solid: holeAt3, holeSeek: { lava: 4 } }).flowed,
+    [{ x: 1, y: 0, z: 0, type: 'lava', level: 1 }]);
+  // Contact rules unchanged on flat floor, no hole in range:
+  // flowing lava + water = cobblestone, water + lava source =
+  // obsidian, lava falling onto water = stone.
+  const floor = (x, y) => y < 0;
+  let r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: false, level: 1 }],
+  ]), { solid: floor });
+  assert.ok(r.formed.some((f) => f.id === 'cobblestone' && f.x === 1));
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: true }],
+  ]), { solid: floor });
+  assert.ok(r.formed.some((f) => f.id === 'obsidian' && f.x === 1));
+  r = tickFluidFlow(new Map([
+    [blockKey(0, 1, 0), { type: 'lava', source: false, level: 1 }],
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+  ]), { solid: floor });
+  assert.deepEqual(r.formed,
+    [{ x: 0, y: 0, z: 0, id: 'stone', rule: 'lava-from-above-on-water' }]);
 });
