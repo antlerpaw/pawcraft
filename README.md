@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.20.0, slime and honey sticky
+  structures. pistonStructure plus stickySticksTo (Java model):
+  a moved slime or honey block drags every adjacent block a
+  sticky piston could pull, chained through more of the same
+  sticky block, on push and on sticky pull. Slime and honey
+  never stick to each other, glazed terracotta never sticks,
+  immovable and fragile neighbours are ignored and stay, a
+  normal block pushed beside slime drags nothing, moved blocks
+  push what is in front of them (fragile breaks, immovable
+  stops the whole structure), a pull that cannot move
+  retracts empty with the blocker reported, and the 12 limit
+  counts the whole structure. Live demo on the PawCraft page.
+  Vendored byte identical to Bedwars and Skyblock. Tests
+  101/101. Honest gaps: no entity pushing, launching or
+  suffocation, no 2 tick extension animation or 0-tick, games
+  do not wire redstone worlds into their maps yet, full 1:1
+  is not claimed.
+
 - 2026-12-27: PawCraft 0.19.0, piston push rules.
   pistonPushClass plus pistonCanPull (Java model): immovable
   blocks stop the piston (bedrock, obsidian, crying obsidian,

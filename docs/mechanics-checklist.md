@@ -40,6 +40,12 @@ and wired into a game, not only present as core helpers.
   blocks break into drops, glazed terracotta push no pull,
   rails/carpets need support after the push, 12 limit with
   piston-blocked events, live demo.
+- Slime and honey structures (0.20.0): pistonStructure and
+  stickySticksTo, side blocks drag on push and sticky pull,
+  chained through the same sticky block, slime and honey never
+  stick to each other, glazed never sticks, immovable and
+  fragile neighbours stay, blocked member or 13th member stops
+  the whole structure, empty retract with blocker, live demo.
 
 ## Remaining, honest gaps
 - Game wiring: Bedwars and Skyblock still own render raycast, chunk
@@ -55,8 +61,9 @@ and wired into a game, not only present as core helpers.
   not move carts, hopper item filtering and comparator reading of
   every special block are not done. Piston fragile breaking,
   immovable and block entity holders, glazed push no pull and
-  rail support landed in 0.19.0; still no slime/honey sticky
-  structures, entity pushing, 2 tick extension or 0-tick.
+  rail support landed in 0.19.0 and slime/honey sticky
+  structures in 0.20.0; still no entity pushing, launching or
+  suffocation, 2 tick extension or 0-tick.
 - Enchanting table offers are level math, not the full enchantment
   pool, weights and incompatibilities. Brewing has no stand timing,
   fuel or splash/lingering areas. Villager offer pools are a representative subset, not every wiki trade.

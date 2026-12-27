@@ -23,6 +23,24 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.20.0, lepkie struktury slime i
+  honey. pistonStructure plus stickySticksTo (model Java):
+  ruszony blok slime albo honey ciągnie każdy sąsiedni blok,
+  który lepki tłok mógłby pociągnąć, w łańcuchu przez kolejne
+  bloki tego samego rodzaju, przy pchaniu i przy cofaniu.
+  Slime i honey nigdy nie kleją się do siebie, glazurowana
+  terakota nigdy się nie klei, sąsiedzi niemobilni i kruchli
+  są ignorowani i zostają, normalny blok pchnięty obok slime
+  nic nie ciągnie, ruszone bloki pchają to, co mają przed
+  sobą (kruche się łamie, niemobilne zatrzymuje całą
+  strukturę), cofnięcie, które nie może ruszyć, wraca puste
+  ze zgłoszonym blokerem, a limit 12 liczy całą strukturę.
+  Demo na żywo na stronie PawCraft. Zvendorowane bajt w bajt
+  do Bedwars i Skyblock. Testy 101/101. Uczciwe luki: brak
+  pchania i wyrzucania encji oraz duszenia, brak animacji
+  wysuwania 2 ticki i 0-tick, gry nie wpinają jeszcze
+  światów redstone w mapy, pełne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.19.0, zasady pchania tłoka.
   pistonPushClass plus pistonCanPull (model Java): bloki
   niemobilne zatrzymują tłok (bedrock, obsydian, płaczący

@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.19.0');
+  assert.equal(PAWCRAFT_VERSION, '0.20.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.19.0');
+  assert.equal(PAWCRAFT_VERSION, '0.20.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1948,4 +1948,110 @@ test('0.19.0 piston: rail and carpet need support after push', () => {
   const c = pistonWorld(['red_carpet']);
   rsTick(c, 2);
   assert.equal(rsGet(c, 3, 0, 0), null);
+});
+
+import { stickySticksTo, pistonStructure, STICKY_BLOCKS } from './pawcraft.js';
+
+test('0.20.0 sticky: slime and honey stick rules', () => {
+  assert.ok(STICKY_BLOCKS.has('slime_block'));
+  assert.equal(stickySticksTo('slime_block', 'stone'), true);
+  assert.equal(stickySticksTo('slime_block', 'slime_block'), true);
+  assert.equal(stickySticksTo('honey_block', 'honey_block'), true);
+  assert.equal(stickySticksTo('slime_block', 'honey_block'), false);
+  assert.equal(stickySticksTo('honey_block', 'slime_block'), false);
+  assert.equal(stickySticksTo('slime_block', 'white_glazed_terracotta'), false);
+  assert.equal(stickySticksTo('slime_block', 'obsidian'), false);
+  assert.equal(stickySticksTo('slime_block', 'chest'), false);
+  assert.equal(stickySticksTo('slime_block', 'torch'), false);
+  assert.equal(stickySticksTo('stone', 'stone'), false);
+});
+
+test('0.20.0 sticky: slime drags side stone, ignores obsidian and glazed', () => {
+  const w = pistonWorld(['slime_block'], true);
+  rsSet(w, 2, 0, 1, 'stone'); // side stone sticks
+  rsSet(w, 2, 1, 0, 'white_glazed_terracotta'); // glazed stays
+  rsSet(w, 2, -1, 0, 'obsidian'); // immovable neighbour ignored
+  rsSet(w, 2, 0, -1, 'torch'); // fragile neighbour stays, no break
+  const ev = rsTick(w, 2);
+  assert.equal(rsGet(w, 1, 0, 0).extended, true);
+  assert.equal(rsGet(w, 3, 0, 0).type, 'slime_block');
+  assert.equal(rsGet(w, 3, 0, 1).type, 'stone');
+  assert.equal(rsGet(w, 2, 0, 1), null);
+  assert.equal(rsGet(w, 2, 1, 0).type, 'white_glazed_terracotta');
+  assert.equal(rsGet(w, 2, -1, 0).type, 'obsidian');
+  assert.equal(rsGet(w, 2, 0, -1).type, 'torch');
+  assert.equal(ev.find((e) => e.type === 'piston-extend').pushed, 2);
+  // Pull brings slime and its stone back together.
+  rsGet(w, 0, 0, 0).on = false;
+  const rev = rsTick(w, 2);
+  assert.equal(rsGet(w, 2, 0, 0).type, 'slime_block');
+  assert.equal(rsGet(w, 2, 0, 1).type, 'stone');
+  assert.equal(rev.find((e) => e.type === 'piston-retract').pulledCount, 2);
+});
+
+test('0.20.0 sticky: slime and honey split, normal block drags nothing', () => {
+  // Sticky piston pushes slime into honey: both move east, but on
+  // retract only the slime comes back, honey is left behind.
+  const w = pistonWorld(['slime_block', 'honey_block'], true);
+  rsTick(w, 2);
+  assert.equal(rsGet(w, 3, 0, 0).type, 'slime_block');
+  assert.equal(rsGet(w, 4, 0, 0).type, 'honey_block');
+  rsGet(w, 0, 0, 0).on = false; rsTick(w, 2);
+  assert.equal(rsGet(w, 2, 0, 0).type, 'slime_block');
+  assert.equal(rsGet(w, 4, 0, 0).type, 'honey_block');
+  // Honey side by side with slime: honey does not follow the slime.
+  const s = pistonWorld(['slime_block'], true);
+  rsSet(s, 2, 0, 1, 'honey_block');
+  rsTick(s, 2);
+  assert.equal(rsGet(s, 3, 0, 0).type, 'slime_block');
+  assert.equal(rsGet(s, 2, 0, 1).type, 'honey_block');
+  // A normal block pushed beside slime does not drag the slime.
+  const n = pistonWorld(['stone']);
+  rsSet(n, 2, 0, 1, 'slime_block');
+  rsTick(n, 2);
+  assert.equal(rsGet(n, 3, 0, 0).type, 'stone');
+  assert.equal(rsGet(n, 2, 0, 1).type, 'slime_block');
+});
+
+test('0.20.0 sticky: blocked member and 12 limit stop whole structure', () => {
+  // Side stone backed by obsidian in the push direction: the
+  // slime cannot move either, piston stays retracted.
+  const w = pistonWorld(['slime_block'], true);
+  rsSet(w, 2, 0, 1, 'stone');
+  rsSet(w, 3, 0, 1, 'obsidian');
+  const ev = rsTick(w, 2);
+  assert.equal(rsGet(w, 1, 0, 0).extended, false);
+  assert.equal(rsGet(w, 2, 0, 0).type, 'slime_block');
+  assert.ok(ev.some((e) => e.type === 'piston-blocked' &&
+    e.blocker === 'obsidian'));
+  // 12 slime in a row move, the 13th member breaks the limit.
+  const full = pistonWorld(Array(12).fill('slime_block'), true);
+  rsTick(full, 2);
+  assert.equal(rsGet(full, 1, 0, 0).extended, true);
+  assert.equal(rsGet(full, 14, 0, 0).type, 'slime_block');
+  const over = pistonWorld(Array(12).fill('slime_block'), true);
+  rsSet(over, 2, 0, 1, 'stone'); // 13th structure member
+  const oev = rsTick(over, 2);
+  assert.equal(rsGet(over, 1, 0, 0).extended, false);
+  assert.ok(oev.some((e) => e.type === 'piston-blocked' &&
+    e.blocker === 'push-limit-12'));
+  // Pull that cannot move retracts empty and reports the blocker:
+  // slime structure whose side stone would land on glazed.
+  const p = pistonWorld(['slime_block'], true);
+  rsSet(p, 2, 0, 1, 'stone');
+  rsTick(p, 2); // slime 3,0,0 stone 3,0,1
+  rsSet(p, 2, 0, 1, 'white_glazed_terracotta');
+  rsGet(p, 0, 0, 0).on = false;
+  const pev = rsTick(p, 2);
+  const ret = pev.find((e) => e.type === 'piston-retract');
+  assert.equal(ret.pulled, null);
+  assert.equal(ret.blocker, 'white_glazed_terracotta');
+  assert.equal(rsGet(p, 3, 0, 0).type, 'slime_block');
+  // Direct structure query agrees with the stroke.
+  const q = pistonWorld(['honey_block'], true);
+  rsSet(q, 2, 1, 0, 'stone');
+  const st = pistonStructure(q, rsGet(q, 2, 0, 0), [1, 0, 0],
+    { exclude: rsGet(q, 1, 0, 0) });
+  assert.equal(st.ok, true);
+  assert.equal(st.moving.length, 2);
 });
