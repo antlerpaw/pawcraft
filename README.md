@@ -19,6 +19,15 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.11.0, fluid source creation.
+  tickFluidSources implements the infinite water rule: flowing
+  water with at least two horizontally adjacent water sources on
+  solid or water source support becomes a source, one snapshot
+  tick at a time; lava never creates sources this way. Vendored
+  byte identical to Bedwars and Skyblock. Tests 72/72. Honest
+  gaps: games still have no fluid flow simulation, full 1:1 is
+  not claimed.
+
 - 2026-12-27: PawCraft 0.10.1, negative dt guard. A stale
   requestAnimationFrame timestamp after a slow load made the
   Skyblock frame dt negative and tickMovement teleported the

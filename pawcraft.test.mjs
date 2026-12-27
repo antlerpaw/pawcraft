@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.10.1');
+  assert.equal(PAWCRAFT_VERSION, '0.11.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.10.1');
+  assert.equal(PAWCRAFT_VERSION, '0.11.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1178,7 +1178,7 @@ test('0.9.0 deep freeze: ice ball, brewing, frostbite, conversions', () => {
   assert.equal(tickColdConversion(husk, { inPowderSnow: true }, 30), 'zombie');
 });
 
-import { fluidContact, tickFluidInteractions } from './pawcraft.js';
+import { fluidContact, tickFluidInteractions, tickFluidSources } from './pawcraft.js';
 
 test('0.10.0 fluid: cobble, obsidian and stone contact rules', () => {
   // Flowing lava meets water: cobblestone, the generator rule.
@@ -1239,4 +1239,50 @@ test('0.10.0 movement: external knockback velocity adds to input', () => {
   const b = bodyAt();
   tickMovement(b, {}, 0.1, flatGround, { externalVel: { x: 6.5, z: 0 } });
   assert.ok(b.pos.x > 1.1, `knocked to x=${b.pos.x}`);
+});
+
+test('0.11.0 fluid: two adjacent sources make infinite water, lava never', () => {
+  const W = (source) => ({ type: 'water', source });
+  // Classic 2x2 infinite pool corner: flowing cell between two
+  // sources on a solid floor becomes a source, input untouched.
+  const pool = new Map([
+    [blockKey(0, 0, 0), W(true)], [blockKey(1, 0, 0), W(false)],
+    [blockKey(0, 0, 1), W(false)], [blockKey(1, 0, 1), W(true)],
+  ]);
+  const solid = new Set([0, 1].flatMap((x) => [0, 1].map((z) => blockKey(x, -1, z))));
+  const r = tickFluidSources(pool, { solid });
+  assert.deepEqual(r.formed.map((f) => [f.x, f.z, f.id, f.rule]),
+    [[1, 0, 'water_source', 'two-adjacent-sources'],
+     [0, 1, 'water_source', 'two-adjacent-sources']]);
+  assert.equal(r.cells.get(blockKey(1, 0, 0)).source, true);
+  assert.equal(pool.get(blockKey(1, 0, 0)).source, false);
+  // One source only, or no support below: stays flowing.
+  const one = new Map([[blockKey(0, 0, 0), W(true)], [blockKey(1, 0, 0), W(false)]]);
+  assert.equal(tickFluidSources(one, { solid }).formed.length, 0);
+  const air = new Map([
+    [blockKey(0, 5, 0), W(true)], [blockKey(1, 5, 0), W(false)],
+    [blockKey(2, 5, 0), W(true)],
+  ]);
+  assert.equal(tickFluidSources(air).formed.length, 0);
+  // A water source below supports it too; predicate form works.
+  air.set(blockKey(1, 4, 0), W(true));
+  assert.equal(tickFluidSources(air, { solid: () => false }).formed.length, 1);
+  // Lava between two lava sources never becomes a source.
+  const lava = new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: false }],
+    [blockKey(2, 0, 0), { type: 'lava', source: true }],
+  ]);
+  assert.equal(tickFluidSources(lava, { solid: () => true }).formed.length, 0);
+  // Snapshot tick: a chain fills one cell per tick, not all at once.
+  const row = new Map([
+    [blockKey(0, 0, 0), W(true)], [blockKey(1, 0, 0), W(false)],
+    [blockKey(2, 0, 0), W(false)], [blockKey(3, 0, 0), W(true)],
+    [blockKey(1, 0, 1), W(true)], [blockKey(2, 0, 1), W(false)],
+  ]);
+  const step1 = tickFluidSources(row, { solid: () => true });
+  assert.deepEqual(step1.formed.map((f) => [f.x, f.z]), [[1, 0]]);
+  const step2 = tickFluidSources(step1.cells, { solid: () => true });
+  assert.ok(step2.formed.length >= 1);
+  assert.equal(step2.cells.get(blockKey(2, 0, 0)).source, true);
 });
