@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.17.0, fluid neighbour updates.
+  Scheduling is driven by block updates, not a periodic
+  timer: a fluid cell is scheduled only when placed, when it
+  or a neighbour changed (flowed, decayed, formed a block,
+  became a source), or when the game reports a solid block
+  change beside it via notifyFluidNeighborUpdate(world, x, y,
+  z), which wakes the six neighbours one rate later and never
+  delays a pending tick. A settled pool schedules nothing and
+  costs no ticks until something beside it changes, mining a
+  wall or the generator cobble wakes the fluid, and removing
+  a source wakes its trail so decay starts. Wired in the demo
+  mine button and in Skyblock generator mining. Vendored byte
+  identical to Bedwars and Skyblock. Tests 89/89. Honest
+  gaps: no update order parity inside one tick, the game must
+  report solid block changes beside fluid itself, the
+  Skyblock trough still inserts its lava reflow cell on the
+  lava tick, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.16.0, fluid game-loop wiring.
   advanceFluidWorld(world, dtSeconds) is what a rendered frame
   calls: frame time becomes whole game ticks at 20 TPS with

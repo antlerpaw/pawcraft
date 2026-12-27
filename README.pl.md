@@ -23,6 +23,25 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.17.0, aktualizacje sąsiadów płynów.
+  Planowanie napędzają aktualizacje bloków, nie okresowy
+  timer: komórka płynu planuje się tylko przy postawieniu,
+  gdy ona lub sąsiad się zmienił (popłynął, zanikł, utworzył
+  blok, stał się źródłem), albo gdy gra zgłosi zmianę
+  solidnego bloku obok przez notifyFluidNeighborUpdate(world,
+  x, y, z), co budzi sześciu sąsiadów jedno tempo później i
+  nigdy nie opóźnia oczekującego ticka. Uspokojony basen nic
+  nie planuje i nie kosztuje ticków, dopóki coś obok się nie
+  zmieni, wykopanie ściany albo bruku generatora budzi płyn,
+  a usunięcie źródła budzi jego ślad, więc zaczyna się
+  zanikanie. Podpięte w przycisk kopania demo i w kopanie
+  generatora Skyblock. Zvendorowane bajt-identycznie do
+  Bedwars i Skyblock. Testy 89/89. Uczciwe luki: brak
+  parytetu kolejności aktualizacji w jednym ticku, gra sama
+  musi zgłaszać zmiany solidnych bloków obok płynu, koryto
+  Skyblock nadal wstawia komórkę powrotu lawy na ticku lawy,
+  pełne 1:1 nie jest deklarowane.
+
 - 2026-12-27: PawCraft 0.16.0, podpięcie płynów w pętlę gry.
   advanceFluidWorld(world, dtSeconds) woła renderowana klatka:
   czas klatki staje się całymi tickami gry przy 20 TPS z

@@ -29,7 +29,7 @@
     <canvas id="fluidCanvas" width="640" height="96" style="width:100%;max-width:640px;image-rendering:pixelated;background:#0d2233"></canvas>
     <p style="margin:6px 0"><span id="fluidStatus"></span>
     <button id="fluidMineBtn">Mine formed cobble</button></p>
-    <p style="margin:0;font-size:14px">Water source west, lava source east, one trough. The requestAnimationFrame loop calls advanceFluidWorld(dt): water acts every 5 game ticks, lava every 30, cobblestone forms where they meet. Mine it and the lava reflows on its own clock.</p>
+    <p style="margin:0;font-size:14px">Water source west, lava source east, one trough. The requestAnimationFrame loop calls advanceFluidWorld(dt): water acts every 5 game ticks, lava every 30, cobblestone forms where they meet. Mine it and the block update wakes the neighbours, so water and lava reflow on their own clocks. Settled fluid schedules nothing.</p>
   </section>
   <section aria-label="Deep Freeze demo" style="background:#17384d;border:3px solid #7fd4ff;padding:10px;margin:10px 0">
     <h2 style="margin:0 0 6px;font-size:20px">Deep Freeze slice: Freezing effect</h2>
@@ -37,7 +37,7 @@
     <p style="margin:6px 0"><button id="freezeBtn">Frostbite hit: apply Freezing</button>
     <button id="leatherBtn">Wear leather armor: off</button>
     <span id="frostStatus"></span></p>
-    <p style="margin:0;font-size:14px">PawCraft 0.16.0: fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
+    <p style="margin:0;font-size:14px">PawCraft 0.17.0: fluid neighbour updates (notifyFluidNeighborUpdate, settled fluid schedules nothing, mining wakes neighbours), fluid game-loop wiring (advanceFluidWorld turns frame dt into 20 TPS game ticks, live generator below, Skyblock loop wired), fluid tick scheduling in a world (water every 5 game ticks, lava 30 overworld and 10 nether, tickFluidWorld), fluid hole seeking, water 4 blocks and lava 2 overworld or 4 nether, plus decay of unsupported flow (tickFluidFlow), infinite water source creation (tickFluidSources, two adjacent sources on support), lava and water make cobble, obsidian and stone (fluidContact), tickMovement wired into Bedwars and Skyblock loops, plus sprint Ctrl, sneak Shift with edge guard, swimming, fall damage, plus 26.4 Freezing. Frostbite melee applies Freezing for 3 s, ice balls brew the potion, leather nullifies the frost. Own snowflake HUD.</p>
   </section>
   <div id="demoVillager"></div><div id="demoIcons" class="card" style="margin:14px 0"></div><div id="demoHud"></div><div id="demoHotbar"></div><p><button id="leverBtn">Toggle redstone lever</button> <span id="rsStatus"></span></p><div id="rsGrid" style="font-family:monospace;white-space:pre"></div>
   <p><button id="giveBtn">Give log</button> <button id="chestBtn">Open chest</button> <button id="furnaceBtn">Open furnace</button> <span id="status"></span></p>
@@ -54,7 +54,7 @@ addItem(inv, 'log', 4);</code></pre>
   <p>Full API, mechanics sources and the 15 minute derived game guide are in the <a href="https://github.com/antlerpaw/pawcraft">README on GitHub</a>.</p>
 </main>
 <script type="module">
-import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld } from './pawcraft.js';
+import { PAWCRAFT_VERSION, createInventory, addItem, createPlayerStats, createRedstone, rsSet, rsTick, rsGet, rsPower, createVillager, villagerTrade, createContainer, containerAdd, createFurnace, tickFurnace, applyEffect, tickSurvival, freezingProgress, movementSpeed, frostbiteMelee, createFluidWorld, advanceFluidWorld, notifyFluidNeighborUpdate } from './pawcraft.js';
 import { createHotbarUI, createHudUI, createTradingUI, villagerHmmSound, createContainerUI, createFurnaceUI, itemIconHTML, hasItemIcon } from './pawcraft-ui.js';
 const villager = createVillager({ profession: 'farmer', biome: 'plains', name: 'Farmer villager', xp: 110 });
 const tradeUI = createTradingUI({ villager, iconFor: (id) => hasItemIcon(id) ? itemIconHTML(id) : id === 'emerald' ? '💚' : '📦',
@@ -155,6 +155,12 @@ const fluidCtx = document.getElementById('fluidCanvas').getContext('2d');
 const fluidStatus = document.getElementById('fluidStatus');
 let fluidFormed = 0;
 document.getElementById('fluidMineBtn').addEventListener('click', () => {
+  // Mining is a block update: wake the fluid beside each
+  // mined block, settled fluid schedules nothing on its own.
+  for (const k of fluidBlocks.keys()) {
+    const [x, y, z] = k.split(',').map(Number);
+    notifyFluidNeighborUpdate(fluidWorld, x, y, z);
+  }
   fluidBlocks.clear();
 });
 if (new URLSearchParams(location.search).has('fluid')) {
@@ -193,7 +199,8 @@ function fluidFrame(nowMs) {
     c.fillText(block ? 'cobble' : cell ? cell.type + (cell.source ? ' src' : ' ' + (cell.level ?? 1)) : '', x * 64 + 4, 92);
   }
   fluidStatus.textContent = 'game tick ' + fluidWorld.tick +
-    ', cobble formed ' + fluidFormed + ' ';
+    ', cobble formed ' + fluidFormed +
+    ', scheduled ' + fluidWorld.scheduled.size + ' ';
 }
 requestAnimationFrame(fluidFrame);
 </script>

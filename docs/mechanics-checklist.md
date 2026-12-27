@@ -59,7 +59,10 @@ and wired into a game, not only present as core helpers.
   overworld and 10 nether) and frame-loop wiring
   (advanceFluidWorld, 0.16.0: dt to 20 TPS, hitch cap, live in
   the demo page and the Skyblock generator loop; Bedwars maps
-  have no fluid yet) are core rules, but there is no
+  have no fluid yet) and neighbour-update scheduling
+  (0.17.0: notifyFluidNeighborUpdate, settled fluid schedules
+  nothing, mining wakes neighbours, no periodic reschedule)
+  are core rules, but there is no
   swimming physics beyond tickMovement and the Skyblock trough
   still inserts its lava reflow cell on the lava tick. Fire has
   no block burn table in games.

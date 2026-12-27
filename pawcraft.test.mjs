@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.16.0');
+  assert.equal(PAWCRAFT_VERSION, '0.17.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.16.0');
+  assert.equal(PAWCRAFT_VERSION, '0.17.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1664,4 +1664,81 @@ test('0.16.0 fluid loop: generator channel forms cobble, sources survive', () =>
   assert.deepEqual(formed.map((x) => [x.x, x.id]), [[8, 'cobblestone']]);
   assert.equal(w.cells.get(blockKey(0, 0, 0)).source, true);
   assert.equal(w.cells.get(blockKey(9, 0, 0)).source, true);
+});
+
+import { notifyFluidNeighborUpdate } from './pawcraft.js';
+
+test('0.17.0 fluid neighbour updates: settled pool goes quiet, wall removal wakes it', () => {
+  const wall = new Set([blockKey(1, 0, 0)]);
+  const solid = (x, y, z) => y < 0 || wall.has(blockKey(x, y, z));
+  const w = createFluidWorld({ solid, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }]]) });
+  // Let the pool settle fully: nothing stays scheduled and
+  // further ticks act on nothing, no periodic reschedule.
+  tickFluidWorld(w, { ticks: 200 });
+  assert.equal(w.scheduled.size, 0);
+  const cellsBefore = w.cells.size;
+  assert.equal(tickFluidWorld(w, { ticks: 50 }).due.length, 0);
+  assert.equal(w.cells.size, cellsBefore);
+  assert.equal(w.cells.has(blockKey(1, 0, 0)), false);
+  // Mining the wall without telling the fluid changes nothing.
+  wall.clear();
+  assert.equal(tickFluidWorld(w, { ticks: 50 }).flowed.length, 0);
+  assert.equal(w.cells.has(blockKey(1, 0, 0)), false);
+  // The block update wakes the source one water rate later.
+  const woke = notifyFluidNeighborUpdate(w, 1, 0, 0);
+  assert.ok(woke.some((c) => c.x === 0 && c.z === 0 && c.type === 'water'));
+  assert.ok(woke.every((c) => c.at === w.tick + 5));
+  assert.equal(tickFluidWorld(w, { ticks: 4 }).flowed.length, 0);
+  tickFluidWorld(w);
+  assert.equal(w.cells.get(blockKey(1, 0, 0)).level, 1);
+});
+
+test('0.17.0 fluid neighbour updates: pending tick kept, removal wakes trail', () => {
+  const floor = (x, y) => y < 0;
+  const w = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }]]) });
+  // Already scheduled for tick 5: a neighbour update at tick 0
+  // neither duplicates nor delays it.
+  assert.deepEqual(notifyFluidNeighborUpdate(w, 1, 0, 0), []);
+  assert.equal(w.scheduled.get(blockKey(0, 0, 0)), 5);
+  // Empty neighbourhood schedules nothing.
+  assert.deepEqual(notifyFluidNeighborUpdate(w, 40, 0, 40), []);
+  // Settle, then cut the source: removal is a block update, so
+  // the level 1 trail wakes and decays one rate later, and the
+  // whole trail eventually dries and goes quiet on its own.
+  tickFluidWorld(w, { ticks: 200 });
+  assert.equal(w.scheduled.size, 0);
+  setFluidCell(w, 0, 0, 0, null);
+  assert.ok(w.scheduled.size > 0);
+  assert.equal(tickFluidWorld(w, { ticks: 4 }).decayed.length, 0);
+  assert.ok(tickFluidWorld(w).decayed.length > 0);
+  tickFluidWorld(w, { ticks: 500 });
+  assert.equal(w.cells.size, 0);
+  assert.equal(w.scheduled.size, 0);
+});
+
+test('0.17.0 fluid neighbour updates: formed block wakes neighbours, lava stays quiet', () => {
+  const floor = (x, y) => y < 0;
+  // Water beside a lava source: obsidian forms on the water
+  // tick and the formed block wakes the water beside it.
+  const c = createFluidWorld({ solid: floor, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'water', source: true }],
+    [blockKey(1, 0, 0), { type: 'lava', source: true }]]) });
+  const hit = tickFluidWorld(c, { ticks: 5 });
+  assert.deepEqual(hit.formed,
+    [{ x: 1, y: 0, z: 0, id: 'obsidian', rule: 'water-on-lava-source' }]);
+  assert.equal(c.scheduled.get(blockKey(0, 0, 0)), 10);
+  // Boxed lava with nowhere to flow acts once, then goes
+  // quiet instead of waking every 30 ticks forever.
+  const box = (x, y, z) => y < 0 || (y === 0 && Math.abs(x) + Math.abs(z) === 1);
+  const l = createFluidWorld({ solid: box, cells: new Map([
+    [blockKey(0, 0, 0), { type: 'lava', source: true }]]) });
+  assert.equal(tickFluidWorld(l, { ticks: 29 }).due.length, 0);
+  assert.equal(tickFluidWorld(l).due.length, 1);
+  assert.equal(l.scheduled.size, 0);
+  assert.equal(tickFluidWorld(l, { ticks: 90 }).due.length, 0);
+  // A block update beside it wakes it one lava rate later.
+  assert.deepEqual(notifyFluidNeighborUpdate(l, 1, 0, 0),
+    [{ x: 0, y: 0, z: 0, type: 'lava', at: l.tick + 30 }]);
 });
