@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.18.0, spadające bloki.
+  createGravityWorld plus tickGravityWorld i pętlowe
+  advanceGravityWorld: piasek, czerwony piasek, żwir,
+  podejrzany piasek i żwir, smocze jajo, kowadła i każdy
+  betonowy proszek spadają, gdy blok pod spodem jest
+  zastępowalny, jako encje z grawitacją 0.04 i oporem 0.02,
+  kolumny kaskadują jeden blok na tick i układają się z
+  powrotem, lądowanie na pochodni łamie blok w drop itemu,
+  proszek dotykający wody twardnieje w beton, podejrzane
+  bloki łamią się przy lądowaniu, spadające kowadło rani
+  komórkę lądowania za 2 HP na blok po pierwszym, maks. 40
+  (hełm ścina ćwierć) i może zdegradować się o stopień,
+  spiczasty naciek zadaje 6 na blok, a encje starsze niż
+  600 ticków albo 100 ticków w pustce wypadają jako itemy.
+  Demo na żywo na stronie PawCraft. Zvendorowane
+  bajt-identycznie do Bedwars i Skyblock. Testy 93/93.
+  Uczciwe luki: brak bocznego spadania rusztowań, teleportu
+  smoczego jaja i łańcuchów stalaktytów, gry nie wpinają
+  jeszcze światów grawitacji w mapy, pełne 1:1 nie jest
+  deklarowane.
+
 - 2026-12-27: PawCraft 0.17.0, aktualizacje sąsiadów płynów.
   Planowanie napędzają aktualizacje bloków, nie okresowy
   timer: komórka płynu planuje się tylko przy postawieniu,

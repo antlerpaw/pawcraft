@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.18.0, falling blocks.
+  createGravityWorld plus tickGravityWorld and the frame-loop
+  advanceGravityWorld: sand, red sand, gravel, suspicious
+  sand/gravel, dragon egg, anvils and every concrete powder
+  fall when the block below is replaceable, as entities with
+  0.04 gravity and 0.02 drag, columns cascade one block per
+  tick and restack, landing on a torch breaks into an item
+  drop, concrete powder touching water solidifies into
+  concrete, suspicious blocks break on landing, a falling
+  anvil hurts the landing cell for 2 HP per block after the
+  first capped at 40 (helmet cuts a quarter) and may degrade
+  a stage, pointed dripstone deals 6 per block, and entities
+  over 600 ticks old or 100 ticks in the void drop as items.
+  Live demo on the PawCraft page. Vendored byte identical to
+  Bedwars and Skyblock. Tests 93/93. Honest gaps: no
+  scaffolding sideways fall, dragon egg teleport or
+  stalactite chains, games do not wire gravity worlds into
+  their maps yet, full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.17.0, fluid neighbour updates.
   Scheduling is driven by block updates, not a periodic
   timer: a fluid cell is scheduled only when placed, when it

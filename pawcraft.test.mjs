@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.17.0');
+  assert.equal(PAWCRAFT_VERSION, '0.18.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.17.0');
+  assert.equal(PAWCRAFT_VERSION, '0.18.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -1741,4 +1741,109 @@ test('0.17.0 fluid neighbour updates: formed block wakes neighbours, lava stays 
   // A block update beside it wakes it one lava rate later.
   assert.deepEqual(notifyFluidNeighborUpdate(l, 1, 0, 0),
     [{ x: 0, y: 0, z: 0, type: 'lava', at: l.tick + 30 }]);
+});
+
+import { isGravityBlock, fallingBlockDamage, anvilAfterFall,
+  createGravityWorld, tickGravityWorld, advanceGravityWorld }
+  from './pawcraft.js';
+
+test('0.18.0 falling blocks: support, column cascade, torch drop', () => {
+  assert.equal(isGravityBlock('sand'), true);
+  assert.equal(isGravityBlock('pink_concrete_powder'), true);
+  assert.equal(isGravityBlock('stone'), false);
+  const floor = (x, y) => y < 0;
+  // Supported sand stays a block; a floating column cascades
+  // one block per tick and restacks on the floor in order.
+  const w = createGravityWorld({ solid: floor, blocks: new Map([
+    [blockKey(0, 0, 0), 'sand'],
+    [blockKey(2, 3, 0), 'gravel'], [blockKey(2, 4, 0), 'sand']]) });
+  const first = tickGravityWorld(w);
+  assert.deepEqual(first.spawned, [{ id: 'gravel', x: 2, y: 3, z: 0 }]);
+  const r = tickGravityWorld(w, { ticks: 60 });
+  assert.equal(w.blocks.get(blockKey(0, 0, 0)), 'sand');
+  assert.equal(w.blocks.get(blockKey(2, 0, 0)), 'gravel');
+  assert.equal(w.blocks.get(blockKey(2, 1, 0)), 'sand');
+  assert.equal(w.falling.length, 0);
+  assert.equal(r.landed.length, 2);
+  // Landing on a torch breaks the block into an item drop.
+  const t = createGravityWorld({ solid: floor, blocks: new Map([
+    [blockKey(0, 0, 0), 'torch'], [blockKey(0, 3, 0), 'sand']]) });
+  const tr = tickGravityWorld(t, { ticks: 60 });
+  assert.deepEqual(tr.dropped.map((d) => [d.id, d.rule]),
+    [['sand', 'non-full-landing']]);
+  assert.equal(t.blocks.has(blockKey(0, 0, 0)), true); // torch stays
+});
+
+test('0.18.0 falling blocks: anvil damage, helmet, degrade, cap', () => {
+  assert.equal(fallingBlockDamage('anvil', 1), 0);
+  assert.equal(fallingBlockDamage('anvil', 4), 6);
+  assert.equal(fallingBlockDamage('anvil', 100), 40);
+  assert.equal(fallingBlockDamage('anvil', 5, { helmet: true }), 6);
+  assert.equal(fallingBlockDamage('pointed_dripstone', 4), 18);
+  assert.equal(fallingBlockDamage('sand', 30), 0);
+  assert.deepEqual(anvilAfterFall('anvil', 1, () => 0),
+    { id: 'anvil', degraded: false, broke: false });
+  assert.equal(anvilAfterFall('anvil', 5, () => 0).id, 'chipped_anvil');
+  assert.equal(anvilAfterFall('anvil', 5, () => 0.99).id, 'anvil');
+  assert.equal(anvilAfterFall('damaged_anvil', 5, () => 0).broke, true);
+  // Live fall of 5 blocks onto a player: 8 HP, anvil degrades.
+  const w = createGravityWorld({ solid: (x, y) => y < 0,
+    blocks: new Map([[blockKey(0, 5, 0), 'anvil']]) });
+  const player = { x: 0.5, y: 0, z: 0.5, health: 20 };
+  const bystander = { x: 3.5, y: 0, z: 0.5, health: 20 };
+  const r = tickGravityWorld(w,
+    { ticks: 60, entities: [player, bystander], rng: () => 0 });
+  assert.equal(player.health, 12);
+  assert.equal(bystander.health, 20);
+  assert.deepEqual(r.hurt.map((h) => [h.damage, h.by]), [[8, 'anvil']]);
+  assert.equal(w.blocks.get(blockKey(0, 0, 0)), 'chipped_anvil');
+});
+
+test('0.18.0 falling blocks: concrete powder water, suspicious breaks', () => {
+  const floor = (x, y) => y < 0;
+  // Powder falling into water solidifies in the water cell;
+  // dry powder lands as powder.
+  const w = createGravityWorld({ solid: floor,
+    water: new Set([blockKey(0, 1, 0)]),
+    blocks: new Map([[blockKey(0, 4, 0), 'pink_concrete_powder'],
+      [blockKey(2, 4, 0), 'pink_concrete_powder']]) });
+  const r = tickGravityWorld(w, { ticks: 60 });
+  assert.equal(w.blocks.get(blockKey(0, 1, 0)), 'pink_concrete');
+  assert.equal(w.blocks.get(blockKey(2, 0, 0)), 'pink_concrete_powder');
+  assert.deepEqual(r.solidified.map((s) => s.id), ['pink_concrete']);
+  // Suspicious gravel breaks on landing, no block, no drop.
+  const s = createGravityWorld({ solid: floor,
+    blocks: new Map([[blockKey(0, 3, 0), 'suspicious_gravel']]) });
+  const sr = tickGravityWorld(s, { ticks: 60 });
+  assert.deepEqual(sr.broken.map((b) => [b.id, b.rule]),
+    [['suspicious_gravel', 'suspicious-landing']]);
+  assert.equal(s.blocks.size, 0);
+  assert.equal(sr.dropped.length, 0);
+});
+
+test('0.18.0 falling blocks: age and void drops, frame wiring', () => {
+  // Endless shaft: over 600 ticks the entity drops as an item.
+  const shaft = createGravityWorld({ solid: () => false,
+    voidY: -100000,
+    blocks: new Map([[blockKey(0, 10, 0), 'sand']]) });
+  const r = tickGravityWorld(shaft, { ticks: 700 });
+  assert.deepEqual(r.dropped.map((d) => [d.id, d.rule]),
+    [['sand', 'age']]);
+  assert.equal(shaft.falling.length, 0);
+  // Into the void it drops after 100 void ticks instead.
+  const pit = createGravityWorld({ solid: () => false, voidY: 0,
+    blocks: new Map([[blockKey(0, 2, 0), 'gravel']]) });
+  const pr = tickGravityWorld(pit, { ticks: 300 });
+  assert.deepEqual(pr.dropped.map((d) => [d.id, d.rule]),
+    [['gravel', 'void']]);
+  // Frame dt wiring matches the fluid loop contract.
+  const w = createGravityWorld({ solid: (x, y) => y < 0,
+    blocks: new Map([[blockKey(0, 3, 0), 'sand']]) });
+  assert.equal(advanceGravityWorld(w, -1).ticks, 0);
+  assert.equal(advanceGravityWorld(w, 0.01).ticks, 0);
+  assert.equal(advanceGravityWorld(w, 0.04).ticks, 1);
+  assert.equal(advanceGravityWorld(w, 10).ticks, 5); // hitch cap
+  for (let f = 0; f < 120; f++) advanceGravityWorld(w, 1 / 60);
+  assert.equal(w.blocks.get(blockKey(0, 0, 0)), 'sand');
+  assert.equal(w.falling.length, 0);
 });

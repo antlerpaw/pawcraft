@@ -64,7 +64,17 @@ and wired into a game, not only present as core helpers.
   nothing, mining wakes neighbours, no periodic reschedule)
   are core rules, but there is no
   swimming physics beyond tickMovement and the Skyblock trough
-  still inserts its lava reflow cell on the lava tick. Fire has
+  still inserts its lava reflow cell on the lava tick.
+- Falling blocks (0.18.0): gravity blocks fall as entities
+  (0.04 gravity, 0.02 drag), column cascade, torch landing
+  drop, concrete powder solidifies in water, suspicious
+  blocks break, anvil landing damage 2 per block after the
+  first capped at 40 with helmet cut and stage degradation,
+  dripstone 6 per block, 600 tick age and 100 tick void
+  drops, frame-loop wiring and live demo. Gaps: scaffolding
+  sideways fall, dragon egg teleport, stalactite chains,
+  games do not wire gravity worlds into their maps yet.
+  Fire has
   no block burn table in games.
   Weather has no rain rendering or lightning. Portals do not link
   dimensions. Mob spawning has no pack, biome or despawn rules.
