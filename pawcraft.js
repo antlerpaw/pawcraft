@@ -1,4 +1,4 @@
-// PawCraft 0.31.0
+// PawCraft 0.32.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.31.0';
+export const PAWCRAFT_VERSION = '0.32.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2424,6 +2424,104 @@ export function loomUse(banner, dye, pattern, patternItem = null) {
   return { ok: true, output, layer: { pattern: want, color },
     layers: output.patterns.length, costLevels: 0,
     consumed: { banner: 1, dye: 1, patternItem: 0 } };
+}
+// Composter use (wiki Composter page, Java model): feeding one
+// compostable item always consumes it, and adds one compost level
+// with the item chance in five tiers (30, 50, 65, 85, 100 percent).
+// The first item into an empty composter always adds level 1. At
+// level 7 no more items go in; after 20 ticks it becomes level 8,
+// ready, and using it collects exactly one bone meal and empties
+// it back to 0 (the held item is not consumed then). A comparator
+// reads the level itself, 0 empty to 8 ready. Meat, fish, bamboo,
+// dead bush, poisonous potato and chorus are not compostable.
+export const COMPOST_MAX_LEVEL = 7;
+export const COMPOST_READY_LEVEL = 8;
+export const COMPOST_READY_TICKS = 20;
+const compostTier = (chance, ids) =>
+  Object.fromEntries(ids.map((id) => [id, chance]));
+const WOODS = ['oak', 'spruce', 'birch', 'jungle', 'acacia',
+  'dark_oak', 'mangrove', 'cherry', 'pale_oak'];
+export const COMPOST_CHANCES = {
+  ...compostTier(0.3, ['beetroot_seeds', 'dried_kelp', 'glow_berries',
+    'short_grass', 'hanging_roots', 'mangrove_roots', 'kelp',
+    'moss_carpet', 'pink_petals', 'pitcher_pod', 'pumpkin_seeds',
+    'seagrass', 'small_dripleaf', 'sweet_berries', 'torchflower_seeds',
+    'wheat_seeds', 'azalea_leaves', 'flowering_azalea_leaves',
+    ...WOODS.flatMap((w) => [w + '_leaves', w + '_sapling'])]),
+  ...compostTier(0.5, ['cactus', 'dried_kelp_block', 'glow_lichen',
+    'melon_slice', 'nether_sprouts', 'sugar_cane', 'tall_grass',
+    'twisting_vines', 'vine', 'weeping_vines']),
+  ...compostTier(0.65, ['apple', 'azalea', 'beetroot', 'big_dripleaf',
+    'carrot', 'carved_pumpkin', 'cocoa_beans', 'crimson_fungus',
+    'crimson_roots', 'dandelion', 'poppy', 'blue_orchid', 'allium',
+    'azure_bluet', 'red_tulip', 'orange_tulip', 'white_tulip',
+    'pink_tulip', 'oxeye_daisy', 'cornflower', 'lily_of_the_valley',
+    'wither_rose', 'sunflower', 'lilac', 'rose_bush', 'peony',
+    'torchflower', 'pitcher_plant', 'fern', 'large_fern', 'lily_pad',
+    'melon', 'moss_block', 'brown_mushroom', 'red_mushroom',
+    'brown_mushroom_block', 'red_mushroom_block', 'mushroom_stem',
+    'nether_wart', 'potato', 'pumpkin', 'sea_pickle', 'shroomlight',
+    'spore_blossom', 'warped_fungus', 'warped_roots', 'wheat']),
+  ...compostTier(0.85, ['baked_potato', 'bread', 'cookie',
+    'flowering_azalea', 'hay_block', 'nether_wart_block',
+    'warped_wart_block']),
+  ...compostTier(1, ['cake', 'pumpkin_pie']),
+};
+// flowering azalea leaves sit in the 50 percent tier, not 30.
+COMPOST_CHANCES.flowering_azalea_leaves = 0.5;
+export function compostChance(item) {
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if ((item?.count ?? 1) < 1) return 0;
+  return COMPOST_CHANCES[id] ?? 0;
+}
+export function compostItemsPerBoneMeal(item) {
+  const p = typeof item === 'number' ? item : compostChance(item);
+  return p > 0 ? 1 + 6 / p : Infinity;
+}
+export function createComposter(opts = {}) {
+  const level = Math.max(0, Math.min(COMPOST_READY_LEVEL,
+    Math.floor(opts.level ?? 0)));
+  return { level,
+    readyIn: level === COMPOST_MAX_LEVEL
+      ? (opts.readyIn ?? COMPOST_READY_TICKS) : 0 };
+}
+export function composterSignal(state) {
+  return Math.max(0, Math.min(COMPOST_READY_LEVEL,
+    Math.floor(state?.level ?? 0)));
+}
+export function tickComposter(state, ticks = 1) {
+  if (!state || state.level !== COMPOST_MAX_LEVEL)
+    return { state, ready: state?.level === COMPOST_READY_LEVEL };
+  state.readyIn = Math.max(0,
+    (state.readyIn ?? COMPOST_READY_TICKS) - ticks);
+  if (state.readyIn <= 0) state.level = COMPOST_READY_LEVEL;
+  return { state, ready: state.level === COMPOST_READY_LEVEL };
+}
+export function composterUse(state, item = null, rng = Math.random) {
+  const fail = (reason) => ({ ok: false, reason, output: null,
+    level: state?.level ?? 0, signal: composterSignal(state),
+    consumed: { item: 0 }, added: false });
+  if (!state) return fail('no-composter');
+  if (state.level >= COMPOST_READY_LEVEL) {
+    state.level = 0; state.readyIn = 0;
+    return { ok: true, output: { id: 'bone_meal', count: 1 },
+      level: 0, signal: 0, consumed: { item: 0 }, added: false,
+      collected: true };
+  }
+  if (state.level >= COMPOST_MAX_LEVEL) return fail('full-not-ready');
+  if (!item?.id) return fail('no-item');
+  if ((item.count ?? 1) < 1) return fail('empty-slot');
+  const chance = compostChance(item);
+  if (!chance) return fail('not-compostable');
+  const added = state.level === 0 || rng() < chance;
+  if (added) {
+    state.level += 1;
+    if (state.level === COMPOST_MAX_LEVEL)
+      state.readyIn = COMPOST_READY_TICKS;
+  }
+  return { ok: true, output: null, level: state.level,
+    signal: composterSignal(state), consumed: { item: 1 }, added,
+    chance, collected: false };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

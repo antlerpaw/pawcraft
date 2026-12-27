@@ -19,6 +19,27 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.32.0, composter use.
+  composterUse plus createComposter, tickComposter,
+  composterSignal, compostChance, compostItemsPerBoneMeal and
+  COMPOST_CHANCES (wiki Composter page, Java model): feeding one
+  compostable item always consumes it and adds one compost level
+  with the item chance in five tiers (30, 50, 65, 85 and 100
+  percent, seeds and leaves low, cake and pumpkin pie certain).
+  The first item into an empty composter always adds level 1, a
+  failed roll still eats the item. At level 7 no more items go
+  in; after 20 ticks it becomes level 8 ready, and using it
+  collects exactly one bone meal, empties back to 0 and does not
+  consume the held item. A comparator reads the level itself, 0
+  empty to 8 ready. Meat, fish, bamboo, dead bush, poisonous
+  potato and chorus are refused without consuming. Average items
+  per bone meal is 1 + 6 / chance (7 cakes, 21 wheat seeds).
+  Live demo on the PawCraft page. Tests 142/142. Honest gaps: no
+  composter screen in PawCraft UI yet, hopper feeding and
+  extraction not wired, games do not wire a composter into their
+  maps yet, vendored copies in Bedwars and Skyblock still need
+  the sync, full 1:1 is not claimed.
+
 - 2026-12-28: PawCraft 0.31.0, loom use.
   loomUse plus loomPatterns, LOOM_PATTERNS, LOOM_MAX_LAYERS and
   BANNER_COLORS (wiki Loom and Banner Pattern pages, Java model):

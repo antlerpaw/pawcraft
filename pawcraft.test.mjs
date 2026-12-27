@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.31.0');
+  assert.equal(PAWCRAFT_VERSION, '0.32.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.31.0');
+  assert.equal(PAWCRAFT_VERSION, '0.32.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3015,4 +3015,67 @@ test('0.31.0 loom: refusal cases, 6 layer ceiling', () => {
     { banner: 0, dye: 0, patternItem: 0 });
   assert.deepEqual(loomPatterns(cur), []);
   assert.deepEqual(loomPatterns(null), []);
+});
+
+
+import { composterUse, tickComposter, createComposter,
+  composterSignal, compostChance, compostItemsPerBoneMeal,
+  COMPOST_CHANCES, COMPOST_READY_TICKS } from './pawcraft.js';
+
+test('0.32.0 composter: tiers, first item always, consume on fail', () => {
+  assert.equal(compostChance('wheat_seeds'), 0.3);
+  assert.equal(compostChance('oak_leaves'), 0.3);
+  assert.equal(compostChance('sugar_cane'), 0.5);
+  assert.equal(compostChance('flowering_azalea_leaves'), 0.5);
+  assert.equal(compostChance('carrot'), 0.65);
+  assert.equal(compostChance('bread'), 0.85);
+  assert.equal(compostChance('cake'), 1);
+  assert.equal(compostChance('pumpkin_pie'), 1);
+  for (const bad of ['beef', 'cod', 'bamboo', 'dead_bush',
+    'poisonous_potato', 'chorus_fruit', 'bone', 'grass_block'])
+    assert.equal(compostChance(bad), 0, bad);
+  assert.deepEqual([...new Set(Object.values(COMPOST_CHANCES))]
+    .sort((a, b) => a - b), [0.3, 0.5, 0.65, 0.85, 1]);
+  assert.equal(compostItemsPerBoneMeal('cake'), 7);
+  assert.equal(compostItemsPerBoneMeal(0.3), 21);
+  const c = createComposter();
+  // Empty: even a 30 percent item always lands, rng never consulted.
+  const first = composterUse(c, { id: 'wheat_seeds', count: 9 },
+    () => { throw new Error('rng on first'); });
+  assert.equal(first.added, true); assert.equal(c.level, 1);
+  assert.deepEqual(first.consumed, { item: 1 });
+  // Failed roll still consumes the item, level stays.
+  const miss = composterUse(c, { id: 'wheat_seeds', count: 8 },
+    () => 0.99);
+  assert.equal(miss.ok, true); assert.equal(miss.added, false);
+  assert.equal(c.level, 1); assert.deepEqual(miss.consumed, { item: 1 });
+  const hit = composterUse(c, { id: 'carrot', count: 1 }, () => 0.64);
+  assert.equal(hit.added, true); assert.equal(c.level, 2);
+  assert.equal(composterSignal(c), 2);
+});
+
+test('0.32.0 composter: level 7 waits 20 ticks, collect bone meal', () => {
+  const c = createComposter({ level: 6 });
+  const r = composterUse(c, { id: 'cake', count: 1 }, () => 0.99);
+  assert.equal(r.added, true); assert.equal(c.level, 7);
+  assert.equal(c.readyIn, COMPOST_READY_TICKS);
+  assert.equal(composterSignal(c), 7);
+  const full = composterUse(c, { id: 'cake', count: 1 });
+  assert.equal(full.reason, 'full-not-ready');
+  assert.deepEqual(full.consumed, { item: 0 });
+  tickComposter(c, 19); assert.equal(c.level, 7);
+  tickComposter(c, 1); assert.equal(c.level, 8);
+  assert.equal(composterSignal(c), 8);
+  // Collecting does not consume the held item.
+  const got = composterUse(c, { id: 'cake', count: 1 });
+  assert.deepEqual(got.output, { id: 'bone_meal', count: 1 });
+  assert.deepEqual(got.consumed, { item: 0 });
+  assert.equal(c.level, 0); assert.equal(composterSignal(c), 0);
+  // Refusals consume nothing.
+  assert.equal(composterUse(c, null).reason, 'no-item');
+  assert.equal(composterUse(c, { id: 'beef', count: 1 }).reason,
+    'not-compostable');
+  assert.equal(composterUse(c, { id: 'carrot', count: 0 }).reason,
+    'empty-slot');
+  assert.equal(c.level, 0);
 });

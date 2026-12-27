@@ -23,6 +23,26 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.32.0, uzycie composter.
+  composterUse plus createComposter, tickComposter,
+  composterSignal, compostChance, compostItemsPerBoneMeal i
+  COMPOST_CHANCES (strona wiki Composter, model Java): jeden
+  compostable item zawsze jest zuzywany i doklada jeden poziom
+  compostu z szansa itemu w pieciu tierach (30, 50, 65, 85 i 100
+  procent, nasiona i liscie nisko, cake i pumpkin pie na pewno).
+  Pierwszy item do pustego compostera zawsze doklada poziom 1,
+  nieudany rzut tez zjada item. Na poziomie 7 wiecej nie wchodzi;
+  po 20 tickach robi sie poziom 8 ready, a uzycie zbiera dokladnie
+  jeden bone meal, oproznia do 0 i nie zuzywa trzymanego itemu.
+  Comparator czyta sam poziom, 0 pusty do 8 ready. Meat, fish,
+  bamboo, dead bush, poisonous potato i chorus sa odrzucane bez
+  zuzycia. Srednio itemow na bone meal to 1 + 6 / szansa (7 cake,
+  21 wheat seeds). Demo na zywo na stronie PawCraft. Testy 142/142.
+  Uczciwe luki: brak ekranu composter w UI PawCraft, hopper
+  feeding i extraction nie wpiete, gry nie wpinaja jeszcze
+  compostera w mapy, kopie vendored w Bedwars i Skyblock nadal
+  czekaja na sync, pelne 1:1 nie jest twierdzone.
+
 - 2026-12-28: PawCraft 0.31.0, uzycie loom.
   loomUse plus loomPatterns, LOOM_PATTERNS, LOOM_MAX_LAYERS i
   BANNER_COLORS (strony wiki Loom i Banner Pattern, model Java):
