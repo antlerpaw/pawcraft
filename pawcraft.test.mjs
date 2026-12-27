@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.10.0');
+  assert.equal(PAWCRAFT_VERSION, '0.10.1');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -556,6 +556,16 @@ test('stepPhysics falls, lands on ground, walls block sideways', () => {
   assert.equal(runner.pos.y, 0);
 });
 
+test('stepPhysics and tickMovement ignore negative dt (stale rAF timestamp)', () => {
+  const floor = (x, y, z) => y < 0;
+  const body = { pos: { x: 0.5, y: 0, z: 0.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: true };
+  stepPhysics(body, -1.7, floor);
+  assert.deepEqual(body.pos, { x: 0.5, y: 0, z: 0.5 });
+  const r = tickMovement(body, { z: -1 }, -1.7, floor, {});
+  assert.deepEqual(body.pos, { x: 0.5, y: 0, z: 0.5 });
+  assert.equal(r.fallDamage, 0);
+});
+
 test('mining helpers: seconds, crack stage, target switch reset', () => {
   assert.equal(miningSeconds(0), 0);
   assert.ok(Math.abs(miningSeconds(1.5, 1, true) - 2.25) < 1e-9);
@@ -807,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.10.0');
+  assert.equal(PAWCRAFT_VERSION, '0.10.1');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);

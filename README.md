@@ -19,6 +19,14 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.10.1, negative dt guard. A stale
+  requestAnimationFrame timestamp after a slow load made the
+  Skyblock frame dt negative and tickMovement teleported the
+  player under the island to a void death. stepPhysics and
+  tickMovement now treat dt <= 0 as a no-op tick, with a
+  regression test. Vendored byte identical to Bedwars and
+  Skyblock. Tests 71/71.
+
 - 2026-12-27: PawCraft 0.10.0, fluid contact plus movement in the
   games. fluidContact and tickFluidInteractions implement the
   cobblestone generator rules: flowing lava meeting water makes
@@ -198,7 +206,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 
 | Export | What it does |
 | --- | --- |
-| `PAWCRAFT_VERSION` | `'0.10.0'` |
+| `PAWCRAFT_VERSION` | `'0.10.1'` |
 | `maxStack(id, defs)` | Stack limit 64, 16 or 1. `defs` (object, Map or array of `{id, maxStack}`) overrides per game. |
 | `createInventory(selected)` | Empty inventory, selected hotbar slot 0 to 8. |
 | `addItem(inv, id, count, meta)` | Merge existing stacks, then empty hotbar, then main. Returns leftover that did not fit. `meta` may be `{defs, tier}`. |
