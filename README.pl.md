@@ -21,6 +21,148 @@ item entities zamiast presetowego ekwipunku, a nowa gra to głównie
 
 Strona główna projektu: https://antlerpaw.github.io/
 
+## Nowości
+
+- 2026-12-27: PawCraft 0.10.1, osłona przed ujemnym dt. Nieaktualny
+  znacznik requestAnimationFrame po wolnym ładowaniu robił ujemne dt
+  klatki w Skyblock i tickMovement teleportował gracza pod wyspę,
+  w śmierć w voidzie. stepPhysics i tickMovement traktują teraz
+  dt <= 0 jako pusty tick, z testem regresji. Zvendorowane
+  bajt-identycznie do Bedwars i Skyblock. Testy 71/71.
+- 2026-12-27: PawCraft 0.10.0, kontakt płynów i ruch w grach.
+  fluidContact i tickFluidInteractions robią zasady generatora
+  cobblestone'a: płynąca lawa spotykająca wodę daje cobblestone
+  i zostawia źródło lawy, woda na źródle lawy daje obsydian, lawa
+  spływająca na wodę daje kamień. tickMovement dostał step assist
+  (opts.stepHeight) i jest wołany przez pętle Bedwars i Skyblock:
+  sprint, sneak ze strażą krawędzi, pływanie tam, gdzie jest woda,
+  i obrażenia od upadku. Skyblock ma działający generator cobble
+  na prywatnej wyspie. Testy 70/70. Uczciwe luki: brak symulacji
+  przepływu płynów w grach (kanały generatora są stałe), Bedwars
+  nie ma wody do pływania, pełne 1:1 nie jest deklarowane.
+- 2026-12-27: PawCraft 0.9.0, podpięcie ruchu i pierwszy kawałek
+  Deep Freeze (głosowania DAO ruchu i Deep Freeze, 4/4). Ruch:
+  sprint na Ctrl w createKeyState, tickMovement zamienia input
+  w prędkość (sprint z zasadą głodu i exhaustion, sneak z prędkością
+  z wiki, niższą wysokością oczu i strażą krawędzi w stylu Bedrock,
+  pływanie z opadaniem, wypływaniem i sprint swim oraz obrażenia od
+  upadku liczone od szczytu upadku, z feather falling i miękkim
+  lądowaniem). Deep Freeze 26.4, pierwszy kawałek: efekt Freezing
+  z rampą 140 ticków do połowy prędkości, niższym skokiem, 1,5 HP
+  co 2 sekundy po rampie, skórzanym armorem albo ogniem zerującym
+  bez zdejmowania efektu, odpornościami undeadów, śnieżnych golemów,
+  niedźwiedzi polarnych i smoków endu, 5x obrażeń dla blaze'a, magma
+  cube'a i stridera, zamarzaniem w powder snow przez tickSurvival,
+  rzutem lodową kulą (obrażenia od prędkości, cap 4, brak cooldownu),
+  Potion of Freezing w grafie warzenia (45 s, lingering 11 s, strzała
+  5 s), deskryptorem frostbite (melee Freezing 3 s, szansa ranged,
+  dropy, timery konwersji z zimna). Frost HUD z własnymi, ręcznie
+  rysowanymi płatkami śniegu i cyjanowymi sercami, demo na żywo na
+  stronie PawCraft. Testy 66/66. Checklista:
+  docs/deep-freeze-checklist.md. Uczciwe luki: brak lodowych jaskiń,
+  zestawów bloków, AI i spawnowania frostbite'a, playlist jukeboxa
+  i dźwięków lodu; gry pochodne muszą jeszcze wołać tickMovement
+  w swoich pętlach. Pełne 1:1 nie jest jeszcze deklarowane.
+- 2026-12-26: PawCraft 0.6.0, kawałek villager NPC (krok PawCraft 1.0
+  Stable). Rdzeń villagera według publicznych opisów wiki (Villager,
+  Trading, Gossip, Raid, Wandering Trader), tylko liczby faktyczne,
+  własne nazwy i ręcznie rysowany design, zero kopiowanych assetów,
+  kodu i tekstu. Trzynaście profesji ze stacjami pracy, nitwit
+  i bezrobotny, poziomy tradingu novice–master z XP 0/10/70/150/250
+  i odznakami kamień/żelazo/złoto/szmaragd/diament, pule ofert per
+  profesja, blokada stocku, restock maks. dwa razy dziennie przy
+  stacji, ruch cen od popytu, reputacja gossip, zniżka za wyleczenie,
+  zniżka Hero of the Village 30–55%, rozmnażanie za 12 punktów
+  jedzenia i wolne łóżko, wzrost dziecka 24000 ticków, plan dnia
+  praca/zbieranie/sen, helper przywołania iron golema, konwersja
+  w zombie zależna od trudności i leczenie weakness + złotym jabłkiem,
+  fale raidów 3/5/7, wandering trader z dwiema lamami. Deskryptor
+  designu i UI tradingu: wielki nos, monobrew, szata profesji na
+  szacie biomu, skrzyżowane ręce, odznaka poziomu, ekran tradingu
+  z paskiem XP, animacje kręcenia i kiwania głową, syntezowane hmm
+  bez sampli. Sklepikarze Bedwars (ITEM SHOP, TEAM UPGRADES) oraz
+  Merchant, Banker, Market Broker i Guide Pawa w Skyblock są podpięci
+  pod profesje villagerów. Testy 55/55. Checklista i uczciwe luki:
+  docs/mechanics-checklist.md. Pełne 1:1 nie jest jeszcze deklarowane.
+- 2026-12-26: PawCraft 0.5.0, kawałek survival i redstone (krok
+  PawCraft 1.0 Stable). Prędkości ruchu Java, obrażenia od upadku,
+  durability, tarcza i wyłączanie toporem, chunk store, wspólny
+  raycast kopania, zdrowie, głód, saturation, exhaustion, jedzenie,
+  regen, głodowanie, oddech, krzywa XP i koszty leveli enchantingu,
+  punkty armora i toughness, efekty statusu, graf warzenia, podstawy
+  tradingu, cykl dnia, helper pogody, zasady spawnu mobów, tiery
+  narzędzi, twardość bloków i tabela wybuchów, przepływ płynów,
+  ogień, TNT, łóżka i portale. Silnik redstone: moc 0–15, zanik
+  dustu, moc silna i słaba, opóźnienie i blokowanie repeatera,
+  comparator compare/subtract z czytaniem kontenerów, inwersja
+  i wypalanie torcha, pistony, observery, hoppery, dispensery,
+  droppery, note blocki, lampy, drzwi, trapdoory, szyny,
+  quasi-connectivity. HUD z sercami, pałkami głodu, ikonami armora,
+  bąbelkami oddechu, paskiem XP i celownikiem, własne ręcznie
+  rysowane kształty pikselowe. Testy 50/50. Checklista i uczciwe
+  luki: docs/mechanics-checklist.md. Pełne 1:1 nie jest jeszcze
+  deklarowane.
+- 2026-12-26: PawCraft 0.4.0, silnik kontenerów i pieca (krok PawCraft
+  1.0 Stable). Kontenery to siatki slotów (skrzynia 27, podwójna 54)
+  z merge-first add, count, remove i transferami w stylu shift-klika
+  do i z inventory gracza; armor i offhand nigdy nie transferują.
+  Piec wytapia jedną sztukę na 10 sekund, póki paliwo się pali
+  (jeden węgiel = 8 sztuk), zapala paliwo tylko, gdy coś naprawdę
+  może się wytopić, traci postęp gotowania przy wymianie/usunięciu
+  wsadu i staje bez zjadania wsadu, gdy output jest zablokowany.
+  Domyślne tabele wytopu i paliw są w silniku; gry podają własne
+  przepisy i paliwa do tickFurnace. Testy 44/44. Pex i senis, jak
+  każe prawo DAO.
+- 2026-12-26: PawCraft 0.3.0, wspólna fizyka, raycast i helpery
+  kopania (DAO #431). Ciało gracza 0,6 szerokości i 1,8 wysokości,
+  oczy na 1,62, zasięg 3,0 w stylu survival i 4,5 w stylu creative.
+  Nowe eksporty: playerAABB, blockAABB, aabbIntersects, eyePosition,
+  lookDirection, voxelRaycast (trawers DDA siatki: komórka, normalna
+  ściany, dystans, punkt trafienia), canPlaceBlock (cel stawiania
+  pusty i poza ciałem gracza), stepPhysics (kolizja voxeli rozdzielona
+  na osie, grawitacja, wykrywanie ziemi i blokowanie ścian),
+  miningSeconds, breakStage (etap pękania 0–9), createMiningState
+  i tickMining (zmiana celu resetuje postęp). Niszczenie w Bedwars
+  oraz stawianie i zasięg w Skyblock chodzą na tych helperach,
+  a kopie vendorowane są zsynchronizowane bajt-identycznie. Uczciwe
+  limity: to wspólna warstwa helperów, nie pełny ruch 1:1. Gry nadal
+  mają własny raycast renderu, prędkości sprint/sneak, pływanie,
+  obrażenia od upadku i chunk storage; to przechodzi w kolejnych
+  kawałkach.
+- 2026-12-25: PawCraft 0.2.1, poprawki core 1:1. removeItem dotyka
+  tylko storage, więc armor i offhand nigdy nie są wydawane (countItem
+  już tak robił). canFit jest świadome tieru i dokładnie pasuje do
+  miejsca addItem. Shift-klik zakłada armor i tarczę po sufiksie id
+  (hełm, napierśnik, nogawice, buty, tarcza do offhanda), zamieniając
+  z noszonym/trzymanym elementem; mapper armorSlotFor gry może dodać
+  własne id. clickSlot odmawia czegokolwiek poza pasującym elementem
+  w slocie armora. Shift-klik na output craftingu nie ma sztucznego
+  capa jednego stacka: craftuje, aż skończą się składniki albo miejsce
+  w storage, a craft, którego cały output się nie mieści, nigdy nie
+  jest konsumowany, więc resztki składników zostają w siatce. Pudło
+  pickupu jest spójne: PICKUP_BOX to 1 blok poziomo i 1,5 bloku
+  pionowo i pickupItemEntities używa dokładnie tego pudła. Uczciwe
+  limity: wykrywanie ekwipunku to zasady sufiksów plus opcjonalny
+  mapper, nie pełny katalog itemów, a gry pochodne chodzą jeszcze na
+  vendorowanych kopiach 0.2.0 do następnej synchronizacji.
+- 2026-12-25: PawCraft 0.2.0, audyt według Minecraft Wiki. Rdzeń
+  recipe booka (klik wypełnia jeden zestaw, shift-klik wszystkie
+  dostępne zestawy, brakujące materiały zwracają ghost layout),
+  dystrybucja przeciągania (lewy dzieli równo z resztą na kursorze,
+  prawy kładzie po jednym na slot), shift-klik na output capowany do
+  jednego pełnego stacka outputu, shift-klik do siatki craftingu,
+  F zamienia ręce i slot pod kursorem z offhandem, wzory shaped
+  z pustym paddingiem się przesuwają, napełnione wiadra stackują się
+  do 1, a count/remove dotykają tylko storage, więc armor i offhand
+  nigdy nie są wydawane. Helper UI używa układu Java: kolumna armora,
+  podgląd gracza, offhand pod podglądem, przycisk recipe booka
+  z wyszukiwaniem, pusty slot outputu, ciągłe sloty oraz ekran stołu
+  craftingu bez armora i podglądu. Audyt według stron craftingu,
+  inventory, sterowania i recipe booka minecraft.wiki
+  i minecraft.fandom.com. Uczciwe limity: katalog przepisów jest per
+  gra, nie cały Minecraft, a elementy armora to jeden item napierśnika
+  w obu grach.
+
 ## Szybki start: model vendoringu
 
 GitHub Pages jest statyczny, więc gry nie importują z tego repo
@@ -83,10 +225,44 @@ Wybrany slot hotbara to ręka. Pusty slot znaczy pięść.
 - Fizyka voxeli, raycast DDA, stawianie bloków, kopanie z etapami
   pękania, villagerowie z profesjami, tradingiem, gossipem i raidami
   (własne nazwy i ręcznie rysowany design, liczby faktyczne z wiki).
+- Ruch 0.9.0–0.10.1: sprint, sneak ze strażą krawędzi, pływanie,
+  obrażenia od upadku, step assist, kontakt płynów i generator
+  cobblestone'a, Deep Freeze (Freezing, lodowa kula, Potion of
+  Freezing, frostbite) z frost HUD-em oraz osłona przed ujemnym dt.
+  Wersja API: `PAWCRAFT_VERSION` to `'0.10.1'`.
+- Ręcznie rysowane pikselowe ikony itemów 0.8.0 w `pawcraft-ui.js`
+  (`itemIconHTML`, `drawItemIcon`, `hasItemIcon`, `itemIconPixels`):
+  własne mapy sprite'ów 16x16 dla narzędzi, armora i jedzenia
+  w każdym tierze materiału, zero emoji jako grafiki itemów,
+  nieznane id wracają do ikon bloków gry.
 
 Pełna tabela API, źródła mechanik i checklisty są w angielskim
 [README.md](README.md) oraz `docs/mechanics-checklist.md`.
 Pełne 1:1 nie jest jeszcze deklarowane; luki są wypisane wprost.
+
+## Roadmapa
+
+- 0.1.0: inventory, stacki, klik/shift/zbieranie, crafting 2x2 i 3x3,
+  item entities, UI hotbara i inventory, gra szablonowa.
+- 0.3.0: fizyka, voxel raycast, helpery stawiania i kopania.
+- 0.4.0: silnik kontenerów i pieca z transferami i wytapianiem.
+- Ekrany kontenera i pieca w `pawcraft-ui.js` (DAO #576 krok 2),
+  przyciski demo na stronie PawCraft, zvendorowane do obu gier.
+- 0.7.0: hooki durability (`useHeldItem` zużywa/łamie trzymany stack,
+  `blockWithOffhand` blokuje tylko prawdziwą tarczą w offhandzie,
+  pula 336, axe disable 5 s, złamana tarcza czyści offhand),
+  DAO #576 krok 3.
+- 0.8.0: ręcznie rysowane pikselowe ikony itemów w `pawcraft-ui.js`
+  (własne mapy 16x16, narzędzia/armor/jedzenie w każdym tierze,
+  zero emoji), zvendorowane bajt-identycznie do Bedwars i PawBlock
+  (Skyblock).
+- 0.9.0–0.10.1: podpięcie ruchu i Deep Freeze, kontakt płynów
+  i generator cobblestone'a, osłona przed ujemnym dt.
+- Następne: podpięcie ekranów skrzyni/pieca w grach, sterowanie
+  dotykowe inventory, wspólne helpery chunków voxeli, gdy Bedwars
+  i PawBlock uzgodnią format.
+- Później: bindingi PawLang, żeby gry pochodne mogły skryptować
+  zasady w PawLang.
 
 ## Nowa gra pochodna w 15 minut
 
