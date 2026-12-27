@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.27.0');
+  assert.equal(PAWCRAFT_VERSION, '0.28.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.27.0');
+  assert.equal(PAWCRAFT_VERSION, '0.28.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -2696,4 +2696,127 @@ test('0.27.0 smithing: refusal cases consume and mutate nothing', () => {
   assert.equal(no.reason, 'empty-slot');
   assert.deepEqual(no.consumed, { template: 0, base: 0, addition: 0 });
   assert.equal(no.output, null);
+});
+
+import { ENCHANTABILITY_BY_MATERIAL, TABLE_ENCHANTMENT_WEIGHTS,
+  TREASURE_ENCHANTMENTS, enchantabilityFor, modifiedEnchantLevel,
+  enchantmentsConflict, enchantingTableUse } from './pawcraft.js';
+
+const seq = (vals) => { let i = 0;
+  return () => vals[Math.min(i++, vals.length - 1)]; };
+
+test('0.28.0 enchanting: enchantability table and modified level', () => {
+  assert.equal(enchantabilityFor('book'), 1);
+  assert.equal(enchantabilityFor('bow'), 1);
+  assert.equal(enchantabilityFor('trident'), 1);
+  assert.equal(enchantabilityFor('stone_pickaxe'), 5);
+  assert.equal(enchantabilityFor('turtle_helmet'), 9);
+  assert.equal(enchantabilityFor('diamond_sword'), 10);
+  assert.equal(enchantabilityFor('chainmail_chestplate'), 12);
+  assert.equal(enchantabilityFor('copper_sword'), 13);
+  assert.equal(enchantabilityFor('copper_chestplate'), 8);
+  assert.equal(enchantabilityFor('iron_sword'), 14);
+  assert.equal(enchantabilityFor('iron_chestplate'), 9);
+  assert.equal(enchantabilityFor('wooden_axe'), 15);
+  assert.equal(enchantabilityFor('leather_boots'), 15);
+  assert.equal(enchantabilityFor('netherite_pickaxe'), 15);
+  assert.equal(enchantabilityFor('mace'), 15);
+  assert.equal(enchantabilityFor('golden_sword'), 22);
+  assert.equal(enchantabilityFor('golden_chestplate'), 25);
+  assert.equal(enchantabilityFor('dirt'), null);
+  assert.equal(ENCHANTABILITY_BY_MATERIAL.golden_armor, 25);
+  // Diamond (E 10) at base 30: rolls 2+2, k 35, neutral scale.
+  assert.equal(modifiedEnchantLevel(30, 10,
+    seq([0.99, 0.99, 0.5, 0.5])), 35);
+  // Bow (E 1) at base 30: k 31, scale 0.85 gives 26, 1.15 gives 36.
+  assert.equal(modifiedEnchantLevel(30, 1, seq([0, 0, 0, 0])), 26);
+  assert.equal(modifiedEnchantLevel(30, 1,
+    seq([0.99, 0.99, 0.99, 0.99])), 36);
+  assert.equal(modifiedEnchantLevel(1, 1, seq([0, 0, 0, 0])), 2);
+  assert.equal(TABLE_ENCHANTMENT_WEIGHTS.sharpness, 10);
+  assert.equal(TABLE_ENCHANTMENT_WEIGHTS.silk_touch, 1);
+  assert.ok(TREASURE_ENCHANTMENTS.includes('mending'));
+  assert.equal(enchantmentsConflict('sharpness', 'smite'), true);
+  assert.equal(enchantmentsConflict('protection', 'fire_protection'),
+    true);
+  assert.equal(enchantmentsConflict('silk_touch', 'fortune'), true);
+  assert.equal(enchantmentsConflict('riptide', 'loyalty'), true);
+  assert.equal(enchantmentsConflict('loyalty', 'channeling'), false);
+  assert.equal(enchantmentsConflict('efficiency', 'unbreaking'), false);
+  assert.equal(enchantmentsConflict('efficiency', 'efficiency'), true);
+});
+
+test('0.28.0 enchanting: slot 3 use, weighted pick, extra, conflicts', () => {
+  const sword = { id: 'diamond_sword', count: 1, damage: 12 };
+  const r = enchantingTableUse(sword, { slot: 3, requiredLevel: 30,
+    playerLevel: 30, lapis: { id: 'lapis_lazuli', count: 5 },
+    candidates: [
+      { id: 'sharpness', level: 5 }, { id: 'smite', level: 5 },
+      { id: 'knockback', level: 2 }, { id: 'mending', level: 1 },
+      { id: 'unbreaking', level: 3 }],
+    // modified 33, pick sharpness, extra roll passes, smite is
+    // conflict-removed, pick unbreaking, next extra roll stops.
+    rng: seq([0.5, 0.5, 0.5, 0.5, 0, 0.1, 0.9, 0.9]) });
+  assert.equal(r.ok, true);
+  assert.equal(r.modifiedLevel, 33);
+  assert.equal(r.costLevels, 3); assert.equal(r.lapisUsed, 3);
+  assert.deepEqual(r.consumed, { item: 1, lapis: 3 });
+  assert.deepEqual(r.enchantments, { sharpness: 5, unbreaking: 3 });
+  assert.equal(r.output.damage, 12);
+  assert.equal(sword.enchantments, undefined); // inputs never mutate
+  // Window filter plus highest overlapping level per id.
+  const pick = enchantingTableUse({ id: 'diamond_pickaxe', count: 1 },
+    { slot: 3, requiredLevel: 30, playerLevel: 34, lapis: 3,
+      candidates: [
+        { id: 'efficiency', level: 1, minModified: 1, maxModified: 10 },
+        { id: 'efficiency', level: 5, minModified: 21, maxModified: 61 },
+        { id: 'silk_touch', level: 1, minModified: 25, maxModified: 61 },
+        { id: 'fortune', level: 3, minModified: 44, maxModified: 81 }],
+      rng: seq([0.5, 0.5, 0.5, 0.5, 0.99, 0.99]) });
+  assert.deepEqual(pick.enchantments, { silk_touch: 1 });
+  // Book rolls three, loses one at random, becomes enchanted book.
+  const book = enchantingTableUse({ id: 'book', count: 1 },
+    { slot: 3, requiredLevel: 30, playerLevel: 30, lapis: 3,
+      candidates: [{ id: 'protection', level: 4 },
+        { id: 'unbreaking', level: 3 }, { id: 'thorns', level: 1 }],
+      rng: seq([0.5, 0.5, 0.5, 0.5, 0, 0.1, 0, 0.1, 0, 0.99, 0]) });
+  assert.equal(book.output.id, 'enchanted_book');
+  assert.deepEqual(book.enchantments, { unbreaking: 3, thorns: 1 });
+});
+
+test('0.28.0 enchanting: refusal cases and creative bypass', () => {
+  const sword = { id: 'diamond_sword', count: 1 };
+  const cand = [{ id: 'sharpness', level: 4 }];
+  const base = { slot: 3, requiredLevel: 30, playerLevel: 30,
+    lapis: 3, candidates: cand, rng: () => 0.5 };
+  assert.equal(enchantingTableUse(null, base).reason, 'no-item');
+  assert.equal(enchantingTableUse(sword,
+    { ...base, slot: 4 }).reason, 'bad-slot');
+  assert.equal(enchantingTableUse(sword,
+    { slot: 3, lapis: 3, candidates: cand }).reason, 'no-offer');
+  assert.equal(enchantingTableUse(
+    { ...sword, enchantments: { sharpness: 1 } }, base).reason,
+    'already-enchanted');
+  assert.equal(enchantingTableUse({ id: 'dirt', count: 1 },
+    base).reason, 'not-enchantable');
+  assert.equal(enchantingTableUse(sword,
+    { ...base, playerLevel: 29 }).reason, 'level-too-low');
+  assert.equal(enchantingTableUse(sword,
+    { ...base, lapis: 2 }).reason, 'not-enough-lapis');
+  assert.equal(enchantingTableUse(sword,
+    { ...base, lapis: { id: 'iron_ingot', count: 9 } }).reason,
+    'wrong-lapis');
+  assert.equal(enchantingTableUse(sword, { ...base,
+    candidates: [{ id: 'mending', level: 1 }] }).reason,
+    'no-candidates'); // treasure never comes from the table
+  const noOut = enchantingTableUse(sword, { ...base,
+    candidates: [{ id: 'sharpness', level: 5, minModified: 44 }] });
+  assert.equal(noOut.reason, 'no-output');
+  assert.deepEqual(noOut.consumed, { item: 0, lapis: 0 });
+  // Creative needs no levels and no lapis.
+  const free = enchantingTableUse(sword, { ...base, creative: true,
+    playerLevel: 0, lapis: 0, rng: seq([0.5, 0.5, 0.5, 0.5, 0, 0.99]) });
+  assert.equal(free.ok, true);
+  assert.equal(free.costLevels, 0); assert.equal(free.lapisUsed, 0);
+  assert.deepEqual(free.enchantments, { sharpness: 4 });
 });

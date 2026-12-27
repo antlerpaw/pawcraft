@@ -23,6 +23,35 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-27: PawCraft 0.28.0, uzycie enchanting table.
+  enchantingTableUse plus enchantabilityFor, modifiedEnchantLevel,
+  enchantmentsConflict, ENCHANTABILITY_BY_MATERIAL,
+  TABLE_ENCHANTMENT_WEIGHTS i TREASURE_ENCHANTMENTS (strona wiki
+  Enchanting mechanics, model Java): wybor jednego z trzech slotow
+  enchantingOffers, slot 1/2/3 kosztuje tyle poziomow i lapis
+  lazuli, poziom gracza musi osiagnac wymagany poziom oferty,
+  creative nie potrzebuje zadnego. Modified level to base + 1 +
+  dwa rzuty 0..floor(enchantability/4) (ksiazka i luk 1, stone 5,
+  turtle 9, diamond 10, chainmail 12, copper 13/8 zbroja, iron
+  14/9 zbroja, wooden, leather, netherite i mace 15, golden 22/25
+  zbroja), skalowany trojkatnie 0.85..1.15 i zaokraglany, minimum
+  1. Kandydaci to wpisy gry { id, level, weight?, minModified?,
+  maxModified? }: enchanty treasure nigdy nie wychodza ze stolu,
+  okna filtruja po modified level, nakladajace sie okna zostawiaja
+  najwyzszy poziom per id, pierwszy wybor jest wazony wagami wiki,
+  dodatkowe wybory powtarzaja sie z szansa (modified + 1) / 50,
+  usuwajac konflikty (damage, protection, silk touch vs fortune,
+  riptide, multishot vs piercing i spolka) i dzielac modified
+  level na pol za kazdym razem. Ksiazka z kilkoma enchantami traci
+  jeden losowo i staje sie enchanted book, juz enchantowany item
+  jest odrzucany, wejscia nigdy nie sa mutowane. Demo na zywo na
+  stronie PawCraft. Testy 133/133. Uczciwe luki: pelna tabela
+  okien poziomow per enchant i listy kandydatow per item zostaja
+  po stronie gry, brak ekranu enchanting w UI PawCraft, gry nie
+  wpinaja jeszcze enchanting table w mapy, kopie vendored w
+  Bedwars i Skyblock czekaja na sync, pelne 1:1 nie jest
+  deklarowane.
+
 - 2026-12-27: PawCraft 0.27.0, uzycie smithing table.
   smithingUse plus smithingTemplateKind, NETHERITE_UPGRADES,
   NETHERITE_MAX_DURABILITY, SMITHING_TRIM_PATTERNS i

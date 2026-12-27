@@ -19,6 +19,35 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-27: PawCraft 0.28.0, enchanting table use.
+  enchantingTableUse plus enchantabilityFor, modifiedEnchantLevel,
+  enchantmentsConflict, ENCHANTABILITY_BY_MATERIAL,
+  TABLE_ENCHANTMENT_WEIGHTS and TREASURE_ENCHANTMENTS (wiki
+  Enchanting mechanics page, Java model): pick one of the three
+  enchantingOffers slots, slot 1/2/3 costs that many levels and
+  lapis lazuli, player level must reach the offer required level,
+  creative needs neither. Modified level is base + 1 + two rolls of
+  0..floor(enchantability/4) (book and bow 1, stone 5, turtle 9,
+  diamond 10, chainmail 12, copper 13/8 armor, iron 14/9 armor,
+  wooden, leather, netherite and mace 15, golden 22/25 armor),
+  scaled by a triangular 0.85..1.15 and rounded, minimum 1.
+  Candidates are game supplied { id, level, weight?, minModified?,
+  maxModified? } entries: treasure enchantments never come from
+  the table, windows filter by modified level, overlapping windows
+  keep the highest level per id, the first pick is weighted by the
+  wiki weights, extra picks repeat with (modified + 1) / 50 chance
+  removing conflicts (damage, protection, silk touch vs fortune,
+  riptide, multishot vs piercing and friends) and halving the
+  modified level each time. A book rolling several enchantments
+  loses one at random and becomes an enchanted book, an already
+  enchanted item is refused, inputs are never mutated. Live demo
+  on the PawCraft page. Tests 133/133. Honest gaps: the full
+  per-enchantment level window table and per-item candidate lists
+  are left to the game hook, no enchanting screen in PawCraft UI
+  yet, games do not wire an enchanting table into their maps yet,
+  vendored copies in Bedwars and Skyblock still need the sync,
+  full 1:1 is not claimed.
+
 - 2026-12-27: PawCraft 0.27.0, smithing table use.
   smithingUse plus smithingTemplateKind, NETHERITE_UPGRADES,
   NETHERITE_MAX_DURABILITY, SMITHING_TRIM_PATTERNS and

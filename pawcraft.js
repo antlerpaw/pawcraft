@@ -1,4 +1,4 @@
-// PawCraft 0.27.0
+// PawCraft 0.28.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.27.0';
+export const PAWCRAFT_VERSION = '0.28.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1972,6 +1972,166 @@ export function smithingUse(template, base, addition, opts = {}) {
   const output = { ...base, count: 1, trim };
   return { ok: true, cost: 0, mode: 'armor-trim', output, trim,
     consumed };
+}
+// Enchanting table use (wiki Enchanting mechanics page, Java model):
+// pick one of the three offers from enchantingOffers. Slot 1/2/3 costs
+// that many experience levels and that many lapis lazuli, and the
+// player level must reach the offer required level; creative needs
+// neither. The modified level is base + 1 + two rolls of
+// 0..floor(enchantability/4), scaled by a triangular 0.85..1.15 and
+// rounded, minimum 1. Candidates are game supplied entries
+// { id, level, weight?, minModified?, maxModified? } for the item:
+// treasure enchantments never come from the table, an entry only
+// enters the pool when the modified level is inside its window, and
+// overlapping windows for one id keep the highest level. One pick is
+// weighted (wiki weights ship in TABLE_ENCHANTMENT_WEIGHTS), then
+// extra picks repeat with (modified + 1) / 50 probability, removing
+// conflicts after each pick and halving the modified level (floor)
+// each time; the possible list itself is precomputed once. A book
+// that rolls several enchantments loses one at random and becomes an
+// enchanted book. An already enchanted item cannot use the table.
+// Inputs are never mutated: the caller spends costLevels and
+// lapisUsed and takes the output, like the other station uses.
+export const ENCHANTABILITY = { book: 1, bow: 1, crossbow: 1,
+  fishing_rod: 1, trident: 1, mace: 15, turtle_helmet: 9 };
+export const ENCHANTABILITY_BY_MATERIAL = {
+  stone: 5, diamond: 10, chainmail: 12, copper: 13, copper_armor: 8,
+  iron: 14, iron_armor: 9, wooden: 15, leather: 15, netherite: 15,
+  golden: 22, golden_armor: 25, gold: 22, gold_armor: 25,
+};
+export function enchantabilityFor(stackOrId) {
+  const id = String(stackOrId?.id ?? stackOrId ?? '').toLowerCase();
+  if (ENCHANTABILITY[id] != null) return ENCHANTABILITY[id];
+  const material = id.split('_')[0];
+  const armor = /(helmet|chestplate|leggings|boots)$/.test(id);
+  if (armor && ENCHANTABILITY_BY_MATERIAL[material + '_armor'] != null)
+    return ENCHANTABILITY_BY_MATERIAL[material + '_armor'];
+  return ENCHANTABILITY_BY_MATERIAL[material] ?? null;
+}
+export function modifiedEnchantLevel(baseLevel, enchantability,
+    rng = Math.random) {
+  const e = Math.max(0, Math.floor(enchantability || 0));
+  const roll = (n) => Math.min(n - 1, Math.floor(rng() * n));
+  const k = Math.max(1, Math.floor(baseLevel) || 1) + 1 +
+    roll(Math.floor(e / 4) + 1) + roll(Math.floor(e / 4) + 1);
+  const bonus = 1 + (rng() + rng() - 1) * 0.15;
+  return Math.max(1, Math.round(k * bonus));
+}
+// Wiki weights and maximum levels for table obtainable enchantments.
+export const TABLE_ENCHANTMENT_WEIGHTS = {
+  protection: 10, feather_falling: 5, fire_protection: 5,
+  projectile_protection: 5, aqua_affinity: 2, blast_protection: 2,
+  respiration: 2, depth_strider: 2, thorns: 1, sharpness: 10,
+  bane_of_arthropods: 5, knockback: 5, smite: 5, fire_aspect: 2,
+  looting: 2, sweeping_edge: 2, efficiency: 10, fortune: 2,
+  silk_touch: 1, power: 10, flame: 2, punch: 2, infinity: 1,
+  luck_of_the_sea: 2, lure: 2, loyalty: 5, impaling: 2, riptide: 2,
+  channeling: 1, piercing: 10, quick_charge: 5, multishot: 2,
+  density: 5, breach: 2, lunge: 5, unbreaking: 5,
+};
+export const TREASURE_ENCHANTMENTS = ['frost_walker', 'swift_sneak',
+  'binding_curse', 'curse_of_binding', 'soul_speed', 'wind_burst',
+  'mending', 'vanishing_curse', 'curse_of_vanishing'];
+export const ENCHANTMENT_CONFLICT_GROUPS = [
+  ['sharpness', 'smite', 'bane_of_arthropods', 'impaling', 'breach',
+    'density'],
+  ['protection', 'blast_protection', 'fire_protection',
+    'projectile_protection'],
+  ['silk_touch', 'fortune'],
+  ['depth_strider', 'frost_walker'],
+  ['mending', 'infinity'],
+  ['multishot', 'piercing'],
+];
+export function enchantmentsConflict(a, b) {
+  const x = String(a || '').toLowerCase(), y = String(b || '').toLowerCase();
+  if (x === y) return true;
+  if ((x === 'riptide' && ['loyalty', 'channeling'].includes(y)) ||
+      (y === 'riptide' && ['loyalty', 'channeling'].includes(x)))
+    return true;
+  return ENCHANTMENT_CONFLICT_GROUPS.some((g) =>
+    g.includes(x) && g.includes(y));
+}
+export function enchantingTableUse(item, opts = {}) {
+  const fail = (reason, extra = {}) => ({ ok: false, reason,
+    costLevels: 0, lapisUsed: 0, output: null, enchantments: {},
+    consumed: { item: 0, lapis: 0 }, ...extra });
+  if (!item?.id) return fail('no-item');
+  if ((item.count ?? 1) < 1) return fail('empty-slot');
+  const slot = opts.slot ?? opts.offer?.slot;
+  if (![1, 2, 3].includes(slot)) return fail('bad-slot');
+  const requiredLevel = opts.requiredLevel ?? opts.offer?.requiredLevel;
+  if (!Number.isFinite(requiredLevel)) return fail('no-offer');
+  if (Object.keys(enchantMap(item.enchantments)).length)
+    return fail('already-enchanted');
+  const enchantability = opts.enchantability ?? enchantabilityFor(item);
+  if (!Number.isFinite(enchantability)) return fail('not-enchantable');
+  const lapisStack = opts.lapis && typeof opts.lapis === 'object'
+    ? opts.lapis : null;
+  if (lapisStack && !['lapis_lazuli', 'lapis'].includes(
+      String(lapisStack.id || '').toLowerCase()))
+    return fail('wrong-lapis', { allowed: ['lapis_lazuli'] });
+  const lapisHave = Math.max(0,
+    lapisStack ? (lapisStack.count ?? 0) : (opts.lapis || 0)) | 0;
+  if (!opts.creative) {
+    if (Number.isFinite(opts.playerLevel) &&
+        opts.playerLevel < requiredLevel)
+      return fail('level-too-low', { requiredLevel });
+    if (lapisHave < slot) return fail('not-enough-lapis',
+      { lapisNeeded: slot });
+  }
+  const raw = (opts.candidates || []).filter((c) => c?.id &&
+    !TREASURE_ENCHANTMENTS.includes(String(c.id).toLowerCase()));
+  if (!raw.length) return fail('no-candidates');
+  const rng = opts.rng || Math.random;
+  const modifiedLevel = modifiedEnchantLevel(requiredLevel,
+    enchantability, rng);
+  // Step two: window filter, highest level per id wins the overlap.
+  const byId = new Map();
+  for (const c of raw) {
+    const id = String(c.id).toLowerCase();
+    const level = Math.max(1, Math.floor(c.level ?? 1));
+    if (Number.isFinite(c.minModified) && modifiedLevel < c.minModified)
+      continue;
+    if (Number.isFinite(c.maxModified) && modifiedLevel > c.maxModified)
+      continue;
+    const weight = Number.isFinite(c.weight) ? c.weight
+      : (TABLE_ENCHANTMENT_WEIGHTS[id] ?? 1);
+    if (!(weight > 0)) continue;
+    const prev = byId.get(id);
+    if (!prev || level > prev.level) byId.set(id, { id, level, weight });
+  }
+  let pool = [...byId.values()];
+  if (!pool.length) return fail('no-output', { modifiedLevel });
+  const pick = (list) => {
+    const total = list.reduce((a, c) => a + c.weight, 0);
+    let w = Math.min(total - 1, Math.floor(rng() * total));
+    for (const c of list) { w -= c.weight; if (w < 0) return c; }
+    return list[list.length - 1];
+  };
+  const chosen = [pick(pool)];
+  let m = modifiedLevel;
+  for (;;) {
+    if (rng() >= (m + 1) / 50) break;
+    pool = pool.filter((c) =>
+      !chosen.some((x) => enchantmentsConflict(x.id, c.id)));
+    if (!pool.length) break;
+    chosen.push(pick(pool));
+    m = Math.floor(m / 2);
+  }
+  // Books lose one random enchantment when several were generated.
+  if (String(item.id).toLowerCase() === 'book' && chosen.length > 1)
+    chosen.splice(Math.min(chosen.length - 1,
+      Math.floor(rng() * chosen.length)), 1);
+  const enchantments = {};
+  for (const c of chosen) enchantments[c.id] = c.level;
+  const output = { ...item, count: 1, enchantments };
+  if (String(item.id).toLowerCase() === 'book')
+    output.id = 'enchanted_book';
+  const costLevels = opts.creative ? 0 : slot;
+  const lapisUsed = opts.creative ? 0 : slot;
+  return { ok: true, slot, requiredLevel, modifiedLevel,
+    enchantability, costLevels, lapisUsed, enchantments, output,
+    consumed: { item: 1, lapis: lapisUsed } };
 }
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

@@ -27,3 +27,4 @@ c:PC 0.24.0 K=thrown-potion+power0.5+pitch+20+spread0.0172275+g0.05+drag0.99+bur
 c:PC 0.25.0 K=anvil-use+rename1-cap39+repair25%-unit+combine+12%+enchant-merge+penalty2^uses-1+too-expensive40+degrade12%+demo,anvil-UI-0,vendor-sync-0,1:1-NIE
 c:PC 0.26.0 K=grindstone-use+disenchant-curse-name-dura-stay+book-plain+penalty-reset0+combine+5%-strip-both+XP-refund-halfceil-sum+demo,grindstone-UI-0,vendor-sync-0,1:1-NIE
 c:PC 0.27.0 K=smithing-use+template-base-addition+cost0+netherite-upgrade9-keep-enchant-name-trim-penalty-damagepts+trim18-pattern-material-cosmetic+same-trim-0+demo,smithing-UI-0,vendor-sync-0,1:1-NIE
+c:PC 0.28.0 K=enchanting-table-use+slot123-cost-lapis+modified-base+1+2roll-E/4-scale0.85-1.15+weighted+extra(m+1)/50-halve+conflicts+treasure-0+book-lose1+demo,enchanting-UI-0,vendor-sync-0,1:1-NIE
