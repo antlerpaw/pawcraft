@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.69.0';
+export const PAWCRAFT_VERSION = '0.70.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7992,6 +7992,165 @@ export function tripwireHookBreak(state,
     return hookDrop(state, 'support-loss');
   }
   return hookDrop(state, 'break');
+}
+
+// Powered rail use (wiki Powered Rail page,
+// Java model): 6 gold ingots in the side
+// columns, 1 stick centre, 1 redstone dust
+// below it, yields 6. Hardness 0.7, blast
+// resistance 0.7, stack 64, pickaxe is the
+// correct tool but any tool or hand drops
+// itself. Placed only on top of a full solid
+// block (or hopper, upside down slab or
+// stairs), never side or bottom, straight
+// or slanted, never curved. Redstone power
+// activates it and propagates through
+// connected powered rails up to 8 away from
+// the source, so one source lights up to 17
+// in a line. Active: a moving minecart with
+// speed over 0.01 gains 0.06 per tick along
+// its direction, capped at 8 blocks a
+// second per axis; a still cart is launched
+// away from a solid opaque block the rail
+// faces. Inactive: brakes a moving cart,
+// usually stopping it within one block even
+// downhill. Fragile: support loss and water
+// drop it, piston into no floor drops it,
+// lava destroys it with no drop. Caller
+// reports power, cart and facing block. Not
+// modeled: rail joining, cart physics loop,
+// wiring and games placing rails.
+export const POWERED_RAIL_ID = 'powered_rail';
+export const POWERED_RAIL_CRAFT =
+  ['gold_ingot', 'stick', 'redstone_dust'];
+export const POWERED_RAIL_CRAFT_COUNTS =
+  { gold_ingot: 6, stick: 1, redstone_dust: 1 };
+export const POWERED_RAIL_YIELD = 6;
+export const POWERED_RAIL_HARDNESS = 0.7;
+export const POWERED_RAIL_BLAST_RESISTANCE = 0.7;
+export const POWERED_RAIL_STACK = 64;
+export const POWERED_RAIL_PROPAGATION = 8;
+export const POWERED_RAIL_BOOST_PER_TICK = 0.06;
+export const POWERED_RAIL_MAX_SPEED = 8;
+export const POWERED_RAIL_MIN_BOOST_SPEED = 0.01;
+const RAIL_AXES = ['north-south', 'east-west'];
+export function createPoweredRail(opts = {}) {
+  const support = opts.support !== false;
+  return { id: POWERED_RAIL_ID,
+    axis: RAIL_AXES.includes(opts.axis)
+      ? opts.axis : 'east-west',
+    slanted: !!opts.slanted,
+    placed: support, support,
+    powered: false, broken: false };
+}
+export function poweredRailActive(state) {
+  return !!(state && !state.broken
+    && state.placed && state.powered);
+}
+const prailView = (state) => ({
+  id: state?.broken || !state?.placed ? null
+    : POWERED_RAIL_ID,
+  axis: state?.axis || 'east-west',
+  slanted: !!state?.slanted,
+  placed: !!state?.placed && !state?.broken,
+  powered: poweredRailActive(state),
+  active: poweredRailActive(state),
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function prailDrop(state, cause, drop = true) {
+  const wasPlaced = state.placed;
+  state.broken = true;
+  state.powered = false;
+  return { drops: drop && wasPlaced
+      ? [{ id: POWERED_RAIL_ID, count: 1 }]
+      : [],
+    cause, ...prailView(state) };
+}
+export function poweredRailUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...prailView(state) });
+  if (!state || state.broken)
+    return fail('no-rail');
+  if (!state.placed) return fail('no-support');
+  if (opts.support === false
+      || opts.supportLoss) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...prailDrop(state, 'support-loss') };
+  }
+  // Power: direct signal, or propagated from a
+  // connected powered rail within 8 of source.
+  if (opts.power !== undefined
+      || opts.signal !== undefined
+      || opts.propagatedFrom !== undefined) {
+    const direct = opts.power === true
+      || (opts.signal || 0) > 0;
+    const dist = opts.propagatedFrom;
+    const propagated = Number.isInteger(dist)
+      && dist >= 1
+      && dist <= POWERED_RAIL_PROPAGATION;
+    const was = state.powered;
+    state.powered = direct || propagated;
+    return { ok: true,
+      reason: state.powered
+        ? (direct ? 'powered' : 'propagated')
+        : 'unpowered',
+      observerUpdate: was !== state.powered,
+      ...prailView(state) };
+  }
+  // Cart passing over: boost or brake.
+  if (opts.cartSpeed !== undefined
+      || opts.cart) {
+    const speed = Math.abs(opts.cartSpeed || 0);
+    const dir = (opts.cartSpeed || 0) < 0 ? -1 : 1;
+    if (!state.powered) {
+      return { ok: true, reason: 'braked',
+        cartSpeed: 0, observerUpdate: false,
+        ...prailView(state) };
+    }
+    if (speed > POWERED_RAIL_MIN_BOOST_SPEED) {
+      const cap = POWERED_RAIL_MAX_SPEED / 20;
+      const next = Math.min(cap,
+        speed + POWERED_RAIL_BOOST_PER_TICK);
+      return { ok: true, reason: 'boosted',
+        cartSpeed: dir * next,
+        observerUpdate: false,
+        ...prailView(state) };
+    }
+    if (opts.facingBlock || state.slanted) {
+      const launchDir = state.slanted
+        ? (opts.downhillDir || 1)
+        : (opts.awayDir || 1);
+      return { ok: true, reason: 'launched',
+        cartSpeed: launchDir
+          * POWERED_RAIL_BOOST_PER_TICK,
+        observerUpdate: false,
+        ...prailView(state) };
+    }
+    return { ok: true, reason: 'still-no-block',
+      cartSpeed: 0, observerUpdate: false,
+      ...prailView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...prailView(state) };
+}
+export function poweredRailBreak(state,
+    opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...prailView(state) };
+  if (opts.lava)
+    return prailDrop(state, 'lava-destroyed',
+      false);
+  if (opts.water)
+    return prailDrop(state, 'water-drop');
+  if (opts.piston)
+    return prailDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return prailDrop(state, 'support-loss');
+  }
+  return prailDrop(state, 'break');
 }
 
 // Armor: points and toughness, Java reduction formula.

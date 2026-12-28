@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.70.0, użycie powered rail.
+  poweredRailUse plus createPoweredRail,
+  poweredRailBreak, poweredRailActive i stałe
+  POWERED_RAIL (wiki Powered Rail, model
+  Java): crafting z 6 gold ingot, 1 sticka i
+  1 redstone dust, daje 6, hardness 0.7,
+  blast resistance 0.7, stack 64, pickaxe
+  poprawny ale każde narzędzie i ręka dropią.
+  Tylko na górze pełnego bloku, prosta albo
+  skośna, nigdy zakręt. Zasilanie propaguje
+  przez połączone powered rails do 8 od
+  źródła, jedno źródło świeci do 17 w linii.
+  Aktywna przyspiesza jadący minecart o 0.06
+  na tick do 8 bloków na sekundę i startuje
+  stojący od bloku naprzeciw; nieaktywna
+  hamuje do stopu. Support loss, piston i
+  woda dropią, lava niszczy bez dropu.
+  Demo na stronie PawCraft. Testy 201/201.
+  Braki: łączenie rail, fizyka carta,
+  wiring, świat i gry stawiające rail nie są
+  tu modelowane, vendor sync owed, 1:1 NIE.
 - 2026-12-28: PawCraft 0.69.0, użycie tripwire hook.
   tripwireHookUse plus createTripwireHook,
   tickTripwireHook, tripwireHookBreak,

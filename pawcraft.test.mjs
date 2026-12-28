@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.69.0');
+  assert.equal(PAWCRAFT_VERSION, '0.70.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.69.0');
+  assert.equal(PAWCRAFT_VERSION, '0.70.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6188,6 +6188,73 @@ test('tripwire hook: arm, trigger, shears', () => {
     [{ id: 'tripwire_hook', count: 1 }]);
   const f = createTripwireHook({});
   r = tripwireHookBreak(f, { lava: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'lava-destroyed');
+});
+
+import { createPoweredRail, poweredRailUse,
+  poweredRailBreak, poweredRailActive,
+  POWERED_RAIL_ID, POWERED_RAIL_YIELD,
+  POWERED_RAIL_HARDNESS,
+  POWERED_RAIL_PROPAGATION } from './pawcraft.js';
+test('powered rail: power, boost, brake', () => {
+  assert.equal(POWERED_RAIL_ID, 'powered_rail');
+  assert.equal(POWERED_RAIL_YIELD, 6);
+  assert.equal(POWERED_RAIL_HARDNESS, 0.7);
+  assert.equal(POWERED_RAIL_PROPAGATION, 8);
+  const bad = createPoweredRail(
+    { support: false });
+  assert.equal(poweredRailActive(bad), false);
+  assert.equal(poweredRailUse(bad,
+    { power: true }).reason, 'no-support');
+  const a = createPoweredRail({});
+  let r = poweredRailUse(a,
+    { cartSpeed: 0.2 });
+  assert.equal(r.reason, 'braked');
+  assert.equal(r.cartSpeed, 0);
+  r = poweredRailUse(a, { signal: 15 });
+  assert.equal(r.reason, 'powered');
+  assert.equal(r.active, true);
+  r = poweredRailUse(a, { cartSpeed: 0.2 });
+  assert.equal(r.reason, 'boosted');
+  assert.ok(Math.abs(r.cartSpeed - 0.26) < 1e-9);
+  r = poweredRailUse(a, { cartSpeed: -0.39 });
+  assert.ok(Math.abs(r.cartSpeed + 0.4) < 1e-9);
+  r = poweredRailUse(a, { cartSpeed: 0 });
+  assert.equal(r.reason, 'still-no-block');
+  r = poweredRailUse(a,
+    { cartSpeed: 0, facingBlock: true,
+      awayDir: -1 });
+  assert.equal(r.reason, 'launched');
+  assert.ok(r.cartSpeed < 0);
+  const b = createPoweredRail({});
+  r = poweredRailUse(b, { propagatedFrom: 8 });
+  assert.equal(r.reason, 'propagated');
+  r = poweredRailUse(b, { propagatedFrom: 9 });
+  assert.equal(r.reason, 'unpowered');
+  assert.equal(r.active, false);
+  const s = createPoweredRail(
+    { slanted: true });
+  poweredRailUse(s, { power: true });
+  r = poweredRailUse(s,
+    { cartSpeed: 0, downhillDir: 1 });
+  assert.equal(r.reason, 'launched');
+  for (const opts of [{ piston: true },
+      { water: true }, {}]) {
+    const d = createPoweredRail({});
+    poweredRailUse(d, { power: true });
+    r = poweredRailBreak(d, opts);
+    assert.deepEqual(r.drops,
+      [{ id: 'powered_rail', count: 1 }]);
+    assert.equal(poweredRailActive(d), false);
+  }
+  const e = createPoweredRail({});
+  r = poweredRailUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'powered_rail', count: 1 }]);
+  const f = createPoweredRail({});
+  r = poweredRailBreak(f, { lava: true });
   assert.deepEqual(r.drops, []);
   assert.equal(r.cause, 'lava-destroyed');
 });

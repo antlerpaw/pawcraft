@@ -19,6 +19,33 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.70.0, powered rail use.
+  poweredRailUse plus createPoweredRail,
+  poweredRailBreak, poweredRailActive and the
+  POWERED_RAIL constants (wiki Powered Rail
+  page, Java model): crafted from 6 gold
+  ingots, 1 stick and 1 redstone dust, yields
+  6, hardness 0.7, blast resistance 0.7,
+  stacks to 64, pickaxe is the correct tool
+  but any tool or hand drops itself. Placed
+  only on top of a full solid block, straight
+  or slanted, never curved. Power propagates
+  through connected powered rails up to 8
+  away from the source, so one source lights
+  up to 17 in a line. Active boosts a moving
+  minecart by 0.06 per tick up to 8 blocks a
+  second per axis and launches a still cart
+  away from a facing solid block; inactive
+  brakes it, usually to a stop within one
+  block. Fragile: support loss, piston and
+  water drop it, lava destroys it with no
+  drop, breaking drops itself. Live demo on
+  the PawCraft page. Tests 201/201.
+  Honest gaps: rail joining, cart physics,
+  redstone wiring, world placement and games
+  placing rails are not modeled here,
+  vendored copies in Bedwars and Skyblock
+  still need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.69.0, tripwire hook use.
   tripwireHookUse plus createTripwireHook,
   tickTripwireHook, tripwireHookBreak,
