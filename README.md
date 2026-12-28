@@ -19,6 +19,46 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.53.0, beacon use.
+  beaconUse plus createBeacon, beaconBreak,
+  beaconEffects, beaconLevelFromLayers, beaconRange,
+  beaconDurationTicks, beaconBeamColor, beaconActive,
+  beaconSignal and the BEACON constants (wiki Beacon
+  page, Java model): crafted from 5 glass, 1 nether
+  star in the centre and 3 obsidian along the bottom,
+  hardness and blast resistance 3, mined by hand or
+  any tool and then it drops itself, an explosion
+  always drops it too, stacks to 64, transparent,
+  light 15, not waterloggable in Java, pistons cannot
+  move it. It activates only with an unobstructed view
+  of the sky, transparent blocks and bedrock above
+  allowed so it works under the Nether ceiling, on a
+  pyramid of iron, gold, diamond, emerald or netherite
+  blocks in any mix: 3x3 is level 1 with 9 blocks,
+  then 5x5 with 34, 7x7 with 83 and 9x9 with 164.
+  Speed and haste unlock at level 1, resistance and
+  jump boost at 2, strength at 3, and only a full
+  level 4 pyramid adds a secondary power: regeneration
+  I, or the primary again raising it to II, never
+  regeneration as a primary and no regeneration II.
+  Confirming a choice costs exactly 1 iron ingot, gold
+  ingot, emerald, diamond or netherite ingot, any of
+  them buys the same thing, and a refused choice
+  consumes nothing. Range is 20, 30, 40 or 50 to each
+  side and downward, and up to the top of the world.
+  Every 80 ticks players in range get the effects
+  again, lasting 11 to 17 seconds, so they linger a
+  few seconds after leaving; only players get them.
+  The beam rises to height 2048 and stained glass or
+  panes above tint it, the first setting the dye
+  colour and each next averaging its dye colour in.
+  No comparator output, a comparator reads 0. Live
+  demo on the PawCraft page. Tests 183/183. Honest
+  gaps: pyramid layers, sky view and glass are caller
+  inputs, no world or piston wiring, games do not
+  place beacons yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.52.0, lodestone use.
   lodestoneUse plus createLodestone, lodestoneBreak,
   lodestoneSignal, lodestoneCompassPoint and the

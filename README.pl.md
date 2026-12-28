@@ -23,6 +23,45 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.53.0, użycie beacon.
+  beaconUse oraz createBeacon, beaconBreak,
+  beaconEffects, beaconLevelFromLayers, beaconRange,
+  beaconDurationTicks, beaconBeamColor, beaconActive,
+  beaconSignal i stałe BEACON (wiki Beacon, model
+  Java): craftowany z 5 glass, 1 nether star w środku
+  i 3 obsidian na dole, hardness i blast resistance 3,
+  kopany ręką albo dowolnym narzędziem i wtedy dropi
+  siebie, eksplozja też zawsze go dropi, stack 64,
+  transparentny, światło 15, w Javie nie waterloggable,
+  piston go nie rusza. Aktywuje się tylko z widokiem
+  na niebo, bloki transparentne i bedrock nad nim są
+  dozwolone, więc działa pod sufitem Netheru, na
+  piramidzie z bloków iron, gold, diamond, emerald
+  albo netherite w dowolnym miksie: 3x3 to poziom 1
+  z 9 blokami, potem 5x5 z 34, 7x7 z 83 i 9x9 z 164.
+  Speed i haste od poziomu 1, resistance i jump boost
+  od 2, strength od 3, a tylko pełna piramida poziomu
+  4 dodaje secondary power: regeneration I albo
+  primary jeszcze raz, podnosząc go do II, nigdy
+  regeneration jako primary i bez regeneration II.
+  Zatwierdzenie wyboru kosztuje dokładnie 1 iron
+  ingot, gold ingot, emerald, diamond albo netherite
+  ingot, każdy kupuje to samo, a odrzucony wybór nic
+  nie zużywa. Zasięg 20, 30, 40 albo 50 na każdą
+  stronę i w dół, oraz w górę do szczytu świata. Co
+  80 ticków gracze w zasięgu dostają efekty znowu, na
+  11 do 17 sekund, więc zostają chwilę po wyjściu;
+  dostają je tylko gracze. Wiązka sięga wysokości
+  2048, a stained glass albo pane nad nim ją barwią,
+  pierwsze ustawia kolor dye, każde następne uśrednia
+  swój kolor dye. Brak sygnału comparator, comparator
+  czyta 0. Demo na żywo na stronie PawCraft. Testy
+  183/183. Uczciwe luki: warstwy piramidy, widok na
+  niebo i glass to wejścia od wywołującego, brak
+  wiring świata i pistona, gry jeszcze nie stawiają
+  beaconów, kopie vendored w Bedwars i Skyblock nadal
+  czekają na sync, pełne 1:1 nie jest deklarowane.
+
 - 2026-12-28: PawCraft 0.52.0, użycie lodestone.
   lodestoneUse oraz createLodestone, lodestoneBreak,
   lodestoneSignal, lodestoneCompassPoint i stałe

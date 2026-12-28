@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.52.0';
+export const PAWCRAFT_VERSION = '0.53.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4997,6 +4997,203 @@ export function lodestoneBreak(state, opts = {}) {
       ? [{ id: LODESTONE_ID, count: 1 }] : [],
     cause: pickaxe ? 'break' : 'no-pickaxe',
     ...lodestoneView(state) };
+}
+
+// Beacon use (wiki Beacon page, Java model): crafted
+// from 5 glass (top row and middle sides), 1 nether star
+// in the centre and 3 obsidian along the bottom,
+// hardness and blast resistance 3, mined successfully by
+// hand or any tool and then drops itself, an explosion
+// always drops it too, stacks to 64, transparent, light
+// 15, not waterloggable in Java, pistons cannot move it.
+// It activates only with an unobstructed view of the sky
+// (transparent blocks and bedrock above are allowed, so
+// it works under the Nether ceiling) on a pyramid of
+// iron, gold, diamond, emerald or netherite blocks, any
+// mix: level 1 is one 3x3 layer (9 blocks), then 5x5
+// (34), 7x7 (83) and 9x9 (164) underneath. Primary
+// powers unlock by level: speed and haste at 1,
+// resistance and jump boost at 2, strength at 3. Only a
+// full level 4 pyramid adds a secondary power:
+// regeneration I, or the primary again, raising it to
+// II; regeneration is never a primary and there is no
+// regeneration II. Confirming a choice costs exactly 1
+// iron ingot, gold ingot, emerald, diamond or netherite
+// ingot, any of them buys the same thing, and a refused
+// choice consumes nothing. Range is 10 per level plus
+// 10 (20, 30, 40, 50) to each side and downward, and up
+// to the top of the world. Every 4 seconds (80 ticks)
+// players in range get the effects again, lasting 9
+// seconds plus 2 per level (11 to 17 seconds), so they
+// linger a few seconds after leaving. Only players get
+// them. The beam rises to height 2048; stained glass or
+// panes above tint it, the first sets the dye colour and
+// each next averages its dye colour into the beam. No
+// comparator output, a comparator reads 0.
+export const BEACON_ID = 'beacon';
+export const BEACON_HARDNESS = 3;
+export const BEACON_BLAST_RESISTANCE = 3;
+export const BEACON_STACK = 64;
+export const BEACON_LIGHT = 15;
+export const BEACON_BEAM_HEIGHT = 2048;
+export const BEACON_REFRESH_TICKS = 80;
+export const BEACON_BASE_BLOCKS = ['iron_block',
+  'gold_block', 'diamond_block', 'emerald_block',
+  'netherite_block'];
+export const BEACON_PAYMENTS = ['iron_ingot',
+  'gold_ingot', 'emerald', 'diamond', 'netherite_ingot'];
+export const BEACON_PRIMARY = { speed: 1, haste: 1,
+  resistance: 2, jump_boost: 2, strength: 3 };
+export const BEACON_PYRAMID_BLOCKS = [0, 9, 34, 83, 164];
+const BEACON_DYE_RGB = { white: [249,255,254],
+  orange: [249,128,29], magenta: [199,78,189],
+  light_blue: [58,179,218], yellow: [254,216,61],
+  lime: [128,199,31], pink: [243,139,170],
+  gray: [71,79,82], light_gray: [157,157,151],
+  cyan: [22,156,156], purple: [137,50,184],
+  blue: [60,68,170], brown: [131,84,50],
+  green: [94,124,22], red: [176,46,38],
+  black: [29,29,33] };
+const beaconLevel = (v) => Math.max(0,
+  Math.min(4, Math.floor(v ?? 0) || 0));
+// Layers top down, each an array of block ids: a layer
+// counts only when complete and every layer above it is.
+export function beaconLevelFromLayers(layers = []) {
+  let level = 0;
+  for (let i = 0; i < 4; i++) {
+    const layer = layers[i] ?? [];
+    const need = (2 * i + 3) ** 2;
+    if (layer.length < need) break;
+    if (!layer.slice(0, need).every((id) =>
+      BEACON_BASE_BLOCKS.includes(
+        String(id).toLowerCase()))) break;
+    level = i + 1;
+  }
+  return level;
+}
+export function createBeacon(opts = {}) {
+  const level = opts.layers
+    ? beaconLevelFromLayers(opts.layers)
+    : beaconLevel(opts.level);
+  return { id: BEACON_ID, level,
+    skyClear: opts.skyClear !== false,
+    glass: [...(opts.glass ?? [])],
+    primary: null, secondary: null,
+    broken: false, uses: 0 };
+}
+export function beaconRange(state) {
+  const l = beaconLevel(state?.level ?? state);
+  return l ? 10 * l + 10 : 0;
+}
+export function beaconDurationTicks(state) {
+  const l = beaconLevel(state?.level ?? state);
+  return l ? (9 + 2 * l) * 20 : 0;
+}
+export function beaconActive(state) {
+  return !!state && !state.broken
+    && beaconLevel(state.level) >= 1 && !!state.skyClear;
+}
+export function beaconSignal(state) { return 0; }
+// Stained glass above, lowest first: first sets the dye
+// colour, each next averages its colour into the beam.
+export function beaconBeamColor(glass = []) {
+  let rgb = null;
+  for (const g of glass) {
+    const name = String(g).toLowerCase()
+      .replace(/_stained_glass(_pane)?$/, '');
+    const dye = BEACON_DYE_RGB[name];
+    if (!dye) continue;
+    rgb = rgb ? rgb.map((c, i) =>
+      Math.floor((c + dye[i]) / 2)) : [...dye];
+  }
+  return rgb;
+}
+const beaconView = (state) => ({
+  id: state?.broken ? null : BEACON_ID,
+  level: beaconLevel(state?.level),
+  active: beaconActive(state),
+  range: beaconRange(state),
+  durationTicks: beaconDurationTicks(state),
+  primary: state?.primary ?? null,
+  secondary: state?.secondary ?? null,
+  beamColor: state && !state.broken
+    ? beaconBeamColor(state.glass ?? []) : null,
+  signal: beaconSignal(state),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+// Confirm powers in the GUI: payment of 1, refusals free.
+export function beaconUse(state, payment = null,
+    opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    consumed: { payment: 0 }, ...beaconView(state) });
+  if (!state || state.broken) return fail('no-beacon');
+  if (beaconLevel(state.level) < 1)
+    return fail('no-pyramid');
+  if (!state.skyClear) return fail('sky-blocked');
+  const primary = String(opts.primary ?? '')
+    .toLowerCase();
+  if (primary === 'regeneration')
+    return fail('regeneration-not-primary');
+  if (!(primary in BEACON_PRIMARY))
+    return fail('unknown-primary');
+  if (BEACON_PRIMARY[primary] > state.level)
+    return fail('primary-locked');
+  const secondary = opts.secondary
+    ? String(opts.secondary).toLowerCase() : null;
+  if (secondary) {
+    if (state.level < 4)
+      return fail('secondary-needs-level-4');
+    if (secondary !== 'regeneration'
+        && secondary !== primary)
+      return fail('unknown-secondary');
+  }
+  const payId = String(payment?.id ?? payment ?? '')
+    .toLowerCase();
+  if (!payId) return fail('no-payment');
+  if ((payment?.count ?? 1) < 1)
+    return fail('empty-slot');
+  if (!BEACON_PAYMENTS.includes(payId))
+    return fail('bad-payment');
+  state.primary = primary;
+  state.secondary = secondary;
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'powers-set',
+    consumed: { payment: 1 },
+    remaining: Math.max(0, (payment?.count ?? 1) - 1),
+    ...beaconView(state) };
+}
+// Effects for a player at an offset from the beacon:
+// range to each side and down, up to the world top.
+export function beaconEffects(state, opts = {}) {
+  if (!beaconActive(state) || !state.primary)
+    return { inRange: false, effects: [],
+      range: beaconRange(state),
+      durationTicks: beaconDurationTicks(state),
+      refreshTicks: BEACON_REFRESH_TICKS };
+  const range = beaconRange(state);
+  const inRange = Math.abs(opts.dx ?? 0) <= range
+    && Math.abs(opts.dz ?? 0) <= range
+    && (opts.dy ?? 0) >= -range;
+  const effects = inRange ? [{
+    id: state.primary,
+    amplifier: state.secondary === state.primary
+      ? 1 : 0 }] : [];
+  if (inRange && state.secondary === 'regeneration')
+    effects.push({ id: 'regeneration', amplifier: 0 });
+  return { inRange, effects, range,
+    durationTicks: beaconDurationTicks(state),
+    refreshTicks: BEACON_REFRESH_TICKS };
+}
+// Break: hand or any tool drops it, explosion always
+// drops it, piston cannot move it at all.
+export function beaconBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...beaconView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...beaconView(state) };
+  state.broken = true;
+  return { drops: [{ id: BEACON_ID, count: 1 }],
+    cause: opts.explosion ? 'explosion' : 'break',
+    ...beaconView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

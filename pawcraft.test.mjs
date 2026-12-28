@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.52.0');
+  assert.equal(PAWCRAFT_VERSION, '0.53.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.52.0');
+  assert.equal(PAWCRAFT_VERSION, '0.53.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4633,4 +4633,119 @@ test('0.52.0 lodestone: needle spin, break rules', () => {
   // Plain compass has no lodestone target.
   assert.equal(lodestoneCompassPoint({ id: 'compass' })
     .reason, 'not-linked');
+});
+
+import { createBeacon, beaconUse, beaconBreak,
+  beaconEffects, beaconLevelFromLayers, beaconRange,
+  beaconDurationTicks, beaconBeamColor, beaconSignal,
+  BEACON_HARDNESS, BEACON_BLAST_RESISTANCE, BEACON_STACK,
+  BEACON_LIGHT, BEACON_PYRAMID_BLOCKS }
+  from './pawcraft.js';
+test('0.53.0 beacon: pyramid, payment, powers', () => {
+  assert.equal(BEACON_HARDNESS, 3);
+  assert.equal(BEACON_BLAST_RESISTANCE, 3);
+  assert.equal(BEACON_STACK, 64);
+  assert.equal(BEACON_LIGHT, 15);
+  assert.deepEqual(BEACON_PYRAMID_BLOCKS,
+    [0, 9, 34, 83, 164]);
+  // Mixed mineral layers count, a gap stops the count.
+  const layer = (n, id) => Array(n).fill(id);
+  assert.equal(beaconLevelFromLayers([
+    layer(9, 'iron_block'), layer(25, 'gold_block'),
+    layer(49, 'diamond_block'),
+    layer(81, 'netherite_block')]), 4);
+  assert.equal(beaconLevelFromLayers([
+    layer(9, 'iron_block'),
+    [...layer(24, 'iron_block'), 'stone']]), 1);
+  assert.equal(beaconLevelFromLayers([
+    layer(8, 'iron_block')]), 0);
+  // No pyramid or blocked sky refuses, nothing consumed.
+  let b = createBeacon();
+  assert.equal(beaconSignal(b), 0);
+  let r = beaconUse(b, 'iron_ingot',
+    { primary: 'speed' });
+  assert.equal(r.reason, 'no-pyramid');
+  assert.deepEqual(r.consumed, { payment: 0 });
+  b = createBeacon({ level: 1, skyClear: false });
+  assert.equal(beaconUse(b, 'iron_ingot',
+    { primary: 'speed' }).reason, 'sky-blocked');
+  // Level locks: strength needs 3, secondary needs 4,
+  // regeneration is never a primary.
+  b = createBeacon({ level: 2 });
+  assert.equal(beaconUse(b, 'diamond',
+    { primary: 'strength' }).reason, 'primary-locked');
+  assert.equal(beaconUse(b, 'diamond',
+    { primary: 'regeneration' }).reason,
+    'regeneration-not-primary');
+  assert.equal(beaconUse(b, 'diamond',
+    { primary: 'haste', secondary: 'regeneration' })
+    .reason, 'secondary-needs-level-4');
+  // Bad or missing payment refuses; 1 of a stack pays.
+  assert.equal(beaconUse(b, 'copper_ingot',
+    { primary: 'haste' }).reason, 'bad-payment');
+  assert.equal(beaconUse(b, null,
+    { primary: 'haste' }).reason, 'no-payment');
+  r = beaconUse(b, { id: 'emerald', count: 5 },
+    { primary: 'jump_boost' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.consumed, { payment: 1 });
+  assert.equal(r.remaining, 4);
+  assert.equal(r.range, 30);
+  assert.equal(r.durationTicks, 260);
+  // Full pyramid: primary II or regeneration, not both.
+  const full = createBeacon({ level: 4 });
+  r = beaconUse(full, 'netherite_ingot',
+    { primary: 'haste', secondary: 'haste' });
+  assert.equal(r.ok, true); assert.equal(r.range, 50);
+  assert.deepEqual(beaconEffects(full).effects,
+    [{ id: 'haste', amplifier: 1 }]);
+  beaconUse(full, 'iron_ingot',
+    { primary: 'speed', secondary: 'regeneration' });
+  assert.deepEqual(beaconEffects(full).effects,
+    [{ id: 'speed', amplifier: 0 },
+     { id: 'regeneration', amplifier: 0 }]);
+  assert.equal(beaconUse(full, 'iron_ingot',
+    { primary: 'speed', secondary: 'strength' }).reason,
+    'unknown-secondary');
+});
+test('0.53.0 beacon: range box, beam colour, break', () => {
+  assert.equal(beaconRange(1), 20);
+  assert.equal(beaconRange(4), 50);
+  assert.equal(beaconDurationTicks(1), 220);
+  assert.equal(beaconDurationTicks(4), 340);
+  const b = createBeacon({ level: 1,
+    glass: ['red_stained_glass',
+      'blue_stained_glass_pane'] });
+  beaconUse(b, 'gold_ingot', { primary: 'speed' });
+  // Range to each side and down, unlimited up.
+  assert.equal(beaconEffects(b,
+    { dx: 20, dy: -20, dz: -20 }).inRange, true);
+  assert.equal(beaconEffects(b,
+    { dx: 21 }).inRange, false);
+  assert.equal(beaconEffects(b,
+    { dy: -21 }).inRange, false);
+  assert.equal(beaconEffects(b,
+    { dy: 500 }).inRange, true);
+  assert.equal(beaconEffects(b).refreshTicks, 80);
+  // First glass sets dye colour, next averages into it.
+  assert.deepEqual(beaconBeamColor(
+    ['red_stained_glass']), [176, 46, 38]);
+  assert.deepEqual(beaconBeamColor(b.glass),
+    [118, 57, 104]);
+  assert.equal(beaconBeamColor([]), null);
+  assert.equal(beaconBeamColor(['glass']), null);
+  // Piston cannot move it, hand break drops itself,
+  // effects stop once broken.
+  let r = beaconBreak(b, { piston: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(b.broken, false);
+  r = beaconBreak(b, { tool: 'hand' });
+  assert.deepEqual(r.drops, [{ id: 'beacon', count: 1 }]);
+  assert.equal(beaconEffects(b).inRange, false);
+  assert.deepEqual(beaconBreak(b).drops, []);
+  // Explosion always drops the beacon too.
+  const b2 = createBeacon({ level: 4 });
+  r = beaconBreak(b2, { explosion: true });
+  assert.deepEqual(r.drops, [{ id: 'beacon', count: 1 }]);
+  assert.equal(r.cause, 'explosion');
 });
