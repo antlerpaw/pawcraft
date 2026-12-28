@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.38.0, jukebox use.
+  jukeboxUse plus createJukebox, tickJukebox, jukeboxSignal,
+  jukeboxBreak, jukeboxDiscInfo and JUKEBOX_DISCS (wiki Jukebox
+  page, Java model): holds one of 19 music discs. Using it with a
+  disc inserts and starts playing, using an occupied jukebox
+  ejects the disc and stops, non-discs are refused. Playback runs
+  the disc length in ticks (20 per second, cat 185 s, mellohi
+  96 s), then stops with the disc still inside. A comparator
+  reads the disc: empty 0, 13 is 1, cat 2, blocks 3, chirp 4,
+  far 5, mall 6, mellohi 7, stal 8, strad 9, ward 10, 11 is 11,
+  wait 12, pigstep 13, otherside 14, 5 and newer discs 15.
+  Breaking drops the disc first, then the jukebox. Live demo on
+  the PawCraft page. Tests 153/153. Honest gaps: no real music
+  synthesis yet, no parrot or allay behaviour, hopper insert and
+  eject not modelled, games do not wire a jukebox into their maps
+  yet, vendored copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.37.0, note block use.
   noteBlockUse plus createNoteBlock, noteBlockPlay, noteBlockPower,
   noteBlockBreak, noteBlockInstrument, noteBlockPitch,

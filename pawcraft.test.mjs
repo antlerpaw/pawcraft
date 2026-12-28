@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.37.0');
+  assert.equal(PAWCRAFT_VERSION, '0.38.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.37.0');
+  assert.equal(PAWCRAFT_VERSION, '0.38.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3430,4 +3430,46 @@ test('0.37.0 note block: play, redstone edge, blocked, break', () => {
     [{ id: 'note_block', count: 1 }]);
   assert.equal(noteBlockUse(null).reason, 'no-note-block');
   assert.equal(noteBlockPower(null, true).reason, 'no-note-block');
+});
+
+import { createJukebox, jukeboxUse, tickJukebox, jukeboxSignal,
+  jukeboxBreak, jukeboxDiscInfo, JUKEBOX_DISCS } from './pawcraft.js';
+test('0.38.0 jukebox: insert, signal, eject, refuse non-disc', () => {
+  const j = createJukebox();
+  assert.equal(jukeboxSignal(j), 0);
+  let r = jukeboxUse(j, { id: 'diamond', count: 1 });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'not-a-disc');
+  r = jukeboxUse(j, { id: 'music_disc_cat', count: 1 });
+  assert.equal(r.ok, true); assert.equal(r.playing, true);
+  assert.equal(r.signal, 2); assert.equal(r.consumed, 1);
+  assert.equal(j.plays, 1);
+  // Comparator strength is per disc, 1 to 15.
+  assert.equal(jukeboxDiscInfo('music_disc_13').signal, 1);
+  assert.equal(jukeboxDiscInfo('music_disc_wait').signal, 12);
+  assert.equal(jukeboxDiscInfo('music_disc_pigstep').signal, 13);
+  assert.equal(jukeboxDiscInfo('music_disc_otherside').signal, 14);
+  assert.equal(jukeboxDiscInfo('music_disc_5').signal, 15);
+  assert.equal(Object.keys(JUKEBOX_DISCS).length, 19);
+  // Using an occupied jukebox ejects and stops.
+  r = jukeboxUse(j, { id: 'music_disc_13', count: 1 });
+  assert.equal(r.ejected, true);
+  assert.deepEqual(r.output, { id: 'music_disc_cat', count: 1 });
+  assert.equal(r.playing, false); assert.equal(r.signal, 0);
+  assert.equal(jukeboxUse(null, 'music_disc_cat').reason,
+    'no-jukebox');
+});
+test('0.38.0 jukebox: playback ticks, end stops, break drops', () => {
+  const j = createJukebox();
+  jukeboxUse(j, 'music_disc_mellohi'); // 96 s = 1920 ticks
+  let r = tickJukebox(j, 1919);
+  assert.equal(r.playing, true); assert.equal(r.ticksPlayed, 1919);
+  r = tickJukebox(j, 50);
+  assert.equal(r.playing, false); assert.equal(r.ticksPlayed, 1920);
+  assert.equal(r.disc.id, 'music_disc_mellohi');
+  assert.deepEqual(jukeboxBreak(j).drops,
+    [{ id: 'music_disc_mellohi', count: 1 },
+     { id: 'jukebox', count: 1 }]);
+  assert.deepEqual(jukeboxBreak(createJukebox()).drops,
+    [{ id: 'jukebox', count: 1 }]);
+  assert.equal(tickJukebox(null).reason, 'no-jukebox');
 });

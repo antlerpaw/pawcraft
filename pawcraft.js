@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.37.0';
+export const PAWCRAFT_VERSION = '0.38.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3059,6 +3059,87 @@ export function noteBlockPower(state, powered, opts = {}) {
 export function noteBlockBreak(state) {
   if (state) { state.powered = false; }
   return { drops: [{ id: 'note_block', count: 1 }] };
+}
+
+// Jukebox use (wiki Jukebox page, Java model): holds one music
+// disc. Using it with a disc inserts and starts playing, using an
+// occupied jukebox ejects the disc and stops. Playback runs for
+// the disc length in ticks (20 per second), then stops with the
+// disc still inside. A comparator reads the disc: empty 0, each
+// disc its own strength 1 to 15 (13 is 1, cat 2, on to 5 at 15).
+// Breaking drops the disc first, then the jukebox.
+export const JUKEBOX_DISCS = {
+  music_disc_13: { signal: 1, seconds: 178 },
+  music_disc_cat: { signal: 2, seconds: 185 },
+  music_disc_blocks: { signal: 3, seconds: 345 },
+  music_disc_chirp: { signal: 4, seconds: 185 },
+  music_disc_far: { signal: 5, seconds: 174 },
+  music_disc_mall: { signal: 6, seconds: 197 },
+  music_disc_mellohi: { signal: 7, seconds: 96 },
+  music_disc_stal: { signal: 8, seconds: 150 },
+  music_disc_strad: { signal: 9, seconds: 188 },
+  music_disc_ward: { signal: 10, seconds: 251 },
+  music_disc_11: { signal: 11, seconds: 71 },
+  music_disc_wait: { signal: 12, seconds: 238 },
+  music_disc_pigstep: { signal: 13, seconds: 148 },
+  music_disc_otherside: { signal: 14, seconds: 195 },
+  music_disc_5: { signal: 15, seconds: 178 },
+  music_disc_relic: { signal: 15, seconds: 218 },
+  music_disc_creator: { signal: 15, seconds: 176 },
+  music_disc_creator_music_box: { signal: 15, seconds: 73 },
+  music_disc_precipice: { signal: 15, seconds: 298 },
+};
+export function jukeboxDiscInfo(id) {
+  return JUKEBOX_DISCS[String(id?.id ?? id ?? '').toLowerCase()]
+    ?? null;
+}
+export function createJukebox(opts = {}) {
+  const disc = jukeboxDiscInfo(opts.disc)
+    ? { id: String(opts.disc?.id ?? opts.disc).toLowerCase(),
+        count: 1 } : null;
+  return { disc, playing: false, ticksPlayed: 0, plays: 0 };
+}
+const jukeView = (state) => ({ disc: state?.disc ?? null,
+  playing: !!state?.playing, ticksPlayed: state?.ticksPlayed ?? 0,
+  plays: state?.plays ?? 0, signal: jukeboxSignal(state) });
+export function jukeboxSignal(state) {
+  return jukeboxDiscInfo(state?.disc)?.signal ?? 0;
+}
+export function jukeboxUse(state, item = null) {
+  if (!state) return { ok: false, reason: 'no-jukebox',
+    output: null, ...jukeView(state) };
+  if (state.disc) {
+    const output = state.disc;
+    state.disc = null; state.playing = false; state.ticksPlayed = 0;
+    return { ok: true, ejected: true, output, ...jukeView(state) };
+  }
+  if (!jukeboxDiscInfo(item)) return { ok: false,
+    reason: 'not-a-disc', output: null, ...jukeView(state) };
+  state.disc = { id: String(item?.id ?? item).toLowerCase(),
+    count: 1 };
+  state.playing = true; state.ticksPlayed = 0; state.plays += 1;
+  return { ok: true, ejected: false, output: null,
+    consumed: 1, ...jukeView(state) };
+}
+export function tickJukebox(state, ticks = 1) {
+  if (!state) return { ok: false, reason: 'no-jukebox',
+    ...jukeView(state) };
+  if (state.playing) {
+    state.ticksPlayed += Math.max(0, ticks | 0);
+    const total = jukeboxDiscInfo(state.disc).seconds * 20;
+    if (state.ticksPlayed >= total) {
+      state.ticksPlayed = total; state.playing = false;
+    }
+  }
+  return { ok: true, ...jukeView(state) };
+}
+export function jukeboxBreak(state) {
+  const drops = [];
+  if (state?.disc) drops.push(state.disc);
+  drops.push({ id: 'jukebox', count: 1 });
+  if (state) { state.disc = null; state.playing = false;
+    state.ticksPlayed = 0; }
+  return { drops };
 }
 
 // Armor: points and toughness, Java reduction formula.

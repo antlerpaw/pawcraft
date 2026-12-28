@@ -23,6 +23,22 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.38.0, użycie szafy grającej (jukebox).
+  jukeboxUse oraz createJukebox, tickJukebox, jukeboxSignal,
+  jukeboxBreak, jukeboxDiscInfo i JUKEBOX_DISCS (wiki Jukebox,
+  model Java): trzyma jedną z 19 płyt muzycznych. Użycie z płytą
+  wkłada ją i zaczyna odtwarzanie, użycie zajętej szafy wyrzuca
+  płytę i zatrzymuje grę, nie-płyty są odrzucane. Odtwarzanie
+  trwa długość płyty w tickach (20 na sekundę, cat 185 s,
+  mellohi 96 s), potem staje z płytą w środku. Komparator czyta
+  płytę: pusto 0, 13 to 1, cat 2, wait 12, pigstep 13,
+  otherside 14, 5 i nowsze 15. Rozbicie upuszcza najpierw płytę,
+  potem szafę. Demo na stronie PawCraft. Testy 153/153. Uczciwe
+  braki: brak prawdziwej syntezy muzyki, brak papug i allayów,
+  hopper nieobsłużony, gry nie wpinają jeszcze szafy w mapy,
+  kopie vendored w Bedwars i Skyblock czekają na sync, pełne
+  1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.37.0, użycie bloku nutowego (note block).
   noteBlockUse oraz createNoteBlock, noteBlockPlay, noteBlockPower,
   noteBlockBreak, noteBlockInstrument, noteBlockPitch,
