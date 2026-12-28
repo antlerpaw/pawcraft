@@ -23,6 +23,31 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.72.0, użycie activator rail.
+  activatorRailUse plus createActivatorRail,
+  activatorRailBreak, activatorRailActive i
+  stałe ACTIVATOR_RAIL (wiki Activator Rail,
+  model Java): crafting z 6 iron ingot, 2
+  stick i 1 redstone torch, daje 6, hardness
+  0.7, blast resistance 0.7, stack 64,
+  pickaxe poprawny ale każde narzędzie i ręka
+  dropią. Tylko na górze pełnego bloku,
+  prosta albo skośna, nigdy zakręt. Moc
+  propaguje przez połączone activator rail do
+  8 od źródła. Aktywna wyrzuca pasażerów,
+  uzbraja TNT minecart z lontem 4 sekundy,
+  wyłącza hopper minecart aż nieaktywna szyna
+  go włączy, odpala command block minecart
+  co 4 game ticki. Nieaktywna tylko włącza
+  hopper minecart. Krucha: utrata supportu,
+  piston i woda dropią, lava niszczy bez
+  dropu. Demo na stronie PawCraft. Testy
+  203/203. Luki: łączenie szyn, fizyka
+  cartów, eksplozja, wiring, świat i gry
+  stawiające szyny nie są tu modelowane,
+  vendored kopie w Bedwars i Skyblock dalej
+  czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.71.0, użycie detector rail.
   detectorRailUse plus createDetectorRail,
   detectorRailBreak, detectorRailSignal,

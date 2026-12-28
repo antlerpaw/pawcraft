@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.71.0';
+export const PAWCRAFT_VERSION = '0.72.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8275,6 +8275,156 @@ export function detectorRailBreak(state,
     return drailDrop(state, 'support-loss');
   }
   return drailDrop(state, 'break');
+}
+
+// Activator rail (minecraft.wiki Activator
+// Rail, Java): 6 iron ingots in side columns,
+// stick, redstone torch, stick in the middle,
+// yields 6. Hardness 0.7, blast resistance
+// 0.7, stack 64, pickaxe correct but any tool
+// or hand drops itself. Top of a full solid
+// block (or hopper, upside down slab or
+// stairs) only, straight or slanted, never
+// curved. Redstone activates it instantly and
+// propagates through connected activator
+// rails up to 8 from the source. Active:
+// shakes and ejects riders from minecarts,
+// primes TNT minecarts (4 second fuse, power
+// grows with speed), disables hopper
+// minecarts until an inactive rail enables
+// them again, and runs command block
+// minecarts every 4 game ticks. Inactive:
+// only enables hopper minecarts. Fragile:
+// support loss, piston and water drop it,
+// lava destroys it with no drop. Caller
+// reports power, cart type and rider. Not
+// modeled: rail joining, cart physics loop,
+// explosion, wiring, games placing rails.
+export const ACTIVATOR_RAIL_ID = 'activator_rail';
+export const ACTIVATOR_RAIL_CRAFT =
+  ['iron_ingot', 'stick', 'redstone_torch'];
+export const ACTIVATOR_RAIL_CRAFT_COUNTS =
+  { iron_ingot: 6, stick: 2, redstone_torch: 1 };
+export const ACTIVATOR_RAIL_YIELD = 6;
+export const ACTIVATOR_RAIL_HARDNESS = 0.7;
+export const ACTIVATOR_RAIL_BLAST_RESISTANCE = 0.7;
+export const ACTIVATOR_RAIL_STACK = 64;
+export const ACTIVATOR_RAIL_PROPAGATION = 8;
+export const ACTIVATOR_RAIL_TNT_FUSE_TICKS = 80;
+export const ACTIVATOR_RAIL_COMMAND_TICKS = 4;
+export function createActivatorRail(opts = {}) {
+  const support = opts.support !== false;
+  return { id: ACTIVATOR_RAIL_ID,
+    axis: RAIL_AXES.includes(opts.axis)
+      ? opts.axis : 'east-west',
+    slanted: !!opts.slanted,
+    placed: support, support,
+    powered: false, broken: false };
+}
+export function activatorRailActive(state) {
+  return !!(state && !state.broken
+    && state.placed && state.powered);
+}
+const arailView = (state) => ({
+  id: state?.broken || !state?.placed ? null
+    : ACTIVATOR_RAIL_ID,
+  axis: state?.axis || 'east-west',
+  slanted: !!state?.slanted,
+  placed: !!state?.placed && !state?.broken,
+  powered: activatorRailActive(state),
+  active: activatorRailActive(state),
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function arailDrop(state, cause, drop = true) {
+  const wasPlaced = state.placed;
+  state.broken = true; state.powered = false;
+  return { drops: drop && wasPlaced
+      ? [{ id: ACTIVATOR_RAIL_ID, count: 1 }]
+      : [], cause, ...arailView(state) };
+}
+export function activatorRailUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...arailView(state) });
+  if (!state || state.broken)
+    return fail('no-rail');
+  if (!state.placed) return fail('no-support');
+  if (opts.support === false
+      || opts.supportLoss) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...arailDrop(state, 'support-loss') };
+  }
+  if (opts.power !== undefined
+      || opts.signal !== undefined
+      || opts.propagatedFrom !== undefined) {
+    const direct = opts.power === true
+      || (opts.signal || 0) > 0;
+    const dist = opts.propagatedFrom;
+    const propagated = Number.isInteger(dist)
+      && dist >= 1
+      && dist <= ACTIVATOR_RAIL_PROPAGATION;
+    const was = state.powered;
+    state.powered = direct || propagated;
+    return { ok: true,
+      reason: state.powered
+        ? (direct ? 'powered' : 'propagated')
+        : 'unpowered',
+      observerUpdate: was !== state.powered,
+      ...arailView(state) };
+  }
+  if (opts.cartType || opts.cart) {
+    const type = opts.cartType || 'minecart';
+    const active = activatorRailActive(state);
+    const base = { ok: true, cartType: type,
+      ejected: false, primed: false,
+      fuseTicks: 0, commandRuns: false,
+      commandIntervalTicks: 0,
+      hopperEnabled: opts.hopperEnabled !== false,
+      observerUpdate: false, ...arailView(state) };
+    if (!active) {
+      if (type === 'hopper_minecart')
+        return { ...base, reason: 'hopper-enabled',
+          hopperEnabled: true };
+      return { ...base, reason: 'inactive-pass' };
+    }
+    if (type === 'tnt_minecart')
+      return { ...base, reason: 'tnt-primed',
+        primed: true,
+        fuseTicks: ACTIVATOR_RAIL_TNT_FUSE_TICKS };
+    if (type === 'hopper_minecart')
+      return { ...base, reason: 'hopper-disabled',
+        hopperEnabled: false };
+    if (type === 'command_block_minecart')
+      return { ...base, reason: 'command-running',
+        commandRuns: true,
+        commandIntervalTicks:
+          ACTIVATOR_RAIL_COMMAND_TICKS };
+    if (opts.rider)
+      return { ...base, reason: 'rider-ejected',
+        ejected: true, shaking: true };
+    return { ...base, reason: 'active-pass',
+      shaking: true };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...arailView(state) };
+}
+export function activatorRailBreak(state,
+    opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...arailView(state) };
+  if (opts.lava)
+    return arailDrop(state, 'lava-destroyed',
+      false);
+  if (opts.water)
+    return arailDrop(state, 'water-drop');
+  if (opts.piston)
+    return arailDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return arailDrop(state, 'support-loss');
+  }
+  return arailDrop(state, 'break');
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.72.0, activator rail use.
+  activatorRailUse plus createActivatorRail,
+  activatorRailBreak, activatorRailActive and
+  the ACTIVATOR_RAIL constants (wiki Activator
+  Rail page, Java model): crafted from 6 iron
+  ingots, 2 sticks and 1 redstone torch,
+  yields 6, hardness 0.7, blast resistance
+  0.7, stacks to 64, pickaxe is the correct
+  tool but any tool or hand drops itself.
+  Placed only on top of a full solid block,
+  straight or slanted, never curved. Power
+  propagates through connected activator
+  rails up to 8 from the source. Active
+  shakes and ejects riders, primes TNT
+  minecarts with a 4 second fuse, disables
+  hopper minecarts until an inactive rail
+  enables them, runs command block minecarts
+  every 4 game ticks. Inactive only enables
+  hopper minecarts. Fragile: support loss,
+  piston and water drop it, lava destroys it
+  with no drop, breaking drops itself. Live
+  demo on the PawCraft page. Tests 203/203.
+  Honest gaps: rail joining, cart physics,
+  explosion, redstone wiring, world placement
+  and games placing rails are not modeled
+  here, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not
+  claimed.
 - 2026-12-28: PawCraft 0.71.0, detector rail use.
   detectorRailUse plus createDetectorRail,
   detectorRailBreak, detectorRailSignal,

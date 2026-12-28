@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.71.0');
+  assert.equal(PAWCRAFT_VERSION, '0.72.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.71.0');
+  assert.equal(PAWCRAFT_VERSION, '0.72.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6307,6 +6307,70 @@ test('detector rail: cart signal, comparator', () => {
     [{ id: 'detector_rail', count: 1 }]);
   const f = createDetectorRail({});
   r = detectorRailBreak(f, { lava: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'lava-destroyed');
+});
+
+import { createActivatorRail, activatorRailUse,
+  activatorRailBreak, activatorRailActive,
+  ACTIVATOR_RAIL_ID, ACTIVATOR_RAIL_YIELD,
+  ACTIVATOR_RAIL_CRAFT_COUNTS }
+  from './pawcraft.js';
+test('activator rail: eject, prime, hopper, command', () => {
+  assert.equal(ACTIVATOR_RAIL_ID, 'activator_rail');
+  assert.equal(ACTIVATOR_RAIL_YIELD, 6);
+  assert.deepEqual(ACTIVATOR_RAIL_CRAFT_COUNTS,
+    { iron_ingot: 6, stick: 2, redstone_torch: 1 });
+  const bad = createActivatorRail({ support: false });
+  assert.equal(activatorRailUse(bad,
+    { power: true }).reason, 'no-support');
+  const a = createActivatorRail({});
+  let r = activatorRailUse(a,
+    { cartType: 'minecart', rider: true });
+  assert.equal(r.reason, 'inactive-pass');
+  assert.equal(r.ejected, false);
+  r = activatorRailUse(a,
+    { cartType: 'hopper_minecart',
+      hopperEnabled: false });
+  assert.equal(r.reason, 'hopper-enabled');
+  assert.equal(r.hopperEnabled, true);
+  r = activatorRailUse(a, { propagatedFrom: 8 });
+  assert.equal(r.reason, 'propagated');
+  assert.equal(activatorRailActive(a), true);
+  assert.equal(activatorRailUse(a,
+    { propagatedFrom: 9 }).reason, 'unpowered');
+  activatorRailUse(a, { power: true });
+  r = activatorRailUse(a,
+    { cartType: 'minecart', rider: true });
+  assert.equal(r.reason, 'rider-ejected');
+  assert.equal(r.ejected, true);
+  r = activatorRailUse(a,
+    { cartType: 'tnt_minecart' });
+  assert.equal(r.primed, true);
+  assert.equal(r.fuseTicks, 80);
+  r = activatorRailUse(a,
+    { cartType: 'hopper_minecart' });
+  assert.equal(r.hopperEnabled, false);
+  r = activatorRailUse(a,
+    { cartType: 'command_block_minecart' });
+  assert.equal(r.commandRuns, true);
+  assert.equal(r.commandIntervalTicks, 4);
+  for (const opts of [{ piston: true },
+      { water: true }, {}]) {
+    const d = createActivatorRail({});
+    activatorRailUse(d, { power: true });
+    r = activatorRailBreak(d, opts);
+    assert.deepEqual(r.drops,
+      [{ id: 'activator_rail', count: 1 }]);
+    assert.equal(activatorRailActive(d), false);
+  }
+  const e = createActivatorRail({});
+  r = activatorRailUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'activator_rail', count: 1 }]);
+  const f = createActivatorRail({});
+  r = activatorRailBreak(f, { lava: true });
   assert.deepEqual(r.drops, []);
   assert.equal(r.cause, 'lava-destroyed');
 });
