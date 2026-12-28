@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.61.0';
+export const PAWCRAFT_VERSION = '0.62.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6487,6 +6487,237 @@ export function redstoneLampBreak(state, opts = {}) {
   return { drops: [{ id: REDSTONE_LAMP_ID, count: 1 }],
     cause: 'break', ...redstoneLampView(state) };
 }
+
+// Piston use (wiki Piston page, Java model): crafted
+// from 3 planks across the top, 4 cobblestone, 1 iron
+// ingot in the centre and 1 redstone dust below it;
+// a slimeball on a piston makes the sticky variant.
+// Hardness 1.5, blast resistance 1.5, a pickaxe mines
+// it and drops it, stack 64, faces any of 6
+// directions. Caller-input line model like the lamp:
+// state.front lists the blocks in front in order
+// (ids, or {id, extended} cells, null or air is a
+// gap) and the caller reports the incoming signal.
+// A rising edge extends at once in this model and
+// pushes the contiguous line by one block: at most
+// 12 movable blocks, fragile blocks break instead of
+// moving and do not count, an immovable block
+// (obsidian, bedrock, an extended piston, block
+// entity holders and friends, see pistonPushClass)
+// or a 13th movable block stops the extension with
+// nothing moved. Losing power retracts; a sticky
+// piston pulls the one pullable block behind its
+// head back with it (glazed terracotta, immovable
+// and fragile blocks stay), a normal piston pulls
+// nothing, and a caller-reported 1 tick short pulse
+// makes a sticky piston leave its block behind.
+// Quasi-connectivity is on by default: power above
+// (opts.quasiSignal) counts, but only with a block
+// update (opts.blockUpdate), and a block update
+// while powered retries a failed extension.
+// Breaking drops the piston (sticky drops sticky),
+// breaking the extended head drops it too and
+// removes the base, a non-pickaxe tool drops
+// nothing, another piston can move a retracted
+// piston but never an extended one. Not modeled:
+// the 2 tick moving_piston animation, entities,
+// slime and honey structures (pistonStructure in
+// the redstone world below covers those), redstone
+// wiring and world placement are caller inputs.
+export const PISTON_ID = 'piston';
+export const STICKY_PISTON_ID = 'sticky_piston';
+export const PISTON_HEAD_ID = 'piston_head';
+export const PISTON_HARDNESS = 1.5;
+export const PISTON_BLAST_RESISTANCE = 1.5;
+export const PISTON_STACK = 64;
+export const PISTON_PUSH_LIMIT = 12;
+export const PISTON_FACINGS = ['north', 'south',
+  'east', 'west', 'up', 'down'];
+const pistonCell = (b) => !b || b === 'air' ? null
+  : typeof b === 'string' ? { id: b }
+  : { id: b.id || b.type, extended: !!b.extended };
+export function createPiston(opts = {}) {
+  return { id: opts.sticky ? STICKY_PISTON_ID
+      : PISTON_ID,
+    sticky: !!opts.sticky,
+    facing: PISTON_FACINGS.includes(opts.facing)
+      ? opts.facing : 'east',
+    powered: false, extended: false, broken: false,
+    quasiConnectivity: opts.quasiConnectivity !== false,
+    front: (opts.front || opts.blocks || [])
+      .map(pistonCell),
+    ticks: 0, extendedTicks: 0 };
+}
+const pistonView = (state) => ({
+  id: state?.broken ? null
+    : (state?.id || PISTON_ID),
+  sticky: !!state?.sticky,
+  facing: state?.facing || 'east',
+  powered: !!state?.powered && !state?.broken,
+  extended: !!state?.extended && !state?.broken,
+  front: (state?.front || [])
+    .map((b) => b ? b.id : null),
+  broken: !!state?.broken });
+function pistonExtend(state) {
+  const line = [];
+  for (const b of state.front) {
+    if (!b) break;
+    line.push(b);
+  }
+  let movable = 0;
+  const brokenBlocks = [];
+  for (const b of line) {
+    const cls = pistonPushClass(b.id, b);
+    if (cls === 'immovable')
+      return { ok: false, reason: 'immovable',
+        blocker: b.id, pushed: 0,
+        brokenBlocks: [] };
+    if (cls === 'break') brokenBlocks.push(b.id);
+    else movable++;
+  }
+  if (movable > PISTON_PUSH_LIMIT)
+    return { ok: false, reason: 'push-limit-12',
+      blocker: line[line.length - 1]?.id || null,
+      pushed: 0, brokenBlocks: [] };
+  const next = [{ id: PISTON_HEAD_ID }];
+  line.forEach((b, i) => {
+    if (pistonPushClass(b.id, b) === 'break') return;
+    next[i + 1] = b;
+  });
+  for (let i = line.length + 1;
+    i < state.front.length; i++)
+    next[i] = state.front[i];
+  while (next.length && !next[next.length - 1])
+    next.pop();
+  state.front = next;
+  state.extended = true;
+  state.extendedTicks = 0;
+  return { ok: true, reason: 'extended',
+    blocker: null, pushed: movable, brokenBlocks };
+}
+function pistonRetract(state, opts = {}) {
+  const behind = state.front[1] || null;
+  let pulled = null;
+  const next = state.front.slice();
+  next[0] = null;
+  if (state.sticky && !opts.shortPulse && behind
+      && pistonCanPull(behind.id, behind)) {
+    pulled = behind.id;
+    next[0] = behind;
+    next[1] = null;
+  }
+  while (next.length && !next[next.length - 1])
+    next.pop();
+  state.front = next;
+  state.extended = false;
+  state.extendedTicks = 0;
+  return { ok: true,
+    reason: pulled ? 'retracted-pulled'
+      : 'retracted',
+    pulled };
+}
+// Report the incoming signal (0 to 15, or
+// opts.powered). opts.front replaces the line in
+// front before acting, opts.quasiSignal is power
+// above the piston, opts.shortPulse marks a 1 tick
+// pulse on the falling edge.
+export function pistonPower(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...pistonView(state) });
+  if (!state || state.broken) return fail('no-piston');
+  if (opts.front || opts.blocks)
+    state.front = (opts.front || opts.blocks)
+      .map(pistonCell);
+  const clamp = (v) => Math.max(0, Math.min(15,
+    Math.floor(v ?? 0)));
+  const signal = clamp(opts.signal
+    ?? (opts.powered ? 15 : 0));
+  const quasi = state.quasiConnectivity
+    ? clamp(opts.quasiSignal
+      ?? (opts.quasiPowered ? 15 : 0)) : 0;
+  const powered = signal > 0
+    || (quasi > 0 && opts.blockUpdate !== false);
+  if (powered && !state.powered) {
+    state.powered = true;
+    const r = pistonExtend(state);
+    return { ...r, signal, quasiSignal: quasi,
+      observerUpdate: r.ok, ...pistonView(state) };
+  }
+  if (powered && state.powered && !state.extended
+      && opts.blockUpdate) {
+    const r = pistonExtend(state);
+    return { ...r, signal, quasiSignal: quasi,
+      observerUpdate: r.ok, ...pistonView(state) };
+  }
+  if (!powered && state.powered) {
+    state.powered = false;
+    if (!state.extended)
+      return { ok: true, reason: 'retracted',
+        pulled: null, signal, quasiSignal: quasi,
+        observerUpdate: false,
+        ...pistonView(state) };
+    const r = pistonRetract(state, opts);
+    return { ...r, signal, quasiSignal: quasi,
+      observerUpdate: true, ...pistonView(state) };
+  }
+  if (quasi > 0 && signal === 0 && !state.powered)
+    return { ok: false, reason: 'quasi-no-update',
+      signal, quasiSignal: quasi,
+      observerUpdate: false, ...pistonView(state) };
+  return { ok: true,
+    reason: state.extended ? 'held-extended'
+      : 'held-retracted',
+    signal, quasiSignal: quasi,
+    observerUpdate: false, ...pistonView(state) };
+}
+// Advance game ticks: extension and retraction are
+// instant in this caller-input model, ticks only age
+// the state (extendedTicks counts ticks spent
+// extended, for caller short pulse bookkeeping).
+export function tickPiston(state, ticks = 1) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-piston',
+      observerUpdate: false, ...pistonView(state) };
+  const n = Math.max(0, Math.floor(ticks));
+  state.ticks = (state.ticks || 0) + n;
+  if (state.extended)
+    state.extendedTicks =
+      (state.extendedTicks || 0) + n;
+  return { ok: true,
+    reason: state.extended ? 'extended'
+      : 'retracted',
+    ticks: state.ticks,
+    extendedTicks: state.extendedTicks || 0,
+    observerUpdate: false, ...pistonView(state) };
+}
+export function pistonBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...pistonView(state) };
+  if (opts.piston) {
+    if (state.extended) return { drops: [],
+      cause: 'piston-immovable', moved: false,
+      ...pistonView(state) };
+    return { drops: [], cause: 'piston-move',
+      moved: true, ...pistonView(state) };
+  }
+  if ((opts.head || opts.part === 'head')
+      && !state.extended)
+    return { drops: [], cause: 'no-head',
+      ...pistonView(state) };
+  const tool = opts.tool || '';
+  const noDrop = tool && !tool.includes('pickaxe');
+  const cause = (opts.head || opts.part === 'head')
+    ? 'head-break' : 'break';
+  state.broken = true;
+  state.powered = false;
+  state.extended = false;
+  state.front = state.front
+    .filter((b) => b && b.id !== PISTON_HEAD_ID);
+  return { drops: noDrop ? []
+      : [{ id: state.id, count: 1 }],
+    cause, ...pistonView(state) };
+}
+
 
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

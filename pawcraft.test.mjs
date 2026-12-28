@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.61.0');
+  assert.equal(PAWCRAFT_VERSION, '0.62.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.61.0');
+  assert.equal(PAWCRAFT_VERSION, '0.62.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5371,4 +5371,122 @@ test('redstone lamp use: instant on, delayed off', () => {
   // Created powered starts lit.
   assert.equal(createRedstoneLamp({ signal: 3 }).lit,
     true);
+});
+
+import { createPiston, pistonPower, tickPiston,
+  pistonBreak, PISTON_PUSH_LIMIT, PISTON_HARDNESS,
+  PISTON_FACINGS } from './pawcraft.js';
+test('piston use: push 12, limit, sticky pull', () => {
+  assert.equal(PISTON_PUSH_LIMIT, 12);
+  assert.equal(PISTON_HARDNESS, 1.5);
+  assert.equal(PISTON_FACINGS.length, 6);
+  const line = (n, id = 'stone') =>
+    Array.from({ length: n }, () => id);
+  // 12 blocks push, head takes the first slot.
+  let p = createPiston({ facing: 'up',
+    front: line(12) });
+  assert.equal(p.facing, 'up');
+  let r = pistonPower(p, { signal: 1 });
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, 'extended');
+  assert.equal(r.pushed, 12);
+  assert.equal(r.extended, true);
+  assert.equal(r.front[0], 'piston_head');
+  assert.equal(r.front.length, 13);
+  // Held signal never repeats, ticks only age it.
+  r = pistonPower(p, { signal: 15 });
+  assert.equal(r.reason, 'held-extended');
+  r = tickPiston(p, 3);
+  assert.equal(r.extendedTicks, 3);
+  // Normal piston pulls nothing back.
+  r = pistonPower(p, { signal: 0 });
+  assert.equal(r.reason, 'retracted');
+  assert.equal(r.pulled, null);
+  assert.equal(r.front[0], null);
+  assert.equal(r.front[1], 'stone');
+  // 13 movable blocks: fail, nothing moves.
+  p = createPiston({ front: line(13) });
+  r = pistonPower(p, { signal: 15 });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'push-limit-12');
+  assert.equal(r.extended, false);
+  assert.equal(r.front.length, 13);
+  assert.equal(r.front[0], 'stone');
+  // Blocker removed plus block update retries.
+  r = pistonPower(p, { signal: 15,
+    front: line(2), blockUpdate: true });
+  assert.equal(r.reason, 'extended');
+  assert.equal(r.pushed, 2);
+  // Immovable stops it: obsidian, bedrock and an
+  // extended piston alike, nothing moves.
+  for (const bad of ['obsidian', 'bedrock',
+      { id: 'piston', extended: true }]) {
+    p = createPiston({ front: ['stone', bad] });
+    r = pistonPower(p, { powered: true });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, 'immovable');
+    assert.equal(r.extended, false);
+    assert.equal(r.front[0], 'stone');
+  }
+  // Fragile breaks instead of counting to the limit.
+  p = createPiston({ front: ['torch', ...line(12)] });
+  r = pistonPower(p, { signal: 15 });
+  assert.equal(r.ok, true);
+  assert.equal(r.pushed, 12);
+  assert.deepEqual(r.brokenBlocks, ['torch']);
+  // Sticky pulls one block back, normal does not,
+  // glazed terracotta and a short pulse stay.
+  p = createPiston({ sticky: true,
+    front: ['stone', 'dirt'] });
+  pistonPower(p, { signal: 15 });
+  r = pistonPower(p, { signal: 0 });
+  assert.equal(r.reason, 'retracted-pulled');
+  assert.equal(r.pulled, 'stone');
+  assert.equal(r.front[0], 'stone');
+  assert.equal(r.front[1], null);
+  p = createPiston({ sticky: true,
+    front: ['glazed_terracotta'] });
+  pistonPower(p, { signal: 15 });
+  r = pistonPower(p, { signal: 0 });
+  assert.equal(r.pulled, null);
+  assert.equal(r.front[1], 'glazed_terracotta');
+  p = createPiston({ sticky: true,
+    front: ['stone'] });
+  pistonPower(p, { signal: 15 });
+  r = pistonPower(p, { signal: 0, shortPulse: true });
+  assert.equal(r.pulled, null);
+  assert.equal(r.front[1], 'stone');
+  // Quasi-connectivity needs a block update.
+  p = createPiston({ front: [] });
+  r = pistonPower(p, { signal: 0, quasiSignal: 15,
+    blockUpdate: false });
+  assert.equal(r.reason, 'quasi-no-update');
+  assert.equal(r.extended, false);
+  r = pistonPower(p, { signal: 0, quasiSignal: 15 });
+  assert.equal(r.reason, 'extended');
+  // Break drops itself, sticky drops sticky, head
+  // break drops it too, wrong tool drops nothing,
+  // extended piston is immovable to another piston.
+  p = createPiston({ sticky: true, front: ['stone'] });
+  pistonPower(p, { signal: 15 });
+  r = pistonBreak(p, { piston: true });
+  assert.equal(r.cause, 'piston-immovable');
+  assert.equal(r.moved, false);
+  r = pistonBreak(p, { head: true });
+  assert.equal(r.cause, 'head-break');
+  assert.equal(r.drops[0].id, 'sticky_piston');
+  assert.equal(pistonPower(p, { signal: 15 })
+    .reason, 'no-piston');
+  assert.equal(tickPiston(p).reason, 'no-piston');
+  assert.equal(pistonBreak(p).drops.length, 0);
+  p = createPiston({});
+  r = pistonBreak(p, { piston: true });
+  assert.equal(r.cause, 'piston-move');
+  assert.equal(r.moved, true);
+  r = pistonBreak(p, { tool: 'iron_pickaxe' });
+  assert.equal(r.drops[0].id, 'piston');
+  p = createPiston({});
+  r = pistonBreak(p, { tool: 'hand' });
+  assert.equal(r.drops.length, 0);
+  assert.equal(r.broken, true);
 });

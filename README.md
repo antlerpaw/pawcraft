@@ -19,6 +19,39 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.62.0, piston use.
+  pistonPower plus createPiston, tickPiston,
+  pistonBreak and the PISTON constants (wiki Piston
+  page, Java model): crafted from 3 planks,
+  4 cobblestone, 1 iron ingot and 1 redstone dust,
+  a slimeball makes the sticky variant, hardness
+  1.5, blast resistance 1.5, a pickaxe mines and
+  drops it, stacks to 64, faces any of 6 directions.
+  Caller-input line model: a rising edge extends and
+  pushes the contiguous line in front by one block,
+  at most 12 movable blocks, fragile blocks break
+  instead of moving and do not count, an immovable
+  block (obsidian, bedrock, an extended piston,
+  block entity holders) or a 13th movable block
+  stops the extension with nothing moved. Losing
+  power retracts; sticky pulls the one pullable
+  block behind its head back, normal pulls nothing,
+  glazed terracotta and a caller-reported 1 tick
+  short pulse stay behind. Quasi-connectivity counts
+  power above only with a block update, and a block
+  update while powered retries a failed extension.
+  Breaking the base or the extended head drops the
+  piston, a non-pickaxe tool drops nothing, another
+  piston moves a retracted piston but never an
+  extended one. Live demo on the PawCraft page.
+  Tests 193/193. Honest gaps: extension is instant
+  in this model, the 2 tick moving_piston animation,
+  entities, slime and honey structures in this line
+  model, redstone wiring, world placement and games
+  placing pistons are not modeled here (the redstone
+  world pistonStructure covers structures), vendored
+  copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.61.0, redstone lamp use.
   redstoneLampPower plus createRedstoneLamp,
   tickRedstoneLamp, redstoneLampBreak,

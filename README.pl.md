@@ -23,6 +23,40 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.62.0, użycie piston.
+  pistonPower oraz createPiston, tickPiston,
+  pistonBreak i stałe PISTON (wiki Piston, model
+  Java): craftowany z 3 planks, 4 cobblestone,
+  1 iron ingot i 1 redstone dust, slimeball robi
+  wariant sticky, hardness 1.5, blast resistance
+  1.5, pickaxe kopie i dropi go, stack 64, patrzy
+  w 6 kierunków. Model liniowy z wejściem
+  wywołującego: rosnące zbocze wysuwa i pcha linię
+  bloków przed sobą o jeden blok, maksymalnie
+  12 ruchomych bloków, kruche bloki łamią się
+  zamiast ruszać i nie liczą się do limitu,
+  nieruchomy blok (obsidian, bedrock, wysunięty
+  piston, posiadacze block entity) albo 13 ruchomy
+  blok zatrzymuje wysunięcie bez ruchu czegokolwiek.
+  Utrata mocy cofa; sticky ciągnie jeden ciągalny
+  blok za głowicą z powrotem, zwykły nie ciągnie
+  nic, glazed terracotta i zgłoszony przez
+  wywołującego 1 tickowy krótki impuls zostają.
+  Quasi-connectivity liczy moc z góry tylko
+  z block update, a block update przy zasilaniu
+  ponawia nieudane wysunięcie. Zniszczenie bazy
+  albo wysuniętej głowicy dropi piston, narzędzie
+  inne niż pickaxe nie dropi nic, inny piston rusza
+  cofnięty piston, ale nigdy wysunięty. Demo na
+  stronie PawCraft. Testy 193/193. Uczciwe braki:
+  wysunięcie jest natychmiastowe w tym modelu,
+  2 tickowa animacja moving_piston, entity,
+  struktury slime i honey w tym modelu liniowym,
+  okablowanie redstone, stawianie w świecie i gry
+  stawiające pistony nie są tu modelowane (struktury
+  pokrywa pistonStructure świata redstone), vendored
+  kopie w Bedwars i Skyblock nadal wymagają
+  synchronizacji, pełne 1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.61.0, użycie redstone lamp.
   redstoneLampPower oraz createRedstoneLamp,
   tickRedstoneLamp, redstoneLampBreak,
