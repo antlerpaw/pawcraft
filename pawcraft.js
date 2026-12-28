@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.67.0';
+export const PAWCRAFT_VERSION = '0.68.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7550,6 +7550,243 @@ export function pressurePlateBreak(state,
   return plateDrop(state, 'break');
 }
 
+
+
+// Redstone torch use (wiki Redstone Torch page,
+// Java model): crafted from 1 redstone dust
+// above 1 stick, yields 1, hardness 0, blast
+// resistance 0, stacks to 64, light 7 lit and
+// 0 unlit or burned out. Placed on top of a
+// block or on the side of a block, never on
+// the underside or ceiling, and needs that
+// support. A lit torch emits 15, strongly
+// powering the block above it and weakly the
+// adjacent blocks except its attachment
+// block, which it never powers. Inversion:
+// when the attachment block receives power
+// the torch turns off after 1 redstone tick
+// (2 game ticks), and when that power is
+// removed it turns back on after the same
+// delay; held input does not retoggle or
+// extend the delay. Burnout: toggling more
+// than 8 times within 60 game ticks (the 9th
+// toggle in the window) burns it out: it
+// stays unlit, fizz and smoke show, and input
+// is ignored until a block update reaches it;
+// that update relights it and clears the
+// toggle history if the attachment is
+// unpowered, and leaves it burned out while
+// the attachment is powered. Fragile: losing
+// support, a piston push or pull and water
+// drop it, lava destroys it with no drop,
+// breaking drops itself. Caller reports the
+// attachment power. Not modeled: redstone
+// wiring, world placement and games placing
+// torches are caller inputs.
+export const REDSTONE_TORCH_ID =
+  'redstone_torch';
+export const REDSTONE_TORCH_CRAFT =
+  ['redstone_dust', 'stick'];
+export const REDSTONE_TORCH_YIELD = 1;
+export const REDSTONE_TORCH_HARDNESS = 0;
+export const REDSTONE_TORCH_BLAST_RESISTANCE = 0;
+export const REDSTONE_TORCH_STACK = 64;
+export const REDSTONE_TORCH_SIGNAL = 15;
+export const REDSTONE_TORCH_LIGHT_LIT = 7;
+export const REDSTONE_TORCH_LIGHT_UNLIT = 0;
+export const REDSTONE_TORCH_DELAY_TICKS = 2;
+export const REDSTONE_TORCH_BURNOUT_TOGGLES = 8;
+export const REDSTONE_TORCH_BURNOUT_WINDOW = 60;
+export function createRedstoneTorch(opts = {}) {
+  const raw = opts.face || opts.placement
+    || 'top';
+  const face = raw === 'wall' ? 'side'
+    : raw === 'floor' ? 'top' : raw;
+  const placed = (face === 'top'
+    || face === 'side')
+    && opts.support !== false;
+  const powered = !!opts.attachmentPowered;
+  return { id: REDSTONE_TORCH_ID, face, placed,
+    support: opts.support !== false,
+    lit: placed && !powered,
+    attachmentPowered: powered,
+    burnedOut: false, fizz: false,
+    pendingTicks: 0, pendingLit: null,
+    tickCount: 0, toggleHistory: [],
+    totalToggles: 0, broken: false };
+}
+export function redstoneTorchSignal(state) {
+  if (!state || state.broken || !state.placed
+      || !state.lit || state.burnedOut)
+    return 0;
+  return REDSTONE_TORCH_SIGNAL;
+}
+const torchView = (state) => ({
+  id: state?.broken || !state?.placed ? null
+    : REDSTONE_TORCH_ID,
+  face: state?.face || 'top',
+  placed: !!state?.placed && !state?.broken,
+  lit: !!state?.lit && !!state?.placed
+    && !state?.broken && !state?.burnedOut,
+  burnedOut: !!state?.burnedOut,
+  fizz: !!state?.fizz, smoke: !!state?.fizz,
+  output: redstoneTorchSignal(state),
+  strongSignal: redstoneTorchSignal(state),
+  weakSignal: redstoneTorchSignal(state),
+  attachmentSignal: 0,
+  light: redstoneTorchSignal(state)
+    ? REDSTONE_TORCH_LIGHT_LIT
+    : REDSTONE_TORCH_LIGHT_UNLIT,
+  attachmentPowered:
+    !!state?.attachmentPowered,
+  pendingTicks: state?.pendingTicks || 0,
+  toggles: state?.toggleHistory?.length || 0,
+  totalToggles: state?.totalToggles || 0,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function torchDrop(state, cause, drop = true) {
+  const wasPlaced = state.placed;
+  state.broken = true;
+  state.lit = false;
+  state.pendingTicks = 0;
+  state.pendingLit = null;
+  return { drops: drop && wasPlaced
+      ? [{ id: REDSTONE_TORCH_ID, count: 1 }]
+      : [],
+    cause, ...torchView(state) };
+}
+export function redstoneTorchUse(state,
+    opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...torchView(state) });
+  if (!state || state.broken)
+    return fail('no-torch');
+  if (!state.placed)
+    return fail(state.face === 'ceiling'
+      || state.face === 'underside'
+      || state.face === 'bottom'
+      ? 'ceiling-refused' : 'no-support');
+  if (opts.support === false
+      || opts.supportLoss) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...torchDrop(state, 'support-loss') };
+  }
+  const powered = opts.attachmentPowered
+    ?? opts.powered ?? opts.input
+    ?? state.attachmentPowered;
+  state.attachmentPowered = !!powered;
+  if (state.burnedOut)
+    return fail('burned-out');
+  const desired = !state.attachmentPowered;
+  if (desired === state.lit) {
+    state.pendingTicks = 0;
+    state.pendingLit = null;
+    return { ok: true, reason: 'held',
+      observerUpdate: false,
+      ...torchView(state) };
+  }
+  if (state.pendingLit === desired
+      && state.pendingTicks > 0)
+    return { ok: true, reason: 'pending',
+      observerUpdate: false,
+      ...torchView(state) };
+  state.pendingLit = desired;
+  state.pendingTicks =
+    REDSTONE_TORCH_DELAY_TICKS;
+  return { ok: true, reason: 'scheduled',
+    observerUpdate: false, ...torchView(state) };
+}
+// One game tick. Caller may pass the current
+// attachment power; it is read first, then
+// the pending delay advances by one tick.
+export function tickRedstoneTorch(state,
+    opts = {}) {
+  const idle = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...torchView(state) });
+  if (!state || state.broken || !state.placed)
+    return idle('no-torch');
+  if (opts.attachmentPowered !== undefined
+      || opts.powered !== undefined
+      || opts.input !== undefined)
+    redstoneTorchUse(state, opts);
+  state.tickCount += 1;
+  state.toggleHistory =
+    state.toggleHistory.filter((t) =>
+      t > state.tickCount
+        - REDSTONE_TORCH_BURNOUT_WINDOW);
+  if (state.burnedOut) return idle('burned-out');
+  if (!state.pendingTicks
+      || state.pendingLit === null)
+    return idle('held');
+  state.pendingTicks -= 1;
+  if (state.pendingTicks > 0)
+    return idle('pending');
+  state.lit = state.pendingLit;
+  state.pendingLit = null;
+  state.totalToggles += 1;
+  state.toggleHistory.push(state.tickCount);
+  if (state.toggleHistory.length
+      > REDSTONE_TORCH_BURNOUT_TOGGLES) {
+    state.burnedOut = true;
+    state.fizz = true;
+    state.lit = false;
+    return { ok: true, reason: 'burned-out',
+      observerUpdate: true, ...torchView(state) };
+  }
+  return { ok: true,
+    reason: state.lit ? 'turned-on' : 'turned-off',
+    observerUpdate: true, ...torchView(state) };
+}
+// Block update: the only way back from
+// burnout. Relights when the attachment is
+// unpowered and clears the toggle history;
+// stays burned out while it is powered. On a
+// healthy torch it re-reads the input.
+export function redstoneTorchUpdate(state,
+    opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...torchView(state) });
+  if (!state || state.broken || !state.placed)
+    return fail('no-torch');
+  const powered = opts.attachmentPowered
+    ?? opts.powered ?? opts.input
+    ?? state.attachmentPowered;
+  state.attachmentPowered = !!powered;
+  if (!state.burnedOut)
+    return redstoneTorchUse(state,
+      { attachmentPowered: powered });
+  if (state.attachmentPowered)
+    return fail('burned-out-powered');
+  state.burnedOut = false;
+  state.fizz = false;
+  state.toggleHistory = [];
+  state.pendingTicks = 0;
+  state.pendingLit = null;
+  state.lit = true;
+  return { ok: true, reason: 'recovered',
+    observerUpdate: true, ...torchView(state) };
+}
+export const redstoneTorchBlockUpdate =
+  redstoneTorchUpdate;
+export function redstoneTorchBreak(state,
+    opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...torchView(state) };
+  if (opts.lava)
+    return torchDrop(state, 'lava-destroyed',
+      false);
+  if (opts.water)
+    return torchDrop(state, 'water-drop');
+  if (opts.piston)
+    return torchDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return torchDrop(state, 'support-loss');
+  }
+  return torchDrop(state, 'break');
+}
 
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {

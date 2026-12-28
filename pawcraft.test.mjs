@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.67.0');
+  assert.equal(PAWCRAFT_VERSION, '0.68.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.67.0');
+  assert.equal(PAWCRAFT_VERSION, '0.68.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5923,4 +5923,162 @@ test('pressure plate: detect, weighted, release', () => {
   r = pressurePlateUse(e, { support: false });
   assert.equal(r.reason, 'support-loss');
   assert.equal(pressurePlateSignal(e), 0);
+});
+
+import { createRedstoneTorch, redstoneTorchUse,
+  tickRedstoneTorch, redstoneTorchUpdate,
+  redstoneTorchBreak, redstoneTorchSignal,
+  REDSTONE_TORCH_ID, REDSTONE_TORCH_CRAFT,
+  REDSTONE_TORCH_YIELD, REDSTONE_TORCH_HARDNESS,
+  REDSTONE_TORCH_BLAST_RESISTANCE,
+  REDSTONE_TORCH_STACK, REDSTONE_TORCH_SIGNAL,
+  REDSTONE_TORCH_LIGHT_LIT,
+  REDSTONE_TORCH_LIGHT_UNLIT,
+  REDSTONE_TORCH_DELAY_TICKS,
+  REDSTONE_TORCH_BURNOUT_TOGGLES,
+  REDSTONE_TORCH_BURNOUT_WINDOW }
+  from './pawcraft.js';
+test('redstone torch: invert, delay, burnout', () => {
+  assert.equal(REDSTONE_TORCH_ID,
+    'redstone_torch');
+  assert.deepEqual(REDSTONE_TORCH_CRAFT,
+    ['redstone_dust', 'stick']);
+  assert.equal(REDSTONE_TORCH_YIELD, 1);
+  assert.equal(REDSTONE_TORCH_HARDNESS, 0);
+  assert.equal(REDSTONE_TORCH_BLAST_RESISTANCE, 0);
+  assert.equal(REDSTONE_TORCH_STACK, 64);
+  assert.equal(REDSTONE_TORCH_SIGNAL, 15);
+  assert.equal(REDSTONE_TORCH_LIGHT_LIT, 7);
+  assert.equal(REDSTONE_TORCH_LIGHT_UNLIT, 0);
+  assert.equal(REDSTONE_TORCH_DELAY_TICKS, 2);
+  assert.equal(REDSTONE_TORCH_BURNOUT_TOGGLES, 8);
+  assert.equal(REDSTONE_TORCH_BURNOUT_WINDOW, 60);
+  // Ceiling and missing support refuse.
+  let bad = createRedstoneTorch(
+    { face: 'ceiling' });
+  assert.equal(bad.placed, false);
+  assert.equal(redstoneTorchSignal(bad), 0);
+  assert.equal(redstoneTorchUse(bad,
+    { attachmentPowered: false }).reason,
+    'ceiling-refused');
+  bad = createRedstoneTorch({ support: false });
+  assert.equal(bad.placed, false);
+  assert.equal(redstoneTorchUse(bad, {}).reason,
+    'no-support');
+  // Lit: 15 strong above, weak sides, never
+  // the attachment block, light 7.
+  let a = createRedstoneTorch({ face: 'side' });
+  let r = redstoneTorchUse(a,
+    { attachmentPowered: false });
+  assert.equal(r.reason, 'held');
+  assert.equal(r.lit, true);
+  assert.equal(r.output, 15);
+  assert.equal(r.strongSignal, 15);
+  assert.equal(r.weakSignal, 15);
+  assert.equal(r.attachmentSignal, 0);
+  assert.equal(r.light, 7);
+  assert.equal(r.observerUpdate, false);
+  // Attachment power: off after exactly 2
+  // game ticks, not before; held input does
+  // not retoggle or extend the delay.
+  r = redstoneTorchUse(a,
+    { attachmentPowered: true });
+  assert.equal(r.reason, 'scheduled');
+  assert.equal(r.pendingTicks, 2);
+  r = tickRedstoneTorch(a,
+    { attachmentPowered: true });
+  assert.equal(r.reason, 'pending');
+  assert.equal(r.lit, true);
+  assert.equal(redstoneTorchSignal(a), 15);
+  r = redstoneTorchUse(a,
+    { attachmentPowered: true });
+  assert.equal(r.reason, 'pending');
+  assert.equal(r.pendingTicks, 1);
+  r = tickRedstoneTorch(a);
+  assert.equal(r.reason, 'turned-off');
+  assert.equal(r.lit, false);
+  assert.equal(r.output, 0);
+  assert.equal(r.light, 0);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(r.toggles, 1);
+  for (let i = 0; i < 5; i++)
+    tickRedstoneTorch(a,
+      { attachmentPowered: true });
+  assert.equal(a.totalToggles, 1);
+  assert.equal(a.lit, false);
+  // Power removed: back on after 2 ticks.
+  redstoneTorchUse(a, { attachmentPowered: false });
+  tickRedstoneTorch(a);
+  assert.equal(a.lit, false);
+  r = tickRedstoneTorch(a);
+  assert.equal(r.reason, 'turned-on');
+  assert.equal(r.output, 15);
+  assert.equal(r.light, 7);
+  // Burnout: the 9th toggle inside 60 ticks.
+  let b = createRedstoneTorch({});
+  let powered = false;
+  for (let i = 0; i < 9; i++) {
+    powered = !powered;
+    redstoneTorchUse(b,
+      { attachmentPowered: powered });
+    tickRedstoneTorch(b);
+    r = tickRedstoneTorch(b);
+  }
+  assert.equal(r.reason, 'burned-out');
+  assert.equal(b.burnedOut, true);
+  assert.equal(b.fizz, true);
+  assert.equal(b.lit, false);
+  assert.equal(redstoneTorchSignal(b), 0);
+  assert.equal(r.light, 0);
+  assert.equal(r.toggles, 9);
+  // Input ignored while burned out; a block
+  // update while powered does not recover it.
+  assert.equal(b.attachmentPowered, true);
+  r = redstoneTorchUpdate(b,
+    { attachmentPowered: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'burned-out-powered');
+  assert.equal(b.burnedOut, true);
+  r = redstoneTorchUse(b,
+    { attachmentPowered: false });
+  assert.equal(r.reason, 'burned-out');
+  assert.equal(b.lit, false);
+  // Block update unpowered relights, clears
+  // the toggle history.
+  r = redstoneTorchUpdate(b,
+    { attachmentPowered: false });
+  assert.equal(r.reason, 'recovered');
+  assert.equal(r.lit, true);
+  assert.equal(r.output, 15);
+  assert.equal(r.light, 7);
+  assert.equal(r.toggles, 0);
+  assert.equal(r.fizz, false);
+  assert.equal(r.observerUpdate, true);
+  // Drops: piston, water, support loss and
+  // break drop itself; lava destroys, no drop.
+  let c = createRedstoneTorch({});
+  r = redstoneTorchBreak(c, { piston: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'redstone_torch', count: 1 }]);
+  assert.equal(redstoneTorchSignal(c), 0);
+  assert.equal(r.output, 0);
+  c = createRedstoneTorch({});
+  r = redstoneTorchBreak(c, { water: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'redstone_torch', count: 1 }]);
+  c = createRedstoneTorch({});
+  r = redstoneTorchUse(c, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'redstone_torch', count: 1 }]);
+  assert.equal(redstoneTorchSignal(c), 0);
+  c = createRedstoneTorch({});
+  r = redstoneTorchBreak(c, {});
+  assert.deepEqual(r.drops,
+    [{ id: 'redstone_torch', count: 1 }]);
+  c = createRedstoneTorch({});
+  r = redstoneTorchBreak(c, { lava: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'lava-destroyed');
+  assert.equal(redstoneTorchSignal(c), 0);
 });

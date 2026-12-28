@@ -23,6 +23,36 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.68.0, użycie redstone torch.
+  redstoneTorchUse plus createRedstoneTorch,
+  tickRedstoneTorch, redstoneTorchUpdate,
+  redstoneTorchBreak, redstoneTorchSignal i
+  stałe REDSTONE_TORCH (wiki Redstone Torch,
+  model Java): crafting z 1 redstone dust nad
+  1 stickiem, daje 1, hardness 0, blast
+  resistance 0, stack 64, światło 7 zapalony
+  i 0 zgaszony albo wypalony. Na górze bloku
+  albo z boku, nigdy od spodu ani na suficie,
+  support wymagany. Zapalony emituje 15,
+  mocno blok nad sobą, słabo sąsiadów oprócz
+  bloku przyczepienia. Zasilenie bloku
+  przyczepienia gasi go po 1 redstone ticku
+  (2 game ticki), zdjęcie zasilenia zapala
+  z powrotem po tym samym delayu, trzymane
+  wejście nie przełącza ponownie. Ponad 8
+  przełączeń w 60 game ticków wypala go z
+  fizz i dymem, wejście ignorowane aż block
+  update zapali go przy niezasilonym bloku
+  przyczepienia i wyczyści historię
+  przełączeń. Kruchy: utrata supportu, piston
+  push/pull i woda upuszczają go, lava
+  niszczy bez dropu, break dropi siebie.
+  Demo na stronie PawCraft. Testy 199/199.
+  Uczciwe braki: wiring, world placement i
+  stawianie w grach nie są tu modelowane,
+  vendored kopie w Bedwars i Skyblock dalej
+  czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.67.0, użycie pressure plate.
   pressurePlateUse plus createPressurePlate,
   tickPressurePlate, pressurePlateBreak,

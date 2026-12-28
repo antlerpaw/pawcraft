@@ -19,6 +19,37 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.68.0, redstone torch use.
+  redstoneTorchUse plus createRedstoneTorch,
+  tickRedstoneTorch, redstoneTorchUpdate,
+  redstoneTorchBreak, redstoneTorchSignal and
+  the REDSTONE_TORCH constants (wiki Redstone
+  Torch page, Java model): crafted from 1
+  redstone dust above 1 stick, yields 1,
+  hardness 0, blast resistance 0, stacks to
+  64, light 7 lit and 0 unlit or burned out.
+  Placed on top of a block or on its side,
+  never underside or ceiling, support
+  required. Lit emits 15, strongly powering
+  the block above and weakly adjacent blocks
+  except the attachment block. Attachment
+  power turns it off after 1 redstone tick
+  (2 game ticks), removing power turns it
+  back on after the same delay, held input
+  never retoggles. More than 8 toggles within
+  60 game ticks burns it out with fizz and
+  smoke, input ignored until a block update
+  relights it while the attachment is
+  unpowered and clears the toggle history.
+  Fragile: support loss, piston push or pull
+  and water drop it, lava destroys it with no
+  drop, breaking drops itself. Live demo on
+  the PawCraft page. Tests 199/199.
+  Honest gaps: redstone wiring, world
+  placement and games placing torches are not
+  modeled here, vendored copies in Bedwars
+  and Skyblock still need the sync, full 1:1
+  not claimed.
 - 2026-12-28: PawCraft 0.67.0, pressure plate use.
   pressurePlateUse plus createPressurePlate,
   tickPressurePlate, pressurePlateBreak,
