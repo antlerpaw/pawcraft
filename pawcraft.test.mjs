@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.48.0');
+  assert.equal(PAWCRAFT_VERSION, '0.49.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.48.0');
+  assert.equal(PAWCRAFT_VERSION, '0.49.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4305,4 +4305,84 @@ test('0.48.0 chiseled bookshelf: hopper order, break drops', () => {
   const shelf3 = createChiseledBookshelf();
   assert.equal(chiseledBookshelfExtract(shelf3).reason,
     'empty');
+});
+
+import { createFlowerPot, flowerPotUse, flowerPotBreak,
+  flowerPotTick, flowerPotBlockId, isPottablePlant,
+  POTTABLE_PLANTS, FLOWER_POT_HARDNESS,
+  FLOWER_POT_BLAST_RESISTANCE, FLOWER_POT_HEIGHT,
+  FLOWER_POT_WATERLOGGABLE } from './pawcraft.js';
+test('0.49.0 flower pot: plant, refuse, take back', () => {
+  assert.equal(FLOWER_POT_HARDNESS, 0);
+  assert.equal(FLOWER_POT_BLAST_RESISTANCE, 0);
+  assert.equal(FLOWER_POT_HEIGHT, 3 / 8);
+  assert.equal(FLOWER_POT_WATERLOGGABLE, false);
+  assert.equal(POTTABLE_PLANTS.length, 39);
+  assert.equal(isPottablePlant('cactus'), true);
+  assert.equal(isPottablePlant('wither_rose'), true);
+  assert.equal(isPottablePlant('sunflower'), false);
+  assert.equal(isPottablePlant('dirt'), false);
+  const pot = createFlowerPot({ plant: 'dirt' });
+  assert.equal(pot.plant, null);
+  assert.equal(flowerPotBlockId(pot), 'flower_pot');
+  assert.equal(flowerPotUse(pot).reason, 'empty-pot');
+  assert.equal(flowerPotUse(pot, 'sunflower').reason,
+    'not-pottable');
+  let r = flowerPotUse(pot, { id: 'cactus', count: 5 });
+  assert.equal(r.reason, 'planted'); assert.equal(r.gui, null);
+  assert.equal(r.consumed, 1); assert.equal(r.damage, 0);
+  assert.equal(r.grows, false);
+  assert.equal(r.blockId, 'potted_cactus');
+  // Holding another pottable plant: nothing happens.
+  r = flowerPotUse(pot, 'poppy');
+  assert.equal(r.ok, false); assert.equal(r.reason, 'occupied');
+  assert.equal(pot.plant, 'cactus');
+  // Empty hand or a non-plant takes it back to inventory.
+  r = flowerPotUse(pot, 'dirt');
+  assert.equal(r.reason, 'removed');
+  assert.deepEqual(r.taken, { id: 'cactus', count: 1 });
+  assert.equal(r.toInventory, true); assert.equal(pot.plant, null);
+  // Azalea block ids carry the bush suffix.
+  flowerPotUse(pot, 'flowering_azalea');
+  assert.equal(flowerPotBlockId(pot),
+    'potted_flowering_azalea_bush');
+});
+test('0.49.0 flower pot: eyeblossom, hoglin, break drops', () => {
+  const pot = createFlowerPot({ plant: 'warped_fungus' });
+  assert.equal(flowerPotTick(pot,
+    { randomTick: true, daytime: true }).repelsHoglins, true);
+  const eye = createFlowerPot({ plant: 'open_eyeblossom' });
+  // No random tick, no change; day closes, night opens.
+  assert.equal(flowerPotTick(eye, { daytime: true }).changed,
+    false);
+  let r = flowerPotTick(eye,
+    { randomTick: true, daytime: true });
+  assert.equal(r.changed, true);
+  assert.equal(r.plant, 'closed_eyeblossom');
+  assert.equal(r.communicates, false);
+  r = flowerPotTick(eye, { randomTick: true, daytime: false });
+  assert.equal(r.plant, 'open_eyeblossom');
+  // A sapling never grows in the pot.
+  const sap = createFlowerPot({ plant: 'oak_sapling' });
+  assert.equal(flowerPotTick(sap,
+    { randomTick: true }).changed, false);
+  // Falling block breaks on it, pot stays.
+  r = flowerPotBreak(sap, { fallingBlock: 'sand' });
+  assert.deepEqual(r.drops, [{ id: 'sand', count: 1 }]);
+  assert.equal(sap.broken, false);
+  // Break, piston and water drop pot and plant separately.
+  for (const opts of [{ tool: 'hand' }, { piston: true },
+      { water: true }]) {
+    const p2 = createFlowerPot({ plant: 'poppy' });
+    r = flowerPotBreak(p2, opts);
+    assert.deepEqual(r.drops.map((d) => d.id),
+      ['flower_pot', 'poppy']);
+    assert.equal(r.instantMine, true);
+  }
+  // Lava destroys it with no drops.
+  const p3 = createFlowerPot({ plant: 'poppy' });
+  r = flowerPotBreak(p3, { lava: true });
+  assert.deepEqual(r.drops, []); assert.equal(r.destroyed, true);
+  assert.equal(flowerPotUse(p3, 'poppy').reason, 'no-pot');
+  assert.deepEqual(flowerPotBreak(p3).drops, []);
 });

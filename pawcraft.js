@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.48.0';
+export const PAWCRAFT_VERSION = '0.49.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4452,6 +4452,141 @@ export function chiseledBookshelfBreak(state, opts = {}) {
   state.books = state.books.map(() => null);
   return { drops, fastestTool: 'axe',
     silkTouch: !!opts.silkTouch, ...shelfView(state) };
+}
+
+
+// Flower pot use (wiki Flower Pot page, Java model):
+// crafted from 3 bricks in a V, hardness and blast
+// resistance 0, mined instantly with any tool or hand,
+// stacks to 64, transparent, not waterloggable in Java,
+// not flammable, 3/8 of a block high and steppable, and
+// in Java it can be placed on any block or over air. It
+// holds one small plant: one-block flowers, saplings,
+// ferns, dead bush, cactus, bamboo, azaleas, mangrove
+// propagule, crimson and warped roots and fungi,
+// mushrooms, eyeblossoms and golden dandelion (39 ids in
+// POTTABLE_PLANTS); tall flowers and other items refuse.
+// Using an empty pot with a plant inserts one. Using a
+// filled pot takes the plant back into the inventory,
+// unless the held item is itself pottable, in which case
+// nothing happens. A potted plant never grows, a potted
+// cactus or wither rose deals no damage, potted warped
+// fungus repels hoglins, and potted eyeblossoms close by
+// day and open by night only on a random tick and never
+// communicate with other eyeblossoms. Broken by hand or
+// tool, pushed by a piston or washed by flowing water it
+// drops itself and the plant separately; lava flowing
+// into its space destroys it with no drops. It breaks
+// falling blocks like a torch.
+export const FLOWER_POT_ID = 'flower_pot';
+export const FLOWER_POT_HARDNESS = 0;
+export const FLOWER_POT_BLAST_RESISTANCE = 0;
+export const FLOWER_POT_HEIGHT = 3 / 8;
+export const FLOWER_POT_WATERLOGGABLE = false;
+export const POTTABLE_PLANTS = [
+  'dandelion', 'poppy', 'blue_orchid', 'allium',
+  'azure_bluet', 'red_tulip', 'orange_tulip',
+  'white_tulip', 'pink_tulip', 'oxeye_daisy',
+  'cornflower', 'lily_of_the_valley', 'wither_rose',
+  'torchflower', 'golden_dandelion',
+  'oak_sapling', 'spruce_sapling', 'birch_sapling',
+  'jungle_sapling', 'acacia_sapling', 'dark_oak_sapling',
+  'cherry_sapling', 'pale_oak_sapling', 'poplar_sapling',
+  'red_mushroom', 'brown_mushroom', 'fern', 'dead_bush',
+  'cactus', 'bamboo', 'azalea', 'flowering_azalea',
+  'crimson_fungus', 'warped_fungus', 'crimson_roots',
+  'warped_roots', 'mangrove_propagule',
+  'open_eyeblossom', 'closed_eyeblossom'];
+export function isPottablePlant(id) {
+  return POTTABLE_PLANTS
+    .includes(String(id ?? '').toLowerCase());
+}
+const potPlant = (b) => {
+  const id = String(b?.id ?? b ?? '').toLowerCase();
+  return isPottablePlant(id) ? id : null;
+};
+export function createFlowerPot(opts = {}) {
+  return { id: FLOWER_POT_ID,
+    plant: potPlant(opts.plant), broken: false, uses: 0 };
+}
+export function flowerPotBlockId(state) {
+  if (!state || state.broken) return null;
+  if (!state.plant) return FLOWER_POT_ID;
+  const suffix = state.plant === 'azalea' ? 'azalea_bush'
+    : state.plant === 'flowering_azalea'
+      ? 'flowering_azalea_bush' : state.plant;
+  return 'potted_' + suffix;
+}
+const flowerPotView = (state) => ({
+  id: state?.broken ? null : FLOWER_POT_ID,
+  blockId: flowerPotBlockId(state),
+  plant: state?.plant ?? null,
+  grows: false,
+  damage: 0,
+  repelsHoglins: !state?.broken
+    && state?.plant === 'warped_fungus',
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+// Right-click: empty plus plant inserts one, filled
+// takes the plant back unless a pottable plant is held.
+export function flowerPotUse(state, item = null) {
+  const base = { gui: null, consumed: 0, taken: null };
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-pot', ...base, ...flowerPotView(state) };
+  const held = potPlant(item);
+  if (!state.plant) {
+    if (!held) return { ok: false,
+      reason: item ? 'not-pottable' : 'empty-pot',
+      ...base, ...flowerPotView(state) };
+    state.plant = held;
+    state.uses = (state.uses ?? 0) + 1;
+    return { ok: true, reason: 'planted', ...base,
+      consumed: 1, ...flowerPotView(state) };
+  }
+  if (held) return { ok: false, reason: 'occupied',
+    ...base, ...flowerPotView(state) };
+  const taken = { id: state.plant, count: 1 };
+  state.plant = null;
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'removed', ...base, taken,
+    toInventory: true, ...flowerPotView(state) };
+}
+// Random tick: only potted eyeblossoms react, closing by
+// day and opening by night; nothing grows in a pot.
+export function flowerPotTick(state, opts = {}) {
+  if (!state || state.broken || !opts.randomTick)
+    return { changed: false, ...flowerPotView(state) };
+  const want = opts.daytime ? 'closed_eyeblossom'
+    : 'open_eyeblossom';
+  const isEye = state.plant === 'open_eyeblossom'
+    || state.plant === 'closed_eyeblossom';
+  if (!isEye || state.plant === want)
+    return { changed: false, ...flowerPotView(state) };
+  state.plant = want;
+  return { changed: true, communicates: false,
+    ...flowerPotView(state) };
+}
+// Break, piston push and flowing water drop pot and
+// plant separately; flowing lava destroys both. A
+// falling block landing on it breaks into a drop and
+// the pot stays.
+export function flowerPotBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...flowerPotView(state) };
+  if (opts.fallingBlock) return { drops:
+    [{ id: String(opts.fallingBlock).toLowerCase(),
+      count: 1 }], fallingBlockBroke: true,
+    ...flowerPotView(state) };
+  const destroyed = !!opts.lava;
+  const drops = destroyed ? []
+    : [{ id: FLOWER_POT_ID, count: 1 },
+      ...(state.plant
+        ? [{ id: state.plant, count: 1 }] : [])];
+  state.broken = true;
+  state.plant = null;
+  return { drops, destroyed,
+    cause: opts.lava ? 'lava' : opts.piston ? 'piston'
+      : opts.water ? 'water' : 'break',
+    instantMine: true, ...flowerPotView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -19,6 +19,36 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.49.0, flower pot use.
+  flowerPotUse plus createFlowerPot, flowerPotBreak,
+  flowerPotTick, flowerPotBlockId, isPottablePlant,
+  POTTABLE_PLANTS and the FLOWER_POT constants (wiki
+  Flower Pot page, Java model): crafted from 3 bricks in
+  a V, hardness and blast resistance 0, mined instantly
+  with any tool or hand, stacks to 64, transparent, not
+  waterloggable in Java, not flammable, 3/8 of a block
+  high and steppable, placed on any block or over air in
+  Java. It holds one of 39 small plants: one-block
+  flowers, saplings, ferns, dead bush, cactus, bamboo,
+  azaleas, mangrove propagule, crimson and warped roots
+  and fungi, mushrooms, eyeblossoms and golden
+  dandelion; tall flowers and other items refuse. Using
+  an empty pot with a plant inserts one, using a filled
+  pot takes the plant back into the inventory unless a
+  pottable plant is held, in which case nothing happens.
+  A potted plant never grows, a potted cactus or wither
+  rose deals no damage, potted warped fungus repels
+  hoglins, and potted eyeblossoms close by day and open
+  by night only on a random tick and never communicate.
+  Broken, pushed by a piston or washed by flowing water
+  it drops itself and the plant separately; flowing lava
+  destroys it with no drops, and it breaks falling
+  blocks like a torch. Live demo on the PawCraft page.
+  Tests 175/175. Honest gaps: world placement, piston,
+  fluid and falling block wiring not wired, games do not
+  place flower pots yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.48.0, chiseled bookshelf use.
   chiseledBookshelfUse plus createChiseledBookshelf,
   chiseledBookshelfInsert, chiseledBookshelfExtract,

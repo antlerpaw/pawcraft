@@ -23,6 +23,37 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.49.0, użycie flower pot.
+  flowerPotUse oraz createFlowerPot, flowerPotBreak,
+  flowerPotTick, flowerPotBlockId, isPottablePlant,
+  POTTABLE_PLANTS i stałe FLOWER_POT (wiki Flower Pot,
+  model Java): craftowana z 3 brick w kształcie V,
+  hardness i blast resistance 0, kopana od razu każdym
+  narzędziem i ręką, stack 64, transparentna, w Javie
+  nie waterloggable, niepalna, wysoka na 3/8 bloku i da
+  się na nią wejść, w Javie stawiana na każdym bloku i
+  nad powietrzem. Trzyma jedną z 39 małych roślin:
+  jednoblokowe kwiaty, saplings, ferns, dead bush,
+  cactus, bamboo, azaleas, mangrove propagule, crimson
+  i warped roots i fungi, mushrooms, eyeblossoms i
+  golden dandelion; wysokie kwiaty i inne itemy są
+  odrzucane. Użycie pustej doniczki z rośliną wkłada
+  jedną, użycie pełnej wyjmuje roślinę do inventory,
+  chyba że w ręce jest roślina do doniczki, wtedy nic
+  się nie dzieje. Roślina w doniczce nigdy nie rośnie,
+  cactus i wither rose w doniczce nie zadają obrażeń,
+  warped fungus w doniczce odstrasza hoglins, a
+  eyeblossoms w doniczce zamykają się w dzień i
+  otwierają w nocy tylko na random tick i nigdy się nie
+  komunikują. Rozbita, popchnięta pistonem albo zalana
+  płynącą wodą dropi siebie i roślinę osobno; płynąca
+  lawa niszczy ją bez dropów, a spadające bloki rozbija
+  jak torch. Demo na żywo na stronie PawCraft. Testy
+  175/175. Uczciwe braki: stawianie w świecie, piston,
+  płyny i spadające bloki niewpięte, gry jeszcze nie
+  stawiają doniczek, kopie w Bedwars i Skyblock czekają
+  na sync, pełne 1:1 nieclaimowane.
+
 - 2026-12-28: PawCraft 0.48.0, użycie chiseled bookshelf.
   chiseledBookshelfUse oraz createChiseledBookshelf,
   chiseledBookshelfInsert, chiseledBookshelfExtract,
