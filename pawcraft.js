@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.55.0';
+export const PAWCRAFT_VERSION = '0.56.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -5515,6 +5515,181 @@ export function shulkerBoxBreak(state, opts = {}) {
   return { drops: [drop], cause: 'break',
     contentsKept: true,
     ...shulkerBoxView(state, opts.defs) };
+}
+
+// Crafter use (wiki Crafter page, Java model): crafted
+// from 5 iron ingots, 1 crafting table, 2 redstone dust
+// and 1 dropper, hardness 1.5, blast resistance 3.5,
+// pickaxe fastest, stack 64, pistons cannot push or pull
+// it. Nine slots in a 3x3 grid like a crafting table. An
+// empty slot can be toggled disabled: disabled slots hold
+// nothing, hoppers and droppers cannot insert into them,
+// and they count as blank for shaped recipes, which is
+// how a shaped layout is forced under automation. A
+// redstone rising edge crafts once: a held signal never
+// repeats, the signal must fall and rise again. One item
+// is consumed from every occupied slot, the result is
+// ejected from the front, or into a container facing the
+// front, and crafting remainders (recipe.remainder, for
+// example milk bucket to bucket) are ejected too. No
+// matching recipe consumes nothing. After a craft there
+// is a 4 game tick cooldown, at most 5 crafts a second.
+// Inserted items fill empty enabled slots first in slot
+// order, then top up the smallest matching stack, so a
+// feed spreads over the grid instead of piling up. A
+// comparator reads the number of occupied or disabled
+// slots, 0 to 9, stack size does not matter. Breaking
+// drops the crafter and spills its contents.
+export const CRAFTER_ID = 'crafter';
+export const CRAFTER_HARDNESS = 1.5;
+export const CRAFTER_BLAST_RESISTANCE = 3.5;
+export const CRAFTER_STACK = 64;
+export const CRAFTER_SLOTS = 9;
+export const CRAFTER_COOLDOWN_TICKS = 4;
+const crafterSlots = (slots) => Array.from(
+  { length: CRAFTER_SLOTS }, (_, i) => {
+    const s = Array.isArray(slots) ? slots[i] : null;
+    return s && s.id && s.count > 0
+      ? { id: String(s.id).toLowerCase(),
+          count: Math.floor(s.count) } : null;
+  });
+export function createCrafter(opts = {}) {
+  const disabled = Array.from(
+    { length: CRAFTER_SLOTS },
+    (_, i) => !!(opts.disabled ?? [])[i]);
+  const slots = crafterSlots(opts.slots);
+  for (let i = 0; i < CRAFTER_SLOTS; i++)
+    if (disabled[i]) slots[i] = null;
+  return { id: CRAFTER_ID, slots, disabled,
+    powered: false, cooldown: 0, crafts: 0,
+    broken: false };
+}
+export function crafterSignal(state) {
+  if (!state || state.broken) return 0;
+  let n = 0;
+  for (let i = 0; i < CRAFTER_SLOTS; i++)
+    if (state.disabled[i] || state.slots[i]) n++;
+  return n;
+}
+const crafterView = (state) => ({
+  id: state?.broken ? null : CRAFTER_ID,
+  slotCount: CRAFTER_SLOTS,
+  slots: crafterSlots(state?.slots),
+  disabled: Array.from({ length: CRAFTER_SLOTS },
+    (_, i) => !!(state?.disabled ?? [])[i]),
+  signal: crafterSignal(state),
+  powered: !!state?.powered,
+  cooldown: state?.cooldown ?? 0,
+  crafts: state?.crafts ?? 0,
+  broken: !!state?.broken });
+// Click an empty slot to toggle it disabled or enabled.
+// An occupied slot cannot be toggled.
+export function crafterToggleSlot(state, slot) {
+  const fail = (reason) => ({ ok: false, reason,
+    ...crafterView(state) });
+  if (!state || state.broken) return fail('no-crafter');
+  const i = Math.floor(slot);
+  if (!(i >= 0 && i < CRAFTER_SLOTS))
+    return fail('bad-slot');
+  if (state.slots[i]) return fail('slot-occupied');
+  state.disabled[i] = !state.disabled[i];
+  return { ok: true,
+    reason: state.disabled[i] ? 'disabled' : 'enabled',
+    ...crafterView(state) };
+}
+// Hopper / dropper / upstream crafter insert: empty
+// enabled slots first in order, then the smallest
+// matching stack. Disabled slots are skipped entirely.
+export function crafterInsert(state, item, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...crafterView(state) });
+  if (!state || state.broken) return fail('no-crafter');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  while (left > 0) {
+    let target = -1;
+    for (let i = 0; i < CRAFTER_SLOTS; i++)
+      if (!state.disabled[i] && !state.slots[i]) {
+        target = i; break; }
+    if (target < 0) {
+      let smallest = Infinity;
+      for (let i = 0; i < CRAFTER_SLOTS; i++) {
+        const cur = state.slots[i];
+        if (state.disabled[i] || !cur || cur.id !== id)
+          continue;
+        if (cur.count < cap && cur.count < smallest) {
+          smallest = cur.count; target = i; }
+      }
+    }
+    if (target < 0) break;
+    const cur = state.slots[target];
+    // One item at a time, like a hopper feeding it, so
+    // the empty-slot rule spreads a stack over the grid.
+    state.slots[target] = { id,
+      count: (cur?.count ?? 0) + 1 };
+    left -= 1;
+  }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left, ...crafterView(state) };
+}
+export function tickCrafter(state, ticks = 1) {
+  if (state && !state.broken)
+    state.cooldown = Math.max(0,
+      (state.cooldown ?? 0) - Math.max(0, ticks));
+  return crafterView(state);
+}
+// Redstone input: call on every signal change with
+// opts.powered. Only the rising edge crafts, once.
+export function crafterPulse(state, recipes, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    output: null, remainders: [], ...crafterView(state) });
+  if (!state || state.broken) return fail('no-crafter');
+  if (!opts.powered) {
+    state.powered = false;
+    return fail('no-signal');
+  }
+  if (state.powered) return fail('held-signal');
+  state.powered = true;
+  if ((state.cooldown ?? 0) > 0) return fail('cooldown');
+  const recipe = matchRecipe(state.slots, 3, recipes);
+  if (!recipe) return fail('no-recipe');
+  const remainders = [];
+  for (let i = 0; i < CRAFTER_SLOTS; i++) {
+    const cur = state.slots[i];
+    if (!cur) continue;
+    const rem = recipe.remainder?.[cur.id];
+    if (rem) remainders.push({ id: rem, count: 1 });
+    state.slots[i] = cur.count > 1
+      ? { id: cur.id, count: cur.count - 1 } : null;
+  }
+  state.cooldown = CRAFTER_COOLDOWN_TICKS;
+  state.crafts = (state.crafts ?? 0) + 1;
+  return { ok: true, reason: 'crafted',
+    output: recipeOutput(recipe), remainders,
+    destination: opts.frontContainer
+      ? 'container' : 'eject',
+    ...crafterView(state) };
+}
+// Break: drops itself and spills every occupied slot;
+// piston cannot move it.
+export function crafterBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...crafterView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...crafterView(state) };
+  const drops = [{ id: CRAFTER_ID, count: 1 },
+    ...crafterSlots(state.slots).filter(Boolean)];
+  state.broken = true;
+  state.slots = crafterSlots(null);
+  return { drops, cause: 'break', ...crafterView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.56.0, crafter use.
+  crafterPulse plus createCrafter, crafterToggleSlot,
+  crafterInsert, tickCrafter, crafterBreak,
+  crafterSignal and the CRAFTER constants (wiki Crafter
+  page, Java model): crafted from 5 iron ingots, 1
+  crafting table, 2 redstone dust and 1 dropper,
+  hardness 1.5, blast resistance 3.5, pickaxe fastest,
+  stacks to 64, pistons cannot push or pull it. Nine
+  slots in a 3x3 grid; an empty slot toggles disabled,
+  disabled slots hold nothing, hoppers and droppers
+  cannot insert into them, and they count as blank for
+  shaped recipes. A redstone rising edge crafts once, a
+  held signal never repeats, one item is consumed from
+  every occupied slot, the result is ejected from the
+  front or into a facing container, crafting remainders
+  are ejected too, no matching recipe consumes nothing,
+  then a 4 game tick cooldown allows at most 5 crafts a
+  second. Inserted items fill empty enabled slots first
+  in slot order, then top up the smallest matching
+  stack. A comparator reads occupied plus disabled
+  slots, 0 to 9, stack size does not matter. Breaking
+  drops the crafter and spills its contents. Live demo
+  on the PawCraft page. Tests 187/187. Honest gaps:
+  recipes, front container and redstone are caller
+  inputs, no world, piston or hopper wiring, games do
+  not place crafters yet, vendored copies in Bedwars
+  and Skyblock still need the sync, full 1:1 not
+  claimed.
 - 2026-12-28: PawCraft 0.55.0, shulker box use.
   shulkerBoxUse plus createShulkerBox,
   shulkerBoxInsert, shulkerBoxTake, shulkerBoxBreak,

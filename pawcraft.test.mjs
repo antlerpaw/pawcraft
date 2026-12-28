@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.55.0');
+  assert.equal(PAWCRAFT_VERSION, '0.56.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.55.0');
+  assert.equal(PAWCRAFT_VERSION, '0.56.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4913,4 +4913,96 @@ test('0.55.0 shulker box: contents ride in the item', () => {
   assert.equal(shulkerBoxSignal(c), 15);
   r = shulkerBoxInsert(c, { id: 'dirt', count: 1 });
   assert.equal(r.ok, false); assert.equal(r.reason, 'full');
+});
+
+import { createCrafter, crafterToggleSlot, crafterInsert,
+  crafterPulse, tickCrafter, crafterBreak, crafterSignal,
+  CRAFTER_HARDNESS, CRAFTER_BLAST_RESISTANCE,
+  CRAFTER_COOLDOWN_TICKS } from './pawcraft.js';
+
+test('crafter use: disabled slots, rising edge, signal 0-9', () => {
+  assert.equal(CRAFTER_HARDNESS, 1.5);
+  assert.equal(CRAFTER_BLAST_RESISTANCE, 3.5);
+  assert.equal(CRAFTER_COOLDOWN_TICKS, 4);
+  const a = createCrafter();
+  assert.equal(crafterSignal(a), 0);
+  // Torch shape: coal over stick in column 1. Disable
+  // the other 7 slots so automation cannot break shape.
+  for (const i of [0, 2, 3, 5, 6, 7, 8])
+    assert.equal(crafterToggleSlot(a, i).reason, 'disabled');
+  assert.equal(crafterSignal(a), 7);
+  assert.equal(crafterToggleSlot(a, 9).reason, 'bad-slot');
+  // Loaded grid: 3 coal over 2 sticks, signal 9.
+  a.slots[1] = { id: 'coal', count: 3 };
+  a.slots[4] = { id: 'stick', count: 2 };
+  let r = crafterInsert(a, { id: 'coal', count: 1 });
+  assert.equal(r.inserted, 1);
+  assert.equal(a.slots[1].count, 4);
+  a.slots[1].count = 3;
+  assert.equal(crafterSignal(a), 9);
+  assert.equal(crafterToggleSlot(a, 1).reason,
+    'slot-occupied');
+  // No signal, then rising edge crafts 4 torches.
+  assert.equal(crafterPulse(a, RECIPES).reason, 'no-signal');
+  r = crafterPulse(a, RECIPES, { powered: true });
+  assert.equal(r.ok, true); assert.equal(r.reason, 'crafted');
+  assert.deepEqual(r.output, { id: 'torch', count: 4 });
+  assert.equal(r.destination, 'eject');
+  assert.equal(a.slots[1].count, 2);
+  assert.equal(a.slots[4].count, 1);
+  assert.equal(r.cooldown, 4); assert.equal(r.crafts, 1);
+  // Held signal never repeats.
+  assert.equal(crafterPulse(a, RECIPES,
+    { powered: true }).reason, 'held-signal');
+  crafterPulse(a, RECIPES, { powered: false });
+  // Rising edge inside cooldown crafts nothing.
+  r = crafterPulse(a, RECIPES, { powered: true });
+  assert.equal(r.reason, 'cooldown');
+  assert.equal(a.slots[1].count, 2);
+  crafterPulse(a, RECIPES, { powered: false });
+  tickCrafter(a, 4);
+  r = crafterPulse(a, RECIPES,
+    { powered: true, frontContainer: true });
+  assert.equal(r.ok, true);
+  assert.equal(r.destination, 'container');
+  assert.equal(a.slots[4], null);
+  // Invalid grid: nothing consumed.
+  const b = createCrafter({ slots: [{ id: 'dirt', count: 5 }] });
+  r = crafterPulse(b, RECIPES, { powered: true });
+  assert.equal(r.reason, 'no-recipe');
+  assert.equal(b.slots[0].count, 5);
+  // Remainder: milk bucket leaves a bucket.
+  const cake = [{ output: { id: 'cake', count: 1 },
+    ingredients: ['milk_bucket'],
+    remainder: { milk_bucket: 'bucket' } }];
+  const c = createCrafter({
+    slots: [{ id: 'milk_bucket', count: 1 }] });
+  r = crafterPulse(c, cake, { powered: true });
+  assert.deepEqual(r.remainders, [{ id: 'bucket', count: 1 }]);
+  // Insert: empty slots first, then smallest matching.
+  const d = createCrafter();
+  crafterInsert(d, { id: 'iron_ingot', count: 9 });
+  for (let i = 0; i < 9; i++)
+    assert.equal(d.slots[i].count, 1);
+  crafterInsert(d, { id: 'iron_ingot', count: 2 });
+  assert.equal(d.slots[0].count, 2);
+  assert.equal(d.slots[1].count, 2);
+  assert.equal(d.slots[2].count, 1);
+  // All disabled: nothing goes in, signal 9.
+  const e = createCrafter({
+    disabled: Array(9).fill(true) });
+  r = crafterInsert(e, { id: 'stone', count: 1 });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'full');
+  assert.equal(crafterSignal(e), 9);
+  // Break spills contents, piston cannot move it.
+  r = crafterBreak(d, { piston: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'piston-immovable');
+  r = crafterBreak(d);
+  assert.equal(r.cause, 'break');
+  assert.equal(r.drops[0].id, 'crafter');
+  assert.equal(r.drops.length, 10);
+  assert.equal(crafterSignal(d), 0);
+  assert.equal(crafterPulse(d, RECIPES,
+    { powered: true }).reason, 'no-crafter');
 });

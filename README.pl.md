@@ -23,6 +23,34 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.56.0, użycie crafter.
+  crafterPulse oraz createCrafter, crafterToggleSlot,
+  crafterInsert, tickCrafter, crafterBreak,
+  crafterSignal i stałe CRAFTER (wiki Crafter, model
+  Java): craftowany z 5 iron ingot, 1 crafting table,
+  2 redstone dust i 1 dropper, hardness 1.5, blast
+  resistance 3.5, pickaxe najszybszy, stack 64, piston
+  go nie pcha ani nie ciągnie. 9 slotów w siatce 3x3;
+  pusty slot przełącza się na wyłączony, wyłączone
+  sloty nic nie trzymają, hopper i dropper nie mogą do
+  nich wkładać i liczą się jako puste dla shaped
+  recipes. Rosnące zbocze redstone craftuje raz,
+  trzymany sygnał nigdy nie powtarza, z każdego
+  zajętego slotu schodzi 1 item, wynik jest wyrzucany
+  z przodu albo do kontenera przed nim, remainders też
+  są wyrzucane, brak recipe nic nie zużywa, potem
+  cooldown 4 ticki gry pozwala na maks. 5 craftów na
+  sekundę. Wkładane itemy najpierw zapełniają puste
+  włączone sloty w kolejności, potem najmniejszy
+  pasujący stack. Comparator czyta zajęte plus
+  wyłączone sloty, 0 do 9, rozmiar stacka bez
+  znaczenia. Rozbicie dropi crafter i wysypuje
+  zawartość. Demo na żywo na stronie PawCraft. Testy
+  187/187. Uczciwe braki: recipes, kontener z przodu i
+  redstone są danymi od wywołującego, brak wpięcia w
+  świat, piston i hopper, gry jeszcze nie stawiają
+  crafter, kopie vendored w Bedwars i Skyblock dalej
+  wymagają sync, pełne 1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.55.0, użycie shulker box.
   shulkerBoxUse oraz createShulkerBox,
   shulkerBoxInsert, shulkerBoxTake, shulkerBoxBreak,
