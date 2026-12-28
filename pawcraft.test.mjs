@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.64.0');
+  assert.equal(PAWCRAFT_VERSION, '0.65.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.64.0');
+  assert.equal(PAWCRAFT_VERSION, '0.65.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5704,4 +5704,67 @@ test('comparator use: compare, subtract, delay', () => {
   assert.deepEqual(r.drops,
     [{ id: 'comparator', count: 1 }]);
   assert.equal(comparatorUse(e).ok, false);
+});
+
+import { createLever, leverUse, leverBreak,
+  leverSignal, LEVER_HARDNESS,
+  LEVER_BLAST_RESISTANCE, LEVER_STACK,
+  LEVER_SIGNAL, LEVER_FACES, LEVER_FACINGS }
+  from './pawcraft.js';
+test('lever use: toggle, strong and weak, fragile', () => {
+  assert.equal(LEVER_HARDNESS, 0.5);
+  assert.equal(LEVER_BLAST_RESISTANCE, 0.5);
+  assert.equal(LEVER_STACK, 64);
+  assert.equal(LEVER_SIGNAL, 15);
+  assert.deepEqual(LEVER_FACES,
+    ['floor', 'wall', 'ceiling']);
+  assert.equal(LEVER_FACINGS.length, 4);
+  let a = createLever({ face: 'floor',
+    facing: 'north' });
+  assert.equal(a.on, false);
+  assert.equal(leverSignal(a), 0);
+  let r = leverUse(a);
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, 'on');
+  assert.equal(r.output, 15);
+  assert.equal(r.strongSignal, 15);
+  assert.equal(r.weakSignal, 15);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(leverSignal(a), 15);
+  r = leverUse(a);
+  assert.equal(r.reason, 'off');
+  assert.equal(r.output, 0);
+  assert.equal(r.toggles, 2);
+  // Starts on, bad face and facing fall back.
+  let b = createLever({ on: true, face: 'side',
+    facing: 'up' });
+  assert.equal(b.face, 'wall');
+  assert.equal(b.facing, 'east');
+  assert.equal(leverSignal(b), 15);
+  // Projectile and sneak-place never toggle.
+  r = leverUse(b, { projectile: true });
+  assert.equal(r.ok, false);
+  assert.equal(b.on, true);
+  r = leverUse(b, { sneaking: true,
+    placing: true });
+  assert.equal(r.reason, 'placing');
+  assert.equal(b.on, true);
+  // Fragile: piston and support loss drop it,
+  // breaking drops itself, broken emits nothing.
+  r = leverBreak(b, { piston: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'lever', count: 1 }]);
+  assert.equal(r.cause, 'piston-drop');
+  assert.equal(leverSignal(b), 0);
+  assert.equal(leverUse(b).ok, false);
+  let c = createLever({ on: true });
+  r = leverUse(c, { support: false });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'support-loss');
+  assert.equal(r.drops.length, 1);
+  let d = createLever({});
+  r = leverBreak(d);
+  assert.deepEqual(r.drops,
+    [{ id: 'lever', count: 1 }]);
+  assert.equal(r.cause, 'break');
 });

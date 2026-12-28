@@ -19,6 +19,29 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.65.0, lever use.
+  leverUse plus createLever, leverBreak,
+  leverSignal and the LEVER constants (wiki Lever
+  page, Java model): crafted from 1 stick over
+  1 cobblestone, hardness 0.5, blast resistance
+  0.5, any tool or hand mines it and it drops
+  itself, stacks to 64, attaches to floor, wall or
+  ceiling with a horizontal facing and needs that
+  support block. Right-click toggles instantly, no
+  delay, and stays until toggled again: on emits
+  signal 15, off emits 0, strongly powering the
+  attached block and weakly powering the other
+  adjacent blocks. Toggling is a block update an
+  observer sees, projectiles do not toggle it and
+  sneak-placing does not either. Fragile: a piston
+  push or pull drops it instead of moving it, and
+  losing the support drops it too, breaking drops
+  itself. Live demo on the PawCraft page. Tests
+  196/196. Honest gaps: redstone wiring, world
+  placement and games placing levers are not
+  modeled here, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not
+  claimed.
 - 2026-12-28: PawCraft 0.64.0, redstone comparator use.
   comparatorPower plus createComparator,
   tickComparator, comparatorBreak, comparatorUse,

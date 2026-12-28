@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.64.0';
+export const PAWCRAFT_VERSION = '0.65.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7132,6 +7132,101 @@ export function comparatorBreak(state, opts = {}) {
     return comparatorDrop(state, 'support-loss');
   }
   return comparatorDrop(state, 'break');
+}
+
+
+// Lever use (wiki Lever page, Java model): crafted
+// from 1 stick over 1 cobblestone, hardness 0.5,
+// blast resistance 0.5, any tool or hand mines it
+// and it drops itself, stack 64. Attaches to the
+// floor, a wall or the ceiling (face) with a
+// horizontal facing, needs that support block.
+// Right-click leverUse toggles it instantly, no
+// delay, and stays until toggled again: on emits
+// signal 15, off emits 0. On strongly powers the
+// block it is attached to and weakly powers the
+// other adjacent blocks, so dust next to it lights
+// but does not pass power through a weakly powered
+// block. Toggling is a block update an observer
+// sees. Fragile: a piston push or pull drops it
+// instead of moving it, and losing the support
+// drops it too. Projectiles do not toggle it.
+// Not modeled: redstone wiring, world placement
+// and games placing levers are caller inputs.
+export const LEVER_ID = 'lever';
+export const LEVER_HARDNESS = 0.5;
+export const LEVER_BLAST_RESISTANCE = 0.5;
+export const LEVER_STACK = 64;
+export const LEVER_SIGNAL = 15;
+export const LEVER_FACES = ['floor', 'wall',
+  'ceiling'];
+export const LEVER_FACINGS = ['north', 'south',
+  'east', 'west'];
+export function createLever(opts = {}) {
+  return { id: LEVER_ID,
+    face: LEVER_FACES.includes(opts.face)
+      ? opts.face : 'wall',
+    facing: LEVER_FACINGS.includes(opts.facing)
+      ? opts.facing : 'east',
+    on: !!opts.on,
+    support: opts.support !== false,
+    broken: false, toggles: 0 };
+}
+export function leverSignal(state, opts = {}) {
+  if (!state || state.broken || !state.on) return 0;
+  return LEVER_SIGNAL;
+}
+const leverView = (state) => ({
+  id: state?.broken ? null : LEVER_ID,
+  face: state?.face || 'wall',
+  facing: state?.facing || 'east',
+  on: !!state?.on && !state?.broken,
+  output: leverSignal(state),
+  strongSignal: leverSignal(state),
+  weakSignal: leverSignal(state),
+  powered: leverSignal(state) > 0,
+  toggles: state?.toggles || 0,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function leverDrop(state, cause) {
+  state.broken = true;
+  state.on = false;
+  return { drops: [{ id: LEVER_ID, count: 1 }],
+    cause, ...leverView(state) };
+}
+// Right-click: toggle on or off at once. Sneaking
+// with an item in hand places instead (caller
+// input, opts.sneaking with opts.placing).
+export function leverUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...leverView(state) });
+  if (!state || state.broken)
+    return fail('no-lever');
+  if (opts.support === false) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...leverDrop(state, 'support-loss') };
+  }
+  if (opts.sneaking && opts.placing)
+    return fail('placing');
+  if (opts.projectile) return fail('projectile');
+  state.on = !state.on;
+  state.toggles = (state.toggles || 0) + 1;
+  return { ok: true,
+    reason: state.on ? 'on' : 'off',
+    observerUpdate: true, ...leverView(state) };
+}
+export function leverBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...leverView(state) };
+  if (opts.piston)
+    return leverDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return leverDrop(state, 'support-loss');
+  }
+  return leverDrop(state, 'break');
 }
 
 

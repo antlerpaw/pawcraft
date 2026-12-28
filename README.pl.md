@@ -23,6 +23,30 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.65.0, użycie lever.
+  leverUse oraz createLever, leverBreak,
+  leverSignal i stałe LEVER (wiki Lever, model
+  Java): craftowany z 1 stick nad 1 cobblestone,
+  hardness 0.5, blast resistance 0.5, każde
+  narzędzie albo ręka kopie go i dropi siebie,
+  stack 64, przyczepia się do podłogi, ściany
+  albo sufitu z poziomym kierunkiem i potrzebuje
+  tego bloku supportu. Prawy klik przełącza od
+  razu, bez delay, i zostaje aż do kolejnego
+  przełączenia: włączony emituje sygnał 15,
+  wyłączony 0, mocno zasilając przyczepiony blok
+  i słabo pozostałe sąsiednie bloki.
+  Przełączenie to block update widziany przez
+  observer, pociski go nie przełączają i
+  sneak-stawianie też nie. Kruchy: piston push
+  albo pull dropi go zamiast ruszać, a utrata
+  supportu też go dropi, zniszczenie dropi
+  siebie. Demo na stronie PawCraft. Testy
+  196/196. Uczciwe braki: okablowanie redstone,
+  stawianie w świecie i gry stawiające levery nie
+  są tu modelowane, vendored kopie w Bedwars i
+  Skyblock nadal wymagają synchronizacji, pełne
+  1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.64.0, użycie redstone comparator.
   comparatorPower oraz createComparator,
   tickComparator, comparatorBreak, comparatorUse,

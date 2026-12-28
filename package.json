@@ -13,5 +13,5 @@
     "test": "node --test pawcraft.test.mjs"
   },
   "type": "module",
-  "version": "0.64.0"
+  "version": "0.65.0"
 }
