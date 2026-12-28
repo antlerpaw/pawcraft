@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.39.0';
+export const PAWCRAFT_VERSION = '0.40.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3220,6 +3220,146 @@ export function respawnAnchorBreak(state) {
   if (!state || state.destroyed) return { drops: [] };
   state.charges = 0;
   return { drops: [{ id: 'respawn_anchor', count: 1 }] };
+}
+
+// Bell use (wiki Bell page, Java model): rung by hand on the
+// bell itself (the frame and wrong angles do not ring), by any
+// projectile, by a villager, or once on a redstone rising edge;
+// held power never retriggers, observers see powered flip both
+// ways, sculk sensors hear frequency 11. Villagers within 32
+// blocks wake and run to the nearest bed within 32 blocks. If a
+// raid mob is within a 32 block sphere, every raid mob within
+// 48 blocks glows for 3 seconds (60 ticks), raid or not. A
+// claimed bell is the village gathering site; a villager claims
+// it within 6 blocks taxicab distance with a valid path, babies
+// never claim. Losing the support block (broken, moved, trapdoor
+// opened, piston push) breaks it and drops the bell.
+export const BELL_ATTACHMENTS = ['floor', 'ceiling',
+  'single_wall', 'double_wall'];
+export const BELL_FACINGS = ['north', 'south', 'east', 'west'];
+export const BELL_VILLAGER_RADIUS = 32;
+export const BELL_BED_RADIUS = 32;
+export const BELL_RAID_TRIGGER_RADIUS = 32;
+export const BELL_GLOW_RADIUS = 48;
+export const BELL_GLOW_TICKS = 60;
+export const BELL_VIBRATION_FREQUENCY = 11;
+export const BELL_CLAIM_DISTANCE = 6;
+export const BELL_RAID_MOBS = ['pillager', 'vindicator',
+  'evoker', 'witch', 'ravager'];
+export function createBell(opts = {}) {
+  return {
+    attachment: BELL_ATTACHMENTS.includes(opts.attachment)
+      ? opts.attachment : 'floor',
+    facing: BELL_FACINGS.includes(opts.facing)
+      ? opts.facing : 'north',
+    powered: !!opts.powered, claimed: !!opts.claimed,
+    broken: false, rings: 0 };
+}
+const bellView = (state) => ({
+  attachment: state?.attachment ?? null,
+  facing: state?.facing ?? null,
+  powered: !!state?.powered, claimed: !!state?.claimed,
+  broken: !!state?.broken, rings: state?.rings ?? 0 });
+const bellDist = (e, opts) => {
+  if (Number.isFinite(e?.distance)) return e.distance;
+  const pos = e?.pos ?? e ?? {};
+  const at = opts.pos ?? { x: 0, y: 0, z: 0 };
+  return Math.hypot((pos.x ?? 0) - (at.x ?? 0),
+    (pos.y ?? 0) - (at.y ?? 0), (pos.z ?? 0) - (at.z ?? 0));
+};
+function bellRing(state, via, opts) {
+  state.rings = (state.rings ?? 0) + 1;
+  const entities = Array.isArray(opts.entities)
+    ? opts.entities : [];
+  const alerted = [], woken = [], glowing = [];
+  let raidNear = false;
+  for (const e of entities) {
+    const kind = String(e?.kind ?? e?.type ?? e?.id ?? '')
+      .toLowerCase();
+    const d = bellDist(e, opts);
+    if (kind === 'villager' && d <= BELL_VILLAGER_RADIUS) {
+      if (e.sleeping) { e.sleeping = false; woken.push(e); }
+      e.alerted = true; e.target = 'bed';
+      e.bedRadius = BELL_BED_RADIUS; alerted.push(e);
+    }
+    if (BELL_RAID_MOBS.includes(kind)
+        && d <= BELL_RAID_TRIGGER_RADIUS) raidNear = true;
+  }
+  if (raidNear) for (const e of entities) {
+    const kind = String(e?.kind ?? e?.type ?? e?.id ?? '')
+      .toLowerCase();
+    if (BELL_RAID_MOBS.includes(kind)
+        && bellDist(e, opts) <= BELL_GLOW_RADIUS) {
+      e.glowingTicks = BELL_GLOW_TICKS; glowing.push(e);
+    }
+  }
+  return { ok: true, rang: true, via,
+    vibration: BELL_VIBRATION_FREQUENCY,
+    alerted, woken, glowing,
+    glowTicks: glowing.length ? BELL_GLOW_TICKS : 0,
+    ...bellView(state) };
+}
+export function bellUse(state, opts = {}) {
+  if (!state || state.broken) return { ok: false, rang: false,
+    reason: 'no-bell', alerted: [], woken: [], glowing: [],
+    ...bellView(state) };
+  const via = String(opts.via ?? 'hand').toLowerCase();
+  if (via === 'hand' && opts.hit
+      && String(opts.hit).toLowerCase() !== 'bell')
+    return { ok: false, rang: false, reason: 'wrong-angle',
+      alerted: [], woken: [], glowing: [], ...bellView(state) };
+  if (via === 'villager') {
+    if (opts.baby) return { ok: false, rang: false,
+      reason: 'baby', alerted: [], woken: [], glowing: [],
+      ...bellView(state) };
+    if (!state.claimed) return { ok: false, rang: false,
+      reason: 'unclaimed', alerted: [], woken: [], glowing: [],
+      ...bellView(state) };
+    if (Number.isFinite(opts.distance) && opts.distance < 2)
+      return { ok: false, rang: false, reason: 'too-close',
+        alerted: [], woken: [], glowing: [], ...bellView(state) };
+  }
+  if (!['hand', 'projectile', 'villager'].includes(via))
+    return { ok: false, rang: false, reason: 'bad-via',
+      alerted: [], woken: [], glowing: [], ...bellView(state) };
+  return bellRing(state, via, opts);
+}
+export function bellPower(state, powered, opts = {}) {
+  if (!state || state.broken) return { ok: false, rang: false,
+    reason: 'no-bell', observerPulse: false, alerted: [],
+    woken: [], glowing: [], ...bellView(state) };
+  const next = !!powered;
+  const flipped = next !== !!state.powered;
+  state.powered = next;
+  if (next && flipped) return { ...bellRing(state, 'redstone',
+    opts), observerPulse: true };
+  return { ok: true, rang: false, observerPulse: flipped,
+    alerted: [], woken: [], glowing: [], ...bellView(state) };
+}
+export function bellClaim(state, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-bell', ...bellView(state) };
+  if (opts.baby) return { ok: false, reason: 'baby',
+    ...bellView(state) };
+  const d = Number.isFinite(opts.distance)
+    ? opts.distance : Infinity;
+  if (d > BELL_CLAIM_DISTANCE) return { ok: false,
+    reason: 'too-far', ...bellView(state) };
+  if (!opts.path) return { ok: false, reason: 'no-path',
+    ...bellView(state) };
+  state.claimed = true;
+  return { ok: true, gatheringSite: true, ...bellView(state) };
+}
+export function bellBreak(state, cause = 'mined') {
+  if (!state || state.broken) return { drops: [],
+    cause, ...bellView(state) };
+  state.broken = true; state.claimed = false;
+  state.powered = false;
+  return { drops: [{ id: 'bell', count: 1 }], cause,
+    ...bellView(state) };
+}
+export function bellSupportLost(state, cause = 'support') {
+  return bellBreak(state, cause);
 }
 
 // Armor: points and toughness, Java reduction formula.

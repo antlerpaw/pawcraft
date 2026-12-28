@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.40.0, bell use.
+  bellUse plus createBell, bellPower, bellClaim, bellBreak,
+  bellSupportLost and the BELL constants (wiki Bell page, Java
+  model): attachments floor, ceiling, single_wall, double_wall,
+  facings north, south, east, west. Rung by hand on the bell
+  itself (the frame and wrong angles do not ring), by any
+  projectile, by a villager on a claimed bell at least 2 blocks
+  away, or once on a redstone rising edge; held power never
+  retriggers, observers see powered flip both ways, sculk
+  vibration frequency 11. Villagers within 32 blocks wake and
+  run to the nearest bed within 32 blocks. If a raid mob
+  (pillager, vindicator, evoker, witch, ravager) is within a
+  32 block sphere, every raid mob within 48 blocks glows for
+  3 seconds, raid or not. A villager claims the bell within
+  6 blocks taxicab distance with a valid path, babies never
+  claim, a claimed bell is the gathering site. Losing the
+  support (broken, moved, trapdoor opened, piston push) or
+  mining drops the bell. Live demo on the PawCraft page. Tests
+  157/157. Honest gaps: no bell sound synthesis or sway
+  animation timing, villager pathfinding to beds and bells not
+  wired, games do not wire a bell into their maps yet, vendored
+  copies in Bedwars and Skyblock still need the sync, full 1:1
+  not claimed.
+
 - 2026-12-28: PawCraft 0.39.0, respawn anchor use.
   respawnAnchorUse plus createRespawnAnchor,
   respawnAnchorRespawn, respawnAnchorLight,

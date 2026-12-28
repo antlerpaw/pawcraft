@@ -23,6 +23,29 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.40.0, użycie dzwonu (bell).
+  bellUse oraz createBell, bellPower, bellClaim, bellBreak,
+  bellSupportLost i stałe BELL (wiki Bell, model Java):
+  mocowania floor, ceiling, single_wall, double_wall, kierunki
+  north, south, east, west. Dzwoni ręką na samym dzwonie
+  (rama i zły kąt nie dzwonią), pociskiem, przez villagera na
+  przejętym dzwonie z co najmniej 2 bloków, albo raz na
+  rosnącym zboczu redstone; trzymane zasilanie nie dzwoni
+  ponownie, observer widzi powered w obie strony, wibracja
+  sculk 11. Villagerzy w 32 blokach budzą się i biegną do
+  najbliższego łóżka w 32 blokach. Raid mob (pillager,
+  vindicator, evoker, witch, ravager) w sferze 32 bloków
+  sprawia, że każdy raid mob w 48 blokach świeci 3 sekundy,
+  raid czy nie. Villager przejmuje dzwon w 6 blokach taxicab
+  z ważną ścieżką, baby nigdy, przejęty dzwon to gathering
+  site. Utrata wsparcia (zniszczone, przesunięte, otwarty
+  trapdoor, piston) albo wykopanie upuszcza dzwon. Demo na
+  stronie PawCraft. Testy 157/157. Uczciwe braki: brak syntezy
+  dźwięku i timingu kołysania, pathfinding villagerów do łóżek
+  i dzwonów nie wpięty, gry nie wpinają jeszcze dzwonu w mapy,
+  kopie vendored w Bedwars i Skyblock czekają na sync, pełne
+  1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.39.0, użycie kotwicy odrodzenia
   (respawn anchor). respawnAnchorUse oraz
   createRespawnAnchor, respawnAnchorRespawn,

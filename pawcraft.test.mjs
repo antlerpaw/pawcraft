@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.39.0');
+  assert.equal(PAWCRAFT_VERSION, '0.40.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.39.0');
+  assert.equal(PAWCRAFT_VERSION, '0.40.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3537,4 +3537,97 @@ test('0.39.0 respawn anchor: respawn spends, wrong dim explodes', () => {
   assert.deepEqual(respawnAnchorBreak(c).drops,
     [{ id: 'respawn_anchor', count: 1 }]);
   assert.equal(c.charges, 0);
+});
+
+import { createBell, bellUse, bellPower, bellClaim, bellBreak,
+  bellSupportLost, BELL_ATTACHMENTS, BELL_GLOW_TICKS,
+  BELL_VIBRATION_FREQUENCY } from './pawcraft.js';
+test('0.40.0 bell: hand, frame, villager, redstone edge', () => {
+  const b = createBell({ attachment: 'double_wall',
+    facing: 'east' });
+  assert.deepEqual(BELL_ATTACHMENTS,
+    ['floor', 'ceiling', 'single_wall', 'double_wall']);
+  assert.equal(b.attachment, 'double_wall');
+  assert.equal(createBell({ attachment: 'x' }).attachment,
+    'floor');
+  // Frame and wrong angle do not ring.
+  let r = bellUse(b, { hit: 'frame' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'wrong-angle');
+  assert.equal(b.rings, 0);
+  // Villagers within 32 wake and run to beds, farther do not.
+  const near = { kind: 'villager', distance: 32,
+    sleeping: true };
+  const far = { kind: 'villager', distance: 33,
+    sleeping: true };
+  r = bellUse(b, { hit: 'bell', entities: [near, far] });
+  assert.equal(r.rang, true); assert.equal(b.rings, 1);
+  assert.equal(r.vibration, BELL_VIBRATION_FREQUENCY);
+  assert.equal(r.vibration, 11);
+  assert.deepEqual(r.alerted, [near]);
+  assert.deepEqual(r.woken, [near]);
+  assert.equal(near.sleeping, false);
+  assert.equal(near.target, 'bed'); assert.equal(near.bedRadius, 32);
+  assert.equal(far.sleeping, true); assert.equal(far.alerted,
+    undefined);
+  // Projectile rings, villager needs claimed and 2+ blocks.
+  assert.equal(bellUse(b, { via: 'projectile' }).rang, true);
+  assert.equal(bellUse(b, { via: 'villager', distance: 5 })
+    .reason, 'unclaimed');
+  assert.equal(bellClaim(b, { distance: 7, path: true }).reason,
+    'too-far');
+  assert.equal(bellClaim(b, { distance: 6, path: false }).reason,
+    'no-path');
+  assert.equal(bellClaim(b, { distance: 6, path: true,
+    baby: true }).reason, 'baby');
+  r = bellClaim(b, { distance: 6, path: true });
+  assert.equal(r.ok, true); assert.equal(r.gatheringSite, true);
+  assert.equal(bellUse(b, { via: 'villager', distance: 1 })
+    .reason, 'too-close');
+  assert.equal(bellUse(b, { via: 'villager', distance: 2 })
+    .rang, true);
+  // Redstone rings once on the rising edge only.
+  const before = b.rings;
+  r = bellPower(b, true);
+  assert.equal(r.rang, true); assert.equal(r.observerPulse, true);
+  r = bellPower(b, true);
+  assert.equal(r.rang, false); assert.equal(r.observerPulse,
+    false);
+  r = bellPower(b, false);
+  assert.equal(r.rang, false); assert.equal(r.observerPulse,
+    true);
+  assert.equal(b.rings, before + 1);
+  assert.equal(bellUse(null).reason, 'no-bell');
+});
+test('0.40.0 bell: raid glow 32 trigger, 48 reach, support drop',
+  () => {
+  const b = createBell();
+  const near = { kind: 'pillager', distance: 32 };
+  const mid = { kind: 'witch', distance: 48 };
+  const far = { kind: 'ravager', distance: 49 };
+  const cow = { kind: 'cow', distance: 10 };
+  let r = bellUse(b, { entities: [near, mid, far, cow] });
+  assert.deepEqual(r.glowing, [near, mid]);
+  assert.equal(r.glowTicks, 60);
+  assert.equal(BELL_GLOW_TICKS, 60);
+  assert.equal(mid.glowingTicks, 60);
+  assert.equal(far.glowingTicks, undefined);
+  // No raid mob inside 32 means nobody glows, even inside 48.
+  const lone = { kind: 'evoker', distance: 40 };
+  r = bellUse(b, { entities: [lone] });
+  assert.deepEqual(r.glowing, []);
+  assert.equal(lone.glowingTicks, undefined);
+  // Positions work too, spherical distance.
+  const pos = { kind: 'vindicator', pos: { x: 0, y: 32, z: 0 } };
+  r = bellUse(b, { entities: [pos] });
+  assert.deepEqual(r.glowing, [pos]);
+  // Support loss and mining both drop the bell, once.
+  const c = createBell({ claimed: true });
+  r = bellSupportLost(c, 'trapdoor-opened');
+  assert.deepEqual(r.drops, [{ id: 'bell', count: 1 }]);
+  assert.equal(r.cause, 'trapdoor-opened');
+  assert.equal(c.claimed, false); assert.equal(c.broken, true);
+  assert.deepEqual(bellBreak(c).drops, []);
+  assert.equal(bellUse(c).reason, 'no-bell');
+  assert.deepEqual(bellBreak(createBell()).drops,
+    [{ id: 'bell', count: 1 }]);
 });
