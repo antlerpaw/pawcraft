@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.54.0';
+export const PAWCRAFT_VERSION = '0.55.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -5349,6 +5349,172 @@ export function enderChestBreak(state, opts = {}) {
       : pickaxe ? 'break' : 'no-pickaxe',
     contentsKept: true,
     ...enderChestView(state, playerId) };
+}
+
+// Shulker box use (wiki Shulker Box page, Java model):
+// crafted from 2 shulker shells around 1 chest, hardness
+// 2, blast resistance 6, stacks to 1, no light, pistons
+// cannot push or pull it because it is a block entity.
+// Its 27 slots (3 rows of 9) are stored in the block:
+// broken, it drops itself as one item keeping every
+// slot, and placing that item restores the contents, so
+// nothing spills. A shulker box cannot be put inside
+// another shulker box. It opens only with space above:
+// a solid block directly above blocks the lid. Dyeing
+// with any of the 16 dyes recolours it and keeps the
+// contents; washing in a cauldron removes the colour.
+// A comparator reads container fullness like a chest,
+// and hoppers can insert into it and take from it.
+export const SHULKER_BOX_ID = 'shulker_box';
+export const SHULKER_BOX_HARDNESS = 2;
+export const SHULKER_BOX_BLAST_RESISTANCE = 6;
+export const SHULKER_BOX_STACK = 1;
+export const SHULKER_BOX_SLOTS = 27;
+export const SHULKER_BOX_COLORS = ['white', 'light_gray',
+  'gray', 'black', 'brown', 'red', 'orange', 'yellow',
+  'lime', 'green', 'cyan', 'light_blue', 'blue',
+  'purple', 'magenta', 'pink'];
+const shulkerColor = (c) => {
+  const s = String(c ?? '').toLowerCase()
+    .replace(/_shulker_box$/, '');
+  return SHULKER_BOX_COLORS.includes(s) ? s : null;
+};
+export const shulkerBoxId = (color) => {
+  const c = shulkerColor(color);
+  return c ? c + '_shulker_box' : SHULKER_BOX_ID;
+};
+const shulkerSlots = (slots) => Array.from(
+  { length: SHULKER_BOX_SLOTS }, (_, i) => {
+    const s = Array.isArray(slots) ? slots[i] : null;
+    return s && s.id && s.count > 0
+      ? { id: String(s.id).toLowerCase(),
+          count: Math.floor(s.count) } : null;
+  });
+export function createShulkerBox(opts = {}) {
+  return { id: SHULKER_BOX_ID,
+    color: shulkerColor(opts.color ?? opts.id),
+    slots: shulkerSlots(opts.slots),
+    broken: false, uses: 0 };
+}
+export function shulkerBoxSignal(state, defs) {
+  const slots = state?.broken ? [] : (state?.slots ?? []);
+  if (!slots.length) return 0;
+  let fullness = 0, any = false;
+  for (const s of slots) {
+    if (!s || !(s.count > 0)) continue;
+    any = true;
+    fullness += Math.min(1, s.count / maxStack(s.id, defs));
+  }
+  if (!any) return 0;
+  return 1 + Math.floor(14 * (fullness / slots.length));
+}
+const shulkerBoxView = (state, defs) => ({
+  id: state?.broken ? null : shulkerBoxId(state?.color),
+  color: state?.color ?? null,
+  slotCount: SHULKER_BOX_SLOTS,
+  slots: shulkerSlots(state?.slots),
+  itemCount: shulkerSlots(state?.slots)
+    .reduce((a, s) => a + (s?.count ?? 0), 0),
+  signal: shulkerBoxSignal(state, defs),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+// Right-click: open, unless the lid is blocked above.
+export function shulkerBoxUse(state, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-shulker-box', ...shulkerBoxView(state) };
+  if (opts.blockedAbove || opts.solidAbove)
+    return { ok: false, reason: 'blocked-above',
+      ...shulkerBoxView(state, opts.defs) };
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'opened',
+    ...shulkerBoxView(state, opts.defs) };
+}
+// Put a stack in: top up matching stacks, then empties.
+// A shulker box never goes inside a shulker box.
+export function shulkerBoxInsert(state, item, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...shulkerBoxView(state, opts.defs) });
+  if (!state || state.broken) return fail('no-shulker-box');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  if (id === SHULKER_BOX_ID || id.endsWith('_shulker_box'))
+    return fail('shulker-in-shulker');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  for (const pass of [0, 1]) {
+    for (let i = 0; i < SHULKER_BOX_SLOTS && left > 0; i++) {
+      const cur = state.slots[i];
+      if (pass === 0 && (!cur || cur.id !== id)) continue;
+      if (pass === 1 && cur) continue;
+      const room = cap - (cur?.count ?? 0);
+      if (room <= 0) continue;
+      const put = Math.min(room, left);
+      state.slots[i] = { id, count: (cur?.count ?? 0) + put };
+      left -= put;
+    }
+  }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left,
+    ...shulkerBoxView(state, opts.defs) };
+}
+// Take from one slot, whole stack or opts.count items.
+export function shulkerBoxTake(state, slot, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    output: null, ...shulkerBoxView(state, opts.defs) });
+  if (!state || state.broken) return fail('no-shulker-box');
+  const i = Math.floor(slot);
+  if (!(i >= 0 && i < SHULKER_BOX_SLOTS))
+    return fail('bad-slot');
+  const cur = state.slots[i];
+  if (!cur) return fail('empty-slot');
+  const take = Math.min(cur.count,
+    Math.max(1, Math.floor(opts.count ?? cur.count)));
+  state.slots[i] = take >= cur.count ? null
+    : { id: cur.id, count: cur.count - take };
+  return { ok: true, reason: 'taken',
+    output: { id: cur.id, count: take },
+    ...shulkerBoxView(state, opts.defs) };
+}
+// Dye in crafting / wash in a cauldron: contents stay.
+export function shulkerBoxDye(state, color) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-shulker-box', ...shulkerBoxView(state) };
+  const c = shulkerColor(color);
+  if (!c) return { ok: false, reason: 'bad-color',
+    ...shulkerBoxView(state) };
+  state.color = c;
+  return { ok: true, reason: 'dyed',
+    ...shulkerBoxView(state) };
+}
+export function shulkerBoxWash(state) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-shulker-box', ...shulkerBoxView(state) };
+  if (!state.color) return { ok: false,
+    reason: 'not-dyed', ...shulkerBoxView(state) };
+  state.color = null;
+  return { ok: true, reason: 'washed',
+    ...shulkerBoxView(state) };
+}
+// Break: drops itself as one item with all 27 slots
+// inside; piston cannot move it. Placing the dropped
+// item via createShulkerBox({id, slots}) restores it.
+export function shulkerBoxBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...shulkerBoxView(state, opts.defs) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable',
+    ...shulkerBoxView(state, opts.defs) };
+  const drop = { id: shulkerBoxId(state.color), count: 1,
+    slots: shulkerSlots(state.slots) };
+  state.broken = true;
+  return { drops: [drop], cause: 'break',
+    contentsKept: true,
+    ...shulkerBoxView(state, opts.defs) };
 }
 
 // Armor: points and toughness, Java reduction formula.

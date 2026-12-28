@@ -23,6 +23,31 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.55.0, użycie shulker box.
+  shulkerBoxUse oraz createShulkerBox,
+  shulkerBoxInsert, shulkerBoxTake, shulkerBoxBreak,
+  shulkerBoxSignal, shulkerBoxDye, shulkerBoxWash,
+  shulkerBoxId i stałe SHULKER_BOX (wiki Shulker
+  Box, model Java): craftowany z 2 shulker shell
+  wokół 1 chest, hardness 2, blast resistance 6,
+  stack 1, nie świeci, piston go nie pcha ani nie
+  ciągnie. 27 slotów jest zapisanych w bloku:
+  rozbity dropi siebie jako jeden item z całą
+  zawartością, a postawienie tego itemu przywraca
+  zawartość, nic się nie wysypuje. Shulker box nie
+  może wejść do innego shulker box. Otwiera się
+  tylko z wolnym miejscem nad sobą, solidny blok
+  nad nim blokuje pokrywę. Barwienie dowolnym z 16
+  barwników zmienia kolor i zachowuje zawartość,
+  mycie w cauldron usuwa kolor. Comparator czyta
+  zapełnienie jak chest, a hopper może wkładać i
+  wyjmować. Demo na żywo na stronie PawCraft.
+  Testy 186/186. Uczciwe braki: miejsce nad pokrywą,
+  barwnik i cauldron są danymi od wywołującego,
+  brak wpięcia w świat, piston i hopper, gry
+  jeszcze nie stawiają shulker box, kopie vendored
+  w Bedwars i Skyblock dalej wymagają sync, pełne
+  1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.54.0, użycie ender chest.
   enderChestUse oraz createEnderChest,
   createEnderChestStore, enderChestInsert,

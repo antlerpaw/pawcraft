@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.54.0');
+  assert.equal(PAWCRAFT_VERSION, '0.55.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.54.0');
+  assert.equal(PAWCRAFT_VERSION, '0.55.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4834,5 +4834,83 @@ test('0.54.0 ender chest: break drops, contents survive', () => {
   assert.equal(r.remaining, 5); assert.equal(r.reason, 'partial');
   r = enderChestInsert(d, { id: 'dirt', count: 1 },
     { playerId: 'full' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'full');
+});
+
+import { createShulkerBox, shulkerBoxUse,
+  shulkerBoxInsert, shulkerBoxTake, shulkerBoxBreak,
+  shulkerBoxSignal, shulkerBoxDye, shulkerBoxWash,
+  shulkerBoxId, SHULKER_BOX_HARDNESS,
+  SHULKER_BOX_BLAST_RESISTANCE, SHULKER_BOX_STACK,
+  SHULKER_BOX_SLOTS, SHULKER_BOX_COLORS }
+  from './pawcraft.js';
+test('0.55.0 shulker box: contents ride in the item', () => {
+  assert.equal(SHULKER_BOX_HARDNESS, 2);
+  assert.equal(SHULKER_BOX_BLAST_RESISTANCE, 6);
+  assert.equal(SHULKER_BOX_STACK, 1);
+  assert.equal(SHULKER_BOX_SLOTS, 27);
+  assert.equal(SHULKER_BOX_COLORS.length, 16);
+  assert.equal(shulkerBoxId(null), 'shulker_box');
+  assert.equal(shulkerBoxId('red'), 'red_shulker_box');
+  const a = createShulkerBox();
+  assert.equal(shulkerBoxSignal(a), 0);
+  let r = shulkerBoxUse(a);
+  assert.equal(r.ok, true); assert.equal(r.reason, 'opened');
+  assert.equal(r.slotCount, 27); assert.equal(r.itemCount, 0);
+  r = shulkerBoxUse(a, { blockedAbove: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'blocked-above');
+  r = shulkerBoxInsert(a, { id: 'diamond', count: 70 });
+  assert.equal(r.inserted, 70); assert.equal(r.remaining, 0);
+  assert.equal(r.slots[0].count, 64);
+  assert.equal(r.slots[1].count, 6);
+  assert.ok(shulkerBoxSignal(a) >= 1);
+  // No shulker box inside a shulker box, dyed or not.
+  r = shulkerBoxInsert(a, { id: 'shulker_box', count: 1 });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'shulker-in-shulker');
+  r = shulkerBoxInsert(a, { id: 'pink_shulker_box', count: 1 });
+  assert.equal(r.reason, 'shulker-in-shulker');
+  r = shulkerBoxTake(a, 1, { count: 4 });
+  assert.deepEqual(r.output, { id: 'diamond', count: 4 });
+  assert.equal(shulkerBoxTake(a, 27).reason, 'bad-slot');
+  assert.equal(shulkerBoxTake(a, 5).reason, 'empty-slot');
+  assert.equal(shulkerBoxInsert(a, null).reason, 'no-item');
+  // Dye and wash keep contents.
+  r = shulkerBoxDye(a, 'purple');
+  assert.equal(r.ok, true); assert.equal(r.id, 'purple_shulker_box');
+  assert.equal(r.itemCount, 66);
+  assert.equal(shulkerBoxDye(a, 'plaid').reason, 'bad-color');
+  assert.equal(shulkerBoxDye(a, 'purple').color, 'purple');
+  // Piston cannot move it; break drops itself + contents.
+  r = shulkerBoxBreak(a, { piston: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'piston-immovable');
+  r = shulkerBoxBreak(a);
+  assert.equal(r.cause, 'break');
+  assert.equal(r.contentsKept, true);
+  assert.equal(r.drops.length, 1);
+  assert.equal(r.drops[0].id, 'purple_shulker_box');
+  assert.equal(r.drops[0].count, 1);
+  assert.equal(r.drops[0].slots[0].count, 64);
+  assert.equal(r.drops[0].slots[1].count, 2);
+  assert.equal(shulkerBoxUse(a).reason, 'no-shulker-box');
+  assert.deepEqual(shulkerBoxBreak(a).drops, []);
+  // Placing the dropped item restores colour + contents.
+  const b = createShulkerBox(r.drops[0]);
+  const v = shulkerBoxUse(b);
+  assert.equal(v.id, 'purple_shulker_box');
+  assert.equal(v.itemCount, 66);
+  r = shulkerBoxWash(b);
+  assert.equal(r.ok, true); assert.equal(r.id, 'shulker_box');
+  assert.equal(r.itemCount, 66);
+  assert.equal(shulkerBoxWash(b).reason, 'not-dyed');
+  // Full box refuses overflow, keeps the rest outside.
+  const c = createShulkerBox({ color: 'cyan' });
+  r = shulkerBoxInsert(c, { id: 'stone', count: 27 * 64 + 5 });
+  assert.equal(r.inserted, 27 * 64);
+  assert.equal(r.remaining, 5); assert.equal(r.reason, 'partial');
+  assert.equal(shulkerBoxSignal(c), 15);
+  r = shulkerBoxInsert(c, { id: 'dirt', count: 1 });
   assert.equal(r.ok, false); assert.equal(r.reason, 'full');
 });

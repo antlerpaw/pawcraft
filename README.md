@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.55.0, shulker box use.
+  shulkerBoxUse plus createShulkerBox,
+  shulkerBoxInsert, shulkerBoxTake, shulkerBoxBreak,
+  shulkerBoxSignal, shulkerBoxDye, shulkerBoxWash,
+  shulkerBoxId and the SHULKER_BOX constants (wiki
+  Shulker Box page, Java model): crafted from 2
+  shulker shells around 1 chest, hardness 2, blast
+  resistance 6, stacks to 1, no light, pistons cannot
+  push or pull it. The 27 slots are stored in the
+  block: broken, it drops itself as one item keeping
+  every slot, and placing that item restores the
+  contents, so nothing spills. A shulker box cannot
+  be put inside another shulker box. It opens only
+  with space above, a solid block above blocks the
+  lid. Dyeing with any of the 16 dyes recolours it
+  and keeps the contents, washing in a cauldron
+  removes the colour. A comparator reads container
+  fullness like a chest, and hoppers can insert into
+  it and take from it. Live demo on the PawCraft
+  page. Tests 186/186. Honest gaps: lid space, dye
+  and cauldron are caller inputs, no world, piston
+  or hopper wiring, games do not place shulker boxes
+  yet, vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.54.0, ender chest use.
   enderChestUse plus createEnderChest,
   createEnderChestStore, enderChestInsert,
