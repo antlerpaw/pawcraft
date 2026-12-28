@@ -23,6 +23,36 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.48.0, użycie chiseled bookshelf.
+  chiseledBookshelfUse oraz createChiseledBookshelf,
+  chiseledBookshelfInsert, chiseledBookshelfExtract,
+  chiseledBookshelfBreak, chiseledBookshelfSignal,
+  isBookshelfBook, BOOKSHELF_BOOKS i stałe
+  CHISELED_BOOKSHELF (wiki Chiseled Bookshelf, model
+  Java): craftowany z 6 dowolnych planks w górnym i
+  dolnym rzędzie wokół 3 dowolnych wooden slab, hardness
+  i blast resistance 1.5, siekiera najszybsza, ale każde
+  narzędzie i ręka go łamią, stack 64, paliwo na 1.5
+  itemu, zapala się od lawy, pistony go nie ruszają, zero
+  mocy do enchanting table. Trzyma 6 książek, po jednej
+  na slot, górny rząd sloty 1 do 3, dolny 4 do 6: tylko
+  book, book and quill, written, enchanted i knowledge
+  book, bez GUI. Użycie pustego slotu z książką wkłada
+  jedną, użycie zajętego wyjmuje tę książkę. Comparator
+  czyta ostatni użyty slot, 1 do 6, albo 0 przed pierwszą
+  interakcją, nigdy liczbę książek; observer wykrywa
+  każde włożenie i wyjęcie. Hopper i dropper wkładają do
+  pierwszego pustego slotu, hopper bierze pierwszą
+  książkę, która się mieści, a niepełny hopper, któremu
+  nic się nie mieści, i tak wchodzi w interakcję z
+  ostatnim niepustym slotem i przesuwa tam sygnał.
+  Książki zawsze dropią przy rozbiciu, sam regał tylko z
+  Silk Touch. Demo na żywo na stronie PawCraft. Testy
+  173/173. Uczciwe braki: hopper, dropper i observer w
+  świecie redstone niewpięte, gry jeszcze nie stawiają
+  regałów, kopie w Bedwars i Skyblock czekają na sync,
+  pełne 1:1 nieclaimowane.
+
 - 2026-12-28: PawCraft 0.47.0, użycie decorated pot.
   decoratedPotUse oraz createDecoratedPot,
   decoratedPotExtract, decoratedPotBreak, decoratedPotSignal,

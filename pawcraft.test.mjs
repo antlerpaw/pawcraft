@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.47.0');
+  assert.equal(PAWCRAFT_VERSION, '0.48.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.47.0');
+  assert.equal(PAWCRAFT_VERSION, '0.48.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4208,4 +4208,101 @@ test('0.47.0 decorated pot: shatter vs drop itself', () => {
   pot = createDecoratedPot({ faces, cracked: true });
   assert.equal(decoratedPotBreak(pot,
     { explosion: true }).shattered, true);
+});
+
+import { createChiseledBookshelf, chiseledBookshelfUse,
+  chiseledBookshelfInsert, chiseledBookshelfExtract,
+  chiseledBookshelfBreak, chiseledBookshelfSignal,
+  isBookshelfBook, BOOKSHELF_BOOKS,
+  CHISELED_BOOKSHELF_HARDNESS, CHISELED_BOOKSHELF_FUEL_TICKS,
+  CHISELED_BOOKSHELF_ENCHANTING_POWER,
+  CHISELED_BOOKSHELF_PISTON_MOVABLE } from './pawcraft.js';
+test('0.48.0 chiseled bookshelf: 6 slots, last slot signal', () => {
+  const shelf = createChiseledBookshelf({ books:
+    ['book', 'dirt', null, 'enchanted_book'] });
+  assert.equal(CHISELED_BOOKSHELF_HARDNESS, 1.5);
+  assert.equal(CHISELED_BOOKSHELF_FUEL_TICKS, 300);
+  assert.equal(CHISELED_BOOKSHELF_ENCHANTING_POWER, 0);
+  assert.equal(CHISELED_BOOKSHELF_PISTON_MOVABLE, false);
+  assert.equal(BOOKSHELF_BOOKS.length, 5);
+  assert.equal(isBookshelfBook('writable_book'), true);
+  assert.equal(isBookshelfBook('knowledge_book'), true);
+  assert.equal(isBookshelfBook('paper'), false);
+  // Non-book starting content is refused, signal starts 0.
+  assert.deepEqual(shelf.books.map((b) => b?.id ?? null),
+    ['book', null, null, 'enchanted_book', null, null]);
+  assert.equal(chiseledBookshelfSignal(shelf), 0);
+  // Empty slot plus a book inserts one; signal is the slot,
+  // top row 1 to 3, bottom row 4 to 6, not the fill count.
+  let r = chiseledBookshelfUse(shelf, 6,
+    { id: 'written_book', count: 3 });
+  assert.equal(r.reason, 'inserted'); assert.equal(r.gui, null);
+  assert.equal(r.consumed, 1); assert.equal(r.signal, 6);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(shelf.books[5].count, 1);
+  // Occupied slot takes its book out, signal follows it.
+  r = chiseledBookshelfUse(shelf, 1, 'book');
+  assert.equal(r.reason, 'removed');
+  assert.deepEqual(r.taken, { id: 'book', count: 1 });
+  assert.equal(r.signal, 1); assert.equal(r.consumed, 0);
+  // Refusals leave the last slot and signal untouched.
+  assert.equal(chiseledBookshelfUse(shelf, 2).reason,
+    'empty-slot');
+  assert.equal(chiseledBookshelfUse(shelf, 2, 'dirt').reason,
+    'not-a-book');
+  assert.equal(chiseledBookshelfUse(shelf, 7, 'book').reason,
+    'bad-slot');
+  assert.equal(chiseledBookshelfUse(shelf, 0, 'book').reason,
+    'bad-slot');
+  assert.equal(chiseledBookshelfSignal(shelf), 1);
+});
+test('0.48.0 chiseled bookshelf: hopper order, break drops', () => {
+  const shelf = createChiseledBookshelf({ books:
+    [null, 'book', null, null, 'enchanted_book'] });
+  // Hopper and dropper insert into the first empty slot.
+  let r = chiseledBookshelfInsert(shelf, 'knowledge_book');
+  assert.equal(r.slot, 1); assert.equal(r.signal, 1);
+  assert.equal(chiseledBookshelfInsert(shelf, 'dirt').reason,
+    'not-a-book');
+  // Hopper takes the first book that fits.
+  r = chiseledBookshelfExtract(shelf,
+    { fits: (b) => b.id === 'enchanted_book' });
+  assert.equal(r.slot, 5);
+  assert.deepEqual(r.taken, { id: 'enchanted_book', count: 1 });
+  // Not full but nothing fits: still interacts with the
+  // last non-empty slot, comparator moves there, no take.
+  r = chiseledBookshelfExtract(shelf, { fits: () => false });
+  assert.equal(r.reason, 'no-room'); assert.equal(r.taken, null);
+  assert.equal(r.interaction, true); assert.equal(r.signal, 2);
+  // A full hopper does not interact at all.
+  r = chiseledBookshelfExtract(shelf,
+    { fits: () => false, hopperFull: true });
+  assert.equal(r.reason, 'hopper-full');
+  assert.equal(r.interaction, false); assert.equal(r.signal, 2);
+  // Fill it, then inserts refuse as full.
+  for (const id of ['book', 'writable_book', 'written_book',
+      'enchanted_book', 'knowledge_book'])
+    chiseledBookshelfInsert(shelf, id);
+  assert.equal(chiseledBookshelfInsert(shelf, 'book').reason,
+    'full');
+  assert.equal(chiseledBookshelfSignal(shelf), 6);
+  // Break: books always drop in slot order, the shelf
+  // itself only with Silk Touch; axe is fastest.
+  r = chiseledBookshelfBreak(shelf, { tool: 'diamond_axe' });
+  assert.equal(r.fastestTool, 'axe');
+  assert.deepEqual(r.drops.map((d) => d.id),
+    ['knowledge_book', 'book', 'book', 'writable_book',
+     'written_book', 'enchanted_book']);
+  assert.deepEqual(chiseledBookshelfBreak(shelf).drops, []);
+  assert.equal(chiseledBookshelfUse(shelf, 1, 'book').reason,
+    'no-bookshelf');
+  const shelf2 = createChiseledBookshelf(
+    { books: ['book'] });
+  r = chiseledBookshelfBreak(shelf2,
+    { tool: 'hand', silkTouch: true });
+  assert.deepEqual(r.drops, [{ id: 'book', count: 1 },
+    { id: 'chiseled_bookshelf', count: 1 }]);
+  const shelf3 = createChiseledBookshelf();
+  assert.equal(chiseledBookshelfExtract(shelf3).reason,
+    'empty');
 });

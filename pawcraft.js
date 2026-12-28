@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.47.0';
+export const PAWCRAFT_VERSION = '0.48.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4305,6 +4305,153 @@ export function decoratedPotBreak(state, opts = {}) {
   state.broken = true; state.stored = null;
   return { drops, shattered, instant: true,
     toolDurabilityLoss: 0, ...potView(state) };
+}
+
+// Chiseled bookshelf use (wiki Chiseled Bookshelf page,
+// Java model): crafted from any planks in the top and
+// bottom rows around any wooden slabs in the middle row
+// (6 planks, 3 slabs). Hardness and blast resistance 1.5,
+// an axe mines it fastest, any tool or hand breaks it,
+// stacks to 64, fuel for 1.5 items (300 ticks), catches
+// fire from lava in Java, pistons cannot move it, and it
+// gives no enchanting table power. It holds 6 books, one
+// per slot, top row slots 1 to 3 and bottom row 4 to 6,
+// left to right facing the front: book, book and quill
+// (writable_book), written, enchanted and knowledge books
+// only. There is no GUI: using an empty slot with a book
+// inserts one, using an occupied slot takes that book
+// out. A comparator reads the last slot interacted with,
+// 1 to 6, or 0 before any interaction, never the fill
+// count; an observer detects each add and remove.
+// Hoppers and droppers insert into the first empty slot,
+// hoppers take from the first slot whose book fits; a
+// hopper that is not full but cannot fit any book still
+// counts as interacting with the last non-empty slot.
+// Broken, every book drops; the shelf itself drops only
+// with Silk Touch.
+export const CHISELED_BOOKSHELF_ID = 'chiseled_bookshelf';
+export const CHISELED_BOOKSHELF_HARDNESS = 1.5;
+export const CHISELED_BOOKSHELF_BLAST_RESISTANCE = 1.5;
+export const CHISELED_BOOKSHELF_SLOTS = 6;
+export const CHISELED_BOOKSHELF_FUEL_ITEMS = 1.5;
+export const CHISELED_BOOKSHELF_FUEL_TICKS = 300;
+export const CHISELED_BOOKSHELF_ENCHANTING_POWER = 0;
+export const CHISELED_BOOKSHELF_PISTON_MOVABLE = false;
+export const BOOKSHELF_BOOKS = ['book', 'writable_book',
+  'written_book', 'enchanted_book', 'knowledge_book'];
+export function isBookshelfBook(id) {
+  return BOOKSHELF_BOOKS
+    .includes(String(id ?? '').toLowerCase());
+}
+const shelfBook = (b) => {
+  const id = String(b?.id ?? b ?? '').toLowerCase();
+  if (!isBookshelfBook(id)) return null;
+  return { ...(typeof b === 'object' ? b : {}),
+    id, count: 1 };
+};
+export function createChiseledBookshelf(opts = {}) {
+  const books = Array.from(
+    { length: CHISELED_BOOKSHELF_SLOTS },
+    (_, i) => shelfBook((opts.books ?? [])[i]));
+  const last = opts.lastInteractedSlot | 0;
+  return { id: CHISELED_BOOKSHELF_ID, books,
+    lastInteractedSlot: last >= 1 && last <= 6 ? last : 0,
+    broken: false, uses: 0 };
+}
+const shelfView = (state) => ({
+  id: state?.broken ? null : CHISELED_BOOKSHELF_ID,
+  books: (state?.books ?? []).map(
+    (b) => b ? { ...b } : null),
+  lastInteractedSlot: state?.lastInteractedSlot ?? 0,
+  signal: chiseledBookshelfSignal(state),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+export function chiseledBookshelfSignal(state) {
+  if (!state || state.broken) return 0;
+  const last = state.lastInteractedSlot | 0;
+  return last >= 1 && last <= 6 ? last : 0;
+}
+// Right-click one slot (1 to 6): occupied takes the book
+// out whatever is in hand, empty takes one held book in.
+// Anything else refuses and leaves the signal untouched.
+export function chiseledBookshelfUse(state, slot,
+    item = null) {
+  const base = { gui: null, consumed: 0, taken: null,
+    observerUpdate: false };
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-bookshelf', ...base, ...shelfView(state) };
+  const n = slot | 0;
+  if (n < 1 || n > CHISELED_BOOKSHELF_SLOTS)
+    return { ok: false, reason: 'bad-slot', slot: n,
+      ...base, ...shelfView(state) };
+  const held = shelfBook(item);
+  if (!state.books[n - 1] && !held) return { ok: false,
+    reason: item ? 'not-a-book' : 'empty-slot', slot: n,
+    ...base, ...shelfView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  state.lastInteractedSlot = n;
+  if (state.books[n - 1]) {
+    const taken = state.books[n - 1];
+    state.books[n - 1] = null;
+    return { ok: true, reason: 'removed', slot: n,
+      ...base, taken: { ...taken }, observerUpdate: true,
+      ...shelfView(state) };
+  }
+  state.books[n - 1] = held;
+  return { ok: true, reason: 'inserted', slot: n,
+    ...base, consumed: 1, observerUpdate: true,
+    ...shelfView(state) };
+}
+// Hopper or dropper insert: first empty slot wins.
+export function chiseledBookshelfInsert(state, item) {
+  const base = { gui: null, consumed: 0, taken: null,
+    observerUpdate: false };
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-bookshelf', ...base, ...shelfView(state) };
+  const held = shelfBook(item);
+  if (!held) return { ok: false, reason: 'not-a-book',
+    ...base, ...shelfView(state) };
+  const i = state.books.findIndex((b) => !b);
+  if (i < 0) return { ok: false, reason: 'full',
+    ...base, ...shelfView(state) };
+  return chiseledBookshelfUse(state, i + 1, held);
+}
+// Hopper extract: first book that fits (opts.fits(book,
+// slot), default everything fits). A hopper that is not
+// full (opts.hopperFull false) but fits no book still
+// interacts with the last non-empty slot, moving the
+// comparator signal there without taking anything.
+export function chiseledBookshelfExtract(state, opts = {}) {
+  const base = { gui: null, consumed: 0, taken: null,
+    observerUpdate: false };
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-bookshelf', ...base, ...shelfView(state) };
+  const fits = opts.fits ?? (() => true);
+  const i = state.books.findIndex(
+    (b, j) => b && fits({ ...b }, j + 1));
+  if (i >= 0) return chiseledBookshelfUse(state, i + 1);
+  const last = state.books
+    .map((b, j) => b ? j + 1 : 0)
+    .filter(Boolean).pop() ?? 0;
+  if (!last) return { ok: false, reason: 'empty',
+    ...base, ...shelfView(state) };
+  if (opts.hopperFull) return { ok: false,
+    reason: 'hopper-full', interaction: false,
+    ...base, ...shelfView(state) };
+  state.lastInteractedSlot = last;
+  return { ok: false, reason: 'no-room', slot: last,
+    interaction: true, ...base, ...shelfView(state) };
+}
+export function chiseledBookshelfBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    fastestTool: 'axe', ...shelfView(state) };
+  const drops = state.books.filter(Boolean)
+    .map((b) => ({ ...b }));
+  if (opts.silkTouch)
+    drops.push({ id: CHISELED_BOOKSHELF_ID, count: 1 });
+  state.broken = true;
+  state.books = state.books.map(() => null);
+  return { drops, fastestTool: 'axe',
+    silkTouch: !!opts.silkTouch, ...shelfView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

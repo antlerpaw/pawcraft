@@ -19,6 +19,36 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.48.0, chiseled bookshelf use.
+  chiseledBookshelfUse plus createChiseledBookshelf,
+  chiseledBookshelfInsert, chiseledBookshelfExtract,
+  chiseledBookshelfBreak, chiseledBookshelfSignal,
+  isBookshelfBook, BOOKSHELF_BOOKS and the
+  CHISELED_BOOKSHELF constants (wiki Chiseled Bookshelf
+  page, Java model): crafted from 6 any planks in the top
+  and bottom rows around 3 any wooden slabs, hardness and
+  blast resistance 1.5, axe fastest but any tool or hand
+  breaks it, stacks to 64, fuel for 1.5 items, catches
+  fire from lava, pistons cannot move it, no enchanting
+  table power. It holds 6 books, one per slot, top row
+  slots 1 to 3 and bottom row 4 to 6: book, book and
+  quill, written, enchanted and knowledge books only,
+  with no GUI. Using an empty slot with a book inserts
+  one, using an occupied slot takes that book out. A
+  comparator reads the last slot interacted with, 1 to 6,
+  or 0 before any interaction, never the fill count; an
+  observer detects each add and remove. Hoppers and
+  droppers insert into the first empty slot, hoppers take
+  the first book that fits, and a not-full hopper that
+  fits no book still interacts with the last non-empty
+  slot, moving the signal there. Books always drop on
+  break, the shelf itself only with Silk Touch. Live demo
+  on the PawCraft page. Tests 173/173. Honest gaps:
+  hopper, dropper and observer wiring in the redstone
+  world not wired, games do not place bookshelves yet,
+  vendored copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.47.0, decorated pot use.
   decoratedPotUse plus createDecoratedPot,
   decoratedPotExtract, decoratedPotBreak, decoratedPotSignal,
