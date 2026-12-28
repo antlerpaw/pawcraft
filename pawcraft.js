@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.66.0';
+export const PAWCRAFT_VERSION = '0.67.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7368,6 +7368,186 @@ export function buttonBreak(state, opts = {}) {
     return buttonDrop(state, 'support-loss');
   }
   return buttonDrop(state, 'break');
+}
+
+// Pressure plate use (wiki Pressure Plate page,
+// Java model): crafted from 2 matching material
+// side by side (planks, stone, polished
+// blackstone, gold ingots for light weighted,
+// iron ingots for heavy weighted), hardness 0.5,
+// blast resistance 0.5, stacks to 64, sits only
+// on top of a support block, never side or
+// bottom. Non-solid, 1/16 block high inactive
+// and 1/32 active. Stone kinds activate only
+// for players, mobs and armor stands; wooden
+// and weighted kinds for all entities except
+// snowballs, spectators and markers. Stone and
+// wooden emit 15; light weighted emits the
+// entity count capped at 15; heavy weighted
+// emits ceil(count/10) capped at 15. While
+// active it weakly powers direct neighbors and
+// strongly powers the block below. After the
+// last entity leaves it releases after 20 game
+// ticks (stone/wooden) or 10 (weighted). Water
+// and lava do not break it. Fragile: piston
+// push or pull and losing support drop it,
+// breaking drops itself. Caller reports the
+// entities intersecting the plate each tick.
+// Not modeled: redstone wiring, world placement
+// and games placing plates are caller inputs.
+export const PRESSURE_PLATE_KINDS = {
+  stone: { id: 'stone_pressure_plate',
+    detects: 'living', releaseTicks: 20,
+    craft: ['stone', 2] },
+  wood: { id: 'oak_pressure_plate',
+    detects: 'all', releaseTicks: 20,
+    craft: ['planks', 2] },
+  polished_blackstone: {
+    id: 'polished_blackstone_pressure_plate',
+    detects: 'living', releaseTicks: 20,
+    craft: ['polished_blackstone', 2] },
+  light_weighted: {
+    id: 'light_weighted_pressure_plate',
+    detects: 'all', releaseTicks: 10,
+    craft: ['gold_ingot', 2] },
+  heavy_weighted: {
+    id: 'heavy_weighted_pressure_plate',
+    detects: 'all', releaseTicks: 10,
+    craft: ['iron_ingot', 2] } };
+export const PRESSURE_PLATE_HARDNESS = 0.5;
+export const PRESSURE_PLATE_BLAST_RESISTANCE = 0.5;
+export const PRESSURE_PLATE_STACK = 64;
+export const PRESSURE_PLATE_HEIGHT_OFF = 0.0625;
+export const PRESSURE_PLATE_HEIGHT_ON = 0.03125;
+const PLATE_LIVING = ['player', 'mob',
+  'armor_stand'];
+const PLATE_NEVER = ['snowball', 'spectator',
+  'marker'];
+export function createPressurePlate(opts = {}) {
+  const kind = PRESSURE_PLATE_KINDS[opts.kind]
+    ? opts.kind : 'stone';
+  return { id: PRESSURE_PLATE_KINDS[kind].id, kind,
+    pressed: false, signal: 0, entities: 0,
+    emptyTicks: 0,
+    support: opts.support !== false,
+    broken: false, activations: 0 };
+}
+export function pressurePlateSignal(state) {
+  if (!state || state.broken) return 0;
+  return state.signal || 0;
+}
+function plateEligible(state, opts) {
+  const def = PRESSURE_PLATE_KINDS[state.kind]
+    || PRESSURE_PLATE_KINDS.stone;
+  const list = Array.isArray(opts.entities)
+    ? opts.entities : null;
+  if (!list) return Math.max(0,
+    Math.floor(opts.count || 0));
+  return list.filter((e) => {
+    const t = typeof e === 'string' ? e : e?.type;
+    if (PLATE_NEVER.includes(t)) return false;
+    return def.detects === 'all'
+      || PLATE_LIVING.includes(t);
+  }).length;
+}
+function plateSignalFor(kind, n) {
+  if (n <= 0) return 0;
+  if (kind === 'light_weighted')
+    return Math.min(15, n);
+  if (kind === 'heavy_weighted')
+    return Math.min(15, Math.ceil(n / 10));
+  return 15;
+}
+const plateView = (state) => ({
+  id: state?.broken ? null
+    : (state?.id || 'stone_pressure_plate'),
+  kind: state?.kind || 'stone',
+  pressed: !!state?.pressed && !state?.broken,
+  output: pressurePlateSignal(state),
+  strongSignal: pressurePlateSignal(state),
+  weakSignal: pressurePlateSignal(state),
+  powered: pressurePlateSignal(state) > 0,
+  entities: state?.entities || 0,
+  emptyTicks: state?.emptyTicks || 0,
+  height: state?.pressed
+    ? PRESSURE_PLATE_HEIGHT_ON
+    : PRESSURE_PLATE_HEIGHT_OFF,
+  activations: state?.activations || 0,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function plateDrop(state, cause) {
+  state.broken = true;
+  state.pressed = false;
+  state.signal = 0;
+  state.entities = 0;
+  return { drops: [{ id: state.id, count: 1 }],
+    cause, ...plateView(state) };
+}
+export function pressurePlateUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...plateView(state) });
+  if (!state || state.broken)
+    return fail('no-plate');
+  if (opts.support === false) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...plateDrop(state, 'support-loss') };
+  }
+  const n = plateEligible(state, opts);
+  if (n <= 0) return fail('no-entity');
+  const sig = plateSignalFor(state.kind, n);
+  const changed = sig !== state.signal;
+  if (!state.pressed)
+    state.activations = (state.activations || 0) + 1;
+  state.pressed = true;
+  state.signal = sig;
+  state.entities = n;
+  state.emptyTicks = 0;
+  return { ok: true, reason: 'pressed',
+    observerUpdate: changed, ...plateView(state) };
+}
+// One game tick with the caller entity report:
+// still occupied refreshes the signal, empty
+// counts toward the release delay.
+export function tickPressurePlate(state, opts = {}) {
+  const idle = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...plateView(state) });
+  if (!state || state.broken)
+    return idle('no-plate');
+  const n = plateEligible(state, opts);
+  if (n > 0) {
+    const r = pressurePlateUse(state,
+      { count: n });
+    return { ...r, reason: 'held' };
+  }
+  if (!state.pressed) return idle('not-pressed');
+  state.entities = 0;
+  state.emptyTicks += 1;
+  const def = PRESSURE_PLATE_KINDS[state.kind]
+    || PRESSURE_PLATE_KINDS.stone;
+  if (state.emptyTicks < def.releaseTicks)
+    return idle('releasing');
+  state.pressed = false;
+  state.signal = 0;
+  state.emptyTicks = 0;
+  return { ok: true, reason: 'released',
+    observerUpdate: true, ...plateView(state) };
+}
+export function pressurePlateBreak(state,
+    opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...plateView(state) };
+  if (opts.water || opts.lava)
+    return { drops: [], cause: 'fluid-safe',
+      ...plateView(state) };
+  if (opts.piston)
+    return plateDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return plateDrop(state, 'support-loss');
+  }
+  return plateDrop(state, 'break');
 }
 
 

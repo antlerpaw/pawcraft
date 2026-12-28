@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.66.0');
+  assert.equal(PAWCRAFT_VERSION, '0.67.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.66.0');
+  assert.equal(PAWCRAFT_VERSION, '0.67.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5842,4 +5842,85 @@ test('button use: pulse ticks, arrow, fragile', () => {
   assert.deepEqual(r.drops,
     [{ id: 'oak_button', count: 1 }]);
   assert.equal(buttonSignal(d), 0);
+});
+
+import { createPressurePlate, pressurePlateUse,
+  tickPressurePlate, pressurePlateBreak,
+  pressurePlateSignal, PRESSURE_PLATE_KINDS,
+  PRESSURE_PLATE_HARDNESS,
+  PRESSURE_PLATE_BLAST_RESISTANCE,
+  PRESSURE_PLATE_STACK }
+  from './pawcraft.js';
+test('pressure plate: detect, weighted, release', () => {
+  assert.equal(PRESSURE_PLATE_HARDNESS, 0.5);
+  assert.equal(PRESSURE_PLATE_BLAST_RESISTANCE, 0.5);
+  assert.equal(PRESSURE_PLATE_STACK, 64);
+  assert.deepEqual(PRESSURE_PLATE_KINDS.light_weighted.craft,
+    ['gold_ingot', 2]);
+  assert.deepEqual(PRESSURE_PLATE_KINDS.heavy_weighted.craft,
+    ['iron_ingot', 2]);
+  // Stone: living only, 15, 20 tick release.
+  let a = createPressurePlate({});
+  assert.equal(a.id, 'stone_pressure_plate');
+  let r = pressurePlateUse(a,
+    { entities: ['item', 'arrow'] });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'no-entity');
+  r = pressurePlateUse(a,
+    { entities: ['item', 'player'] });
+  assert.equal(r.output, 15);
+  assert.equal(r.strongSignal, 15);
+  assert.equal(r.weakSignal, 15);
+  assert.equal(r.entities, 1);
+  assert.equal(r.height, 0.03125);
+  assert.equal(r.observerUpdate, true);
+  for (let i = 0; i < 19; i++)
+    tickPressurePlate(a, { entities: [] });
+  assert.equal(pressurePlateSignal(a), 15);
+  r = tickPressurePlate(a, { entities: [] });
+  assert.equal(r.reason, 'released');
+  assert.equal(pressurePlateSignal(a), 0);
+  assert.equal(r.height, 0.0625);
+  // Wood: items count, snowballs never do.
+  let b = createPressurePlate({ kind: 'wood' });
+  r = pressurePlateUse(b, { entities: ['snowball'] });
+  assert.equal(r.ok, false);
+  r = pressurePlateUse(b, { entities: ['item'] });
+  assert.equal(r.output, 15);
+  // Weighted: count and ceil(count/10), cap 15,
+  // 10 tick release, signal change is an update.
+  let c = createPressurePlate(
+    { kind: 'light_weighted' });
+  r = pressurePlateUse(c, { count: 3 });
+  assert.equal(r.output, 3);
+  r = tickPressurePlate(c, { count: 20 });
+  assert.equal(r.output, 15);
+  assert.equal(r.observerUpdate, true);
+  for (let i = 0; i < 9; i++)
+    tickPressurePlate(c, { count: 0 });
+  assert.equal(pressurePlateSignal(c), 15);
+  r = tickPressurePlate(c, { count: 0 });
+  assert.equal(r.reason, 'released');
+  let d = createPressurePlate(
+    { kind: 'heavy_weighted' });
+  assert.equal(pressurePlateUse(d,
+    { count: 10 }).output, 1);
+  assert.equal(pressurePlateUse(d,
+    { count: 11 }).output, 2);
+  assert.equal(pressurePlateUse(d,
+    { count: 141 }).output, 15);
+  // Fluids safe, piston and support loss drop.
+  r = pressurePlateBreak(d, { water: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(d.broken, false);
+  r = pressurePlateBreak(d, { piston: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'heavy_weighted_pressure_plate',
+      count: 1 }]);
+  let e = createPressurePlate({ kind: 'nope' });
+  assert.equal(e.kind, 'stone');
+  pressurePlateUse(e, { entities: ['mob'] });
+  r = pressurePlateUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.equal(pressurePlateSignal(e), 0);
 });

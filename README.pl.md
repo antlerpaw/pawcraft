@@ -23,6 +23,33 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.67.0, użycie pressure plate.
+  pressurePlateUse plus createPressurePlate,
+  tickPressurePlate, pressurePlateBreak,
+  pressurePlateSignal i stałe PRESSURE_PLATE
+  (wiki Pressure Plate, model Java): crafting
+  z 2 tego samego materiału obok siebie (planki,
+  stone, polished blackstone, gold ingot dla
+  light weighted, iron ingot dla heavy
+  weighted), hardness 0.5, blast resistance 0.5,
+  stack 64, tylko na supporcie pod spodem.
+  Non-solid, wysokość 1/16 nieaktywna i 1/32
+  aktywna. Stone wykrywa tylko graczy, moby i
+  armor standy; wooden i weighted wszystkie
+  entity oprócz snowballi, spectatorów i
+  markerów. Stone i wooden emitują 15, light
+  weighted liczbę entity max 15, heavy weighted
+  ceil(count/10) max 15, słabo sąsiadów, mocno
+  blok pod spodem. Po odejściu ostatniego entity
+  zwalnia po 20 game tickach, weighted po 10.
+  Woda i lava go nie niszczą. Kruchy: piston
+  push/pull i utrata supportu upuszczają go,
+  break dropi siebie. Demo na stronie PawCraft.
+  Testy 198/198. Uczciwe braki: wiring, world
+  placement i stawianie w grach nie są tu
+  modelowane, vendored kopie w Bedwars i
+  Skyblock dalej czekają na sync, pełne 1:1
+  nie jest deklarowane.
 - 2026-12-28: PawCraft 0.66.0, użycie button.
   buttonUse oraz createButton, tickButton,
   buttonBreak, buttonSignal i stałe BUTTON (wiki

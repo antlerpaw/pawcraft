@@ -19,6 +19,35 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.67.0, pressure plate use.
+  pressurePlateUse plus createPressurePlate,
+  tickPressurePlate, pressurePlateBreak,
+  pressurePlateSignal and the PRESSURE_PLATE
+  constants (wiki Pressure Plate page, Java
+  model): crafted from 2 matching material side
+  by side (planks, stone, polished blackstone,
+  gold ingots for light weighted, iron ingots
+  for heavy weighted), hardness 0.5, blast
+  resistance 0.5, stacks to 64, sits only on
+  top of a support block. Non-solid, 1/16 block
+  high inactive and 1/32 active. Stone kinds
+  detect only players, mobs and armor stands;
+  wooden and weighted kinds detect all entities
+  except snowballs, spectators and markers.
+  Stone and wooden emit 15, light weighted
+  emits the entity count capped at 15, heavy
+  weighted emits ceil(count/10) capped at 15,
+  weakly powering direct neighbors and strongly
+  the block below. After the last entity leaves
+  it releases after 20 game ticks, weighted
+  after 10. Water and lava do not break it.
+  Fragile: a piston push or pull and losing the
+  support drop it, breaking drops itself. Live
+  demo on the PawCraft page. Tests 198/198.
+  Honest gaps: redstone wiring, world placement
+  and games placing plates are not modeled here,
+  vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.66.0, button use.
   buttonUse plus createButton, tickButton,
   buttonBreak, buttonSignal and the BUTTON
