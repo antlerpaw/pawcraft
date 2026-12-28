@@ -23,6 +23,38 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.51.0, użycie daylight detector.
+  daylightDetectorUse oraz createDaylightDetector,
+  tickDaylightDetector, daylightDetectorBreak,
+  daylightDetectorPowerFor, daylightDetectorSignal,
+  daylightDetectorBlockId i stałe DAYLIGHT_DETECTOR (wiki
+  Daylight Detector, model Java): craftowany z 3 glass
+  nad 3 nether quartz nad 3 dowolnymi wooden slab,
+  hardness i blast resistance 0.2, kopany ręką i każdym
+  narzędziem, axe najszybsza, stack 64, transparentny, w
+  Javie nie waterloggable i niepalny, zapala się od lawy,
+  wysoki na 3/8 bloku, piston go nie rusza, woda i lawa
+  opływają go, paliwo w furnace na 1.5 itema. Użycie
+  przełącza tryb inverted i od razu aktualizuje sygnał;
+  inaczej sygnał aktualizuje się co 20 ticków gry. Aktywny
+  daje słaby sygnał we wszystkie 6 kierunków. Tryb zwykły
+  idzie za tabelą wiki przy sky light 15 dla clear, rain
+  lub snow i thunder: clear szczyt 15 w południe, rain 12,
+  thunder 10, wszystkie 0 od ticka 13670 do 22330, cień
+  odejmuje brakujący sky light, a block light nigdy go
+  nie aktywuje. Zwykły nigdy nie daje sygnału w Netherze
+  i Endzie. Inverted to nie prosta inwersja: sygnał to 15
+  minus wewnętrzny sky light, więc czysta północ pod
+  niebem daje 11, pełne przykrycie zawsze 15, cień go
+  podnosi, a w Javie inverted w Netherze zawsze daje 15.
+  Rozbicie obu trybów dropi zwykły daylight detector,
+  nigdy formę inverted. Demo na żywo na stronie PawCraft.
+  Testy 179/179. Uczciwe braki: sky light i pogoda są
+  danymi od wywołującego, brak wpięcia w świat, piston i
+  redstone, gry jeszcze nie stawiają detectorów, kopie w
+  Bedwars i Skyblock czekają na sync, pełne 1:1
+  nieclaimowane.
+
 - 2026-12-28: PawCraft 0.50.0, użycie cake.
   cakeUse oraz createCake, cakeBreak, cakeSignal,
   cakeBlockId, isCandle, CANDLES i stałe CAKE (wiki

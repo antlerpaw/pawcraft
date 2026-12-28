@@ -19,6 +19,39 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.51.0, daylight detector use.
+  daylightDetectorUse plus createDaylightDetector,
+  tickDaylightDetector, daylightDetectorBreak,
+  daylightDetectorPowerFor, daylightDetectorSignal,
+  daylightDetectorBlockId and the DAYLIGHT_DETECTOR
+  constants (wiki Daylight Detector page, Java model):
+  crafted from 3 glass over 3 nether quartz over 3 any
+  wooden slabs, hardness and blast resistance 0.2, mined
+  by hand or any tool with an axe quickest, stacks to 64,
+  transparent, not waterloggable or flammable in Java,
+  catches fire from lava, 3/8 block high, pistons cannot
+  move it, water and lava flow around it, furnace fuel
+  for 1.5 items. Using it toggles inverted mode and
+  manually updates the output; otherwise output updates
+  every 20 game ticks. Active it emits weak power in all
+  six directions. Non-inverted power follows the wiki
+  table at sky light 15 for clear, rain or snow and
+  thunder: clear peaks 15 at noon, rain 12, thunder 10,
+  all 0 from tick 13670 to 22330, shade subtracts the
+  missing sky light and block light never activates it.
+  Non-inverted never signals in the Nether or the End.
+  Inverted is not a plain inversion: power is 15 minus
+  the internal sky light level, so clear midnight exposed
+  gives 11, fully covered gives 15 always, shade raises
+  it, and in Java inverted always gives 15 in the Nether.
+  Breaking either mode drops a regular daylight detector,
+  never the inverted form. Live demo on the PawCraft
+  page. Tests 179/179. Honest gaps: sky light and weather
+  are caller inputs, no world, piston or redstone wiring,
+  games do not place detectors yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1 not
+  claimed.
+
 - 2026-12-28: PawCraft 0.50.0, cake use.
   cakeUse plus createCake, cakeBreak, cakeSignal,
   cakeBlockId, isCandle, CANDLES and the CAKE constants

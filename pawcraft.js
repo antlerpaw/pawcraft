@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.50.0';
+export const PAWCRAFT_VERSION = '0.51.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4738,6 +4738,151 @@ export function cakeBreak(state, opts = {}) {
     cause: opts.piston ? 'piston'
       : opts.supportLost ? 'support-lost' : 'break',
     ...cakeView(state) };
+}
+
+// Daylight detector use (wiki Daylight Detector page, Java
+// model): crafted from 3 glass over 3 nether quartz over 3
+// any wooden slabs, hardness and blast resistance 0.2,
+// mined by hand or any tool, axe quickest, stacks to 64,
+// transparent, not waterloggable or flammable in Java,
+// catches fire from lava, 3/8 block high, pistons cannot
+// move it, water and lava flow around it, furnace fuel
+// for 1.5 items. Using it toggles inverted mode and
+// manually updates the output; otherwise output updates
+// every 20 game ticks (1 second). Active it emits weak
+// power in all six directions. Non-inverted power follows
+// the wiki table at sky light 15 for clear, rain or snow
+// and thunder (clear peaks 15 at noon, rain 12, thunder
+// 10, all 0 from 13670 to 22330); shade subtracts the
+// missing sky light. Block light never activates it.
+// Non-inverted never signals in the Nether or the End.
+// Inverted is not a plain inversion: power is 15 minus
+// the internal sky light level, so clear midnight exposed
+// (internal 4) gives 11, fully covered gives 15 always,
+// shade raises it; in Java inverted always gives 15 in
+// the Nether. Breaking either mode drops a regular
+// daylight detector, never the inverted form.
+export const DAYLIGHT_DETECTOR_ID = 'daylight_detector';
+export const DAYLIGHT_DETECTOR_INVERTED_ID =
+  'daylight_detector_inverted';
+export const DAYLIGHT_DETECTOR_HARDNESS = 0.2;
+export const DAYLIGHT_DETECTOR_BLAST_RESISTANCE = 0.2;
+export const DAYLIGHT_DETECTOR_HEIGHT = 3 / 8;
+export const DAYLIGHT_DETECTOR_STACK = 64;
+export const DAYLIGHT_DETECTOR_FUEL_ITEMS = 1.5;
+export const DAYLIGHT_DETECTOR_UPDATE_TICKS = 20;
+// [start tick, power] breakpoints, sky light 15, wiki table.
+export const DAYLIGHT_POWER_TABLE = {
+  clear: [[0,7],[167,8],[536,9],[934,10],[1372,11],
+    [1866,12],[2445,13],[3176,14],[4295,15],[7706,14],
+    [8826,13],[9557,12],[10136,11],[10629,10],[11067,9],
+    [11465,8],[11835,7],[12041,6],[12233,5],[12471,4],
+    [12705,3],[12931,2],[13219,1],[13670,0],[22331,1],
+    [22782,2],[23070,3],[23297,4],[23530,5],[23768,6],
+    [23961,7]],
+  rain: [[0,6],[395,7],[883,8],[1430,9],[2070,10],
+    [2876,11],[4109,12],[7892,11],[9125,10],[9931,9],
+    [10571,8],[11119,7],[11607,6],[12010,5],[12256,4],
+    [12497,3],[12769,2],[13203,1],[13670,0],[22331,1],
+    [22799,2],[23232,3],[23505,4],[23746,5],[23992,6]],
+  thunder: [[0,4],[60,5],[442,6],[1040,7],[1736,8],
+    [2609,9],[3943,10],[8059,9],[9392,8],[10266,7],
+    [10962,6],[11560,5],[11941,4],[12300,3],[12648,2],
+    [13058,1],[13670,0],[22331,1],[22944,2],[23353,3],
+    [23701,4]],
+};
+const ddClamp15 = (n, dflt) => Math.max(0, Math.min(15,
+  Math.floor(n ?? dflt) || 0));
+export function daylightDetectorPowerFor(timeOfDay = 6000,
+    opts = {}) {
+  const dim = String(opts.dimension ?? 'overworld')
+    .toLowerCase();
+  const sky = ddClamp15(opts.internalSkyLight ??
+    opts.skyLight, 15);
+  if (opts.inverted) {
+    if (dim === 'nether' || dim === 'the_nether') return 15;
+    return 15 - sky;
+  }
+  if (dim !== 'overworld') return 0;
+  const w = String(opts.weather ?? 'clear').toLowerCase();
+  const table = DAYLIGHT_POWER_TABLE[
+    w === 'thunder' ? 'thunder'
+    : (w === 'rain' || w === 'snow') ? 'rain' : 'clear'];
+  const t = ((Math.floor(timeOfDay) || 0) % 24000 + 24000)
+    % 24000;
+  let power = table[0][1];
+  for (const [start, p] of table) if (t >= start) power = p;
+  return Math.max(0, power - (15 - sky));
+}
+export function createDaylightDetector(opts = {}) {
+  return { id: DAYLIGHT_DETECTOR_ID,
+    inverted: !!opts.inverted,
+    power: ddClamp15(opts.power, 0),
+    broken: false, uses: 0, updates: 0 };
+}
+export function daylightDetectorBlockId(state) {
+  if (!state || state.broken) return null;
+  return state.inverted ? DAYLIGHT_DETECTOR_INVERTED_ID
+    : DAYLIGHT_DETECTOR_ID;
+}
+export function daylightDetectorSignal(state) {
+  return !state || state.broken ? 0 : state.power;
+}
+const daylightDetectorView = (state) => ({
+  id: state?.broken ? null : DAYLIGHT_DETECTOR_ID,
+  blockId: daylightDetectorBlockId(state),
+  inverted: !!state?.inverted,
+  power: daylightDetectorSignal(state),
+  signal: daylightDetectorSignal(state),
+  weakPowerDirections: state && !state.broken
+    && state.power > 0 ? 6 : 0,
+  broken: !!state?.broken, uses: state?.uses ?? 0,
+  updates: state?.updates ?? 0 });
+function daylightDetectorRefresh(state, env = {}) {
+  const before = state.power;
+  state.power = daylightDetectorPowerFor(
+    env.timeOfDay ?? 6000,
+    { ...env, inverted: state.inverted });
+  state.updates = (state.updates ?? 0) + 1;
+  return { updated: true, changed: state.power !== before,
+    ...daylightDetectorView(state) };
+}
+// Scheduled update: only when gametime is divisible by 20.
+export function tickDaylightDetector(state, env = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-detector', updated: false, changed: false,
+    ...daylightDetectorView(state) };
+  const gt = env.gametime ?? env.gameTime;
+  if (gt != null && ((Math.floor(gt) % 20) + 20) % 20 !== 0)
+    return { ok: true, updated: false, changed: false,
+      ...daylightDetectorView(state) };
+  return { ok: true, ...daylightDetectorRefresh(state, env) };
+}
+// Right-click toggles inverted and manually updates at once.
+export function daylightDetectorUse(state, env = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-detector', consumed: 0, updated: false,
+    changed: false, ...daylightDetectorView(state) };
+  state.inverted = !state.inverted;
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: state.inverted
+      ? 'inverted' : 'regular', consumed: 0,
+    ...daylightDetectorRefresh(state, env) };
+}
+// Break drops a regular detector even when inverted.
+// Pistons cannot move it; fluids flow around, no effect.
+export function daylightDetectorBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...daylightDetectorView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable',
+    ...daylightDetectorView(state) };
+  if (opts.water || opts.lava) return { drops: [],
+    moved: false, cause: 'fluid-flows-around',
+    ...daylightDetectorView(state) };
+  state.broken = true; state.power = 0;
+  return { drops: [{ id: DAYLIGHT_DETECTOR_ID, count: 1 }],
+    cause: 'break', ...daylightDetectorView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

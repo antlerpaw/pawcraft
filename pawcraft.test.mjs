@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.50.0');
+  assert.equal(PAWCRAFT_VERSION, '0.51.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.50.0');
+  assert.equal(PAWCRAFT_VERSION, '0.51.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4476,4 +4476,83 @@ test('0.50.0 cake: candle, light, break drops', () => {
   r = cakeBreak(c3, { fallingBlock: 'sand' });
   assert.deepEqual(r.drops, [{ id: 'sand', count: 1 }]);
   assert.equal(c3.broken, false);
+});
+
+import { createDaylightDetector, daylightDetectorUse,
+  tickDaylightDetector, daylightDetectorBreak,
+  daylightDetectorPowerFor, daylightDetectorSignal,
+  daylightDetectorBlockId, DAYLIGHT_DETECTOR_HARDNESS,
+  DAYLIGHT_DETECTOR_HEIGHT, DAYLIGHT_DETECTOR_STACK,
+  DAYLIGHT_DETECTOR_UPDATE_TICKS } from './pawcraft.js';
+test('0.51.0 daylight detector: wiki power table', () => {
+  assert.equal(DAYLIGHT_DETECTOR_HARDNESS, 0.2);
+  assert.equal(DAYLIGHT_DETECTOR_HEIGHT, 3 / 8);
+  assert.equal(DAYLIGHT_DETECTOR_STACK, 64);
+  assert.equal(DAYLIGHT_DETECTOR_UPDATE_TICKS, 20);
+  // Clear: dawn 7, noon peak 15, night 0, pre-dawn climbs.
+  assert.equal(daylightDetectorPowerFor(0), 7);
+  assert.equal(daylightDetectorPowerFor(6000), 15);
+  assert.equal(daylightDetectorPowerFor(18000), 0);
+  assert.equal(daylightDetectorPowerFor(22331), 1);
+  assert.equal(daylightDetectorPowerFor(23961), 7);
+  assert.equal(daylightDetectorPowerFor(24000), 7);
+  // Rain peaks 12, thunder peaks 10, both 0 at midnight.
+  assert.equal(daylightDetectorPowerFor(6000,
+    { weather: 'rain' }), 12);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { weather: 'snow' }), 12);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { weather: 'thunder' }), 10);
+  assert.equal(daylightDetectorPowerFor(18000,
+    { weather: 'thunder' }), 0);
+  // Shade subtracts missing sky light, block light ignored.
+  assert.equal(daylightDetectorPowerFor(6000,
+    { skyLight: 10, blockLight: 15 }), 10);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { skyLight: 0 }), 0);
+  // Non-inverted never signals in Nether or End.
+  for (const dimension of ['nether', 'the_end'])
+    assert.equal(daylightDetectorPowerFor(6000,
+      { dimension }), 0);
+});
+test('0.51.0 daylight detector: inverted, tick, break', () => {
+  // Inverted: 15 minus internal sky light, not plain flip.
+  assert.equal(daylightDetectorPowerFor(18000,
+    { inverted: true, internalSkyLight: 4 }), 11);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { inverted: true, internalSkyLight: 0 }), 15);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { inverted: true, internalSkyLight: 15 }), 0);
+  assert.equal(daylightDetectorPowerFor(6000,
+    { inverted: true, dimension: 'nether' }), 15);
+  const d = createDaylightDetector();
+  // Scheduled update only every 20 gametime ticks.
+  let r = tickDaylightDetector(d,
+    { gametime: 21, timeOfDay: 6000 });
+  assert.equal(r.updated, false); assert.equal(d.power, 0);
+  r = tickDaylightDetector(d,
+    { gametime: 40, timeOfDay: 6000 });
+  assert.equal(r.updated, true); assert.equal(r.power, 15);
+  assert.equal(r.weakPowerDirections, 6);
+  // Use toggles inverted and updates immediately.
+  r = daylightDetectorUse(d,
+    { timeOfDay: 18000, internalSkyLight: 4 });
+  assert.equal(r.reason, 'inverted'); assert.equal(r.power, 11);
+  assert.equal(daylightDetectorBlockId(d),
+    'daylight_detector_inverted');
+  r = daylightDetectorUse(d, { timeOfDay: 18000 });
+  assert.equal(r.reason, 'regular'); assert.equal(r.power, 0);
+  assert.equal(daylightDetectorSignal(d), 0);
+  // Piston cannot move it, fluids flow around it.
+  daylightDetectorUse(d, { internalSkyLight: 4 });
+  r = daylightDetectorBreak(d, { piston: true });
+  assert.deepEqual(r.drops, []); assert.equal(d.broken, false);
+  r = daylightDetectorBreak(d, { water: true });
+  assert.deepEqual(r.drops, []); assert.equal(d.broken, false);
+  // Breaking inverted drops a regular detector.
+  r = daylightDetectorBreak(d, { tool: 'hand' });
+  assert.deepEqual(r.drops,
+    [{ id: 'daylight_detector', count: 1 }]);
+  assert.equal(daylightDetectorUse(d).reason, 'no-detector');
+  assert.deepEqual(daylightDetectorBreak(d).drops, []);
 });
