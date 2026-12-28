@@ -23,6 +23,32 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.69.0, użycie tripwire hook.
+  tripwireHookUse plus createTripwireHook,
+  tickTripwireHook, tripwireHookBreak,
+  tripwireHookSignal i stałe TRIPWIRE_HOOK
+  (wiki Tripwire Hook, model Java): crafting
+  z 1 iron ingot nad 1 stickiem nad 1 dowolną
+  deską, daje 2, hardness 0, blast
+  resistance 0, stack 64, instant break
+  dowolnym narzędziem albo ręką. Z boku
+  bloku, poziomy facing, support wymagany.
+  Dwa hooki naprzeciw siebie na tym samym
+  poziomie połączone prostą linią 1 do 40
+  string uzbrajają obwód; gdy entity dotyka
+  stringa oba hooki emitują 15, mocno
+  zasilając bloki przyczepienia, sygnał
+  znika gdy string jest czysty. Zerwanie
+  stringa bez shears aktywuje hooki na 10
+  game ticków, shears tną po cichu. Kruchy:
+  utrata supportu, piston push/pull i woda
+  upuszczają go, lava niszczy bez dropu,
+  break dropi siebie. Demo na stronie
+  PawCraft. Testy 200/200. Uczciwe braki:
+  wiring, world placement i stawianie w
+  grach nie są tu modelowane, vendored kopie
+  w Bedwars i Skyblock dalej czekają na
+  sync, pełne 1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.68.0, użycie redstone torch.
   redstoneTorchUse plus createRedstoneTorch,
   tickRedstoneTorch, redstoneTorchUpdate,

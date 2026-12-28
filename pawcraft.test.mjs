@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.68.0');
+  assert.equal(PAWCRAFT_VERSION, '0.69.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.68.0');
+  assert.equal(PAWCRAFT_VERSION, '0.69.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6081,4 +6081,113 @@ test('redstone torch: invert, delay, burnout', () => {
   assert.deepEqual(r.drops, []);
   assert.equal(r.cause, 'lava-destroyed');
   assert.equal(redstoneTorchSignal(c), 0);
+});
+
+import { createTripwireHook, tripwireHookUse,
+  tickTripwireHook, tripwireHookBreak,
+  tripwireHookSignal, TRIPWIRE_HOOK_ID,
+  TRIPWIRE_HOOK_CRAFT, TRIPWIRE_HOOK_YIELD,
+  TRIPWIRE_HOOK_HARDNESS,
+  TRIPWIRE_HOOK_BLAST_RESISTANCE,
+  TRIPWIRE_HOOK_STACK, TRIPWIRE_HOOK_SIGNAL,
+  TRIPWIRE_HOOK_MIN_STRING,
+  TRIPWIRE_HOOK_MAX_STRING,
+  TRIPWIRE_HOOK_BREAK_PULSE_TICKS }
+  from './pawcraft.js';
+test('tripwire hook: arm, trigger, shears', () => {
+  assert.equal(TRIPWIRE_HOOK_ID, 'tripwire_hook');
+  assert.deepEqual(TRIPWIRE_HOOK_CRAFT,
+    ['iron_ingot', 'stick', 'planks']);
+  assert.equal(TRIPWIRE_HOOK_YIELD, 2);
+  assert.equal(TRIPWIRE_HOOK_HARDNESS, 0);
+  assert.equal(TRIPWIRE_HOOK_BLAST_RESISTANCE, 0);
+  assert.equal(TRIPWIRE_HOOK_STACK, 64);
+  assert.equal(TRIPWIRE_HOOK_SIGNAL, 15);
+  assert.equal(TRIPWIRE_HOOK_MIN_STRING, 1);
+  assert.equal(TRIPWIRE_HOOK_MAX_STRING, 40);
+  assert.equal(TRIPWIRE_HOOK_BREAK_PULSE_TICKS, 10);
+  // No support: not placed, no signal.
+  let bad = createTripwireHook(
+    { support: false });
+  assert.equal(tripwireHookSignal(bad), 0);
+  assert.equal(tripwireHookUse(bad,
+    { stringLength: 3 }).reason, 'no-support');
+  // Circuit validity: 1..40 string, facing
+  // pair, straight, same level.
+  let a = createTripwireHook({ facing: 'east' });
+  for (const opts of [{ stringLength: 0 },
+      { stringLength: 41 },
+      { stringLength: 3, oppositeFacing: false },
+      { stringLength: 3, straight: false },
+      { stringLength: 3, sameLevel: false }]) {
+    const r = tripwireHookUse(a, opts);
+    assert.equal(r.reason, 'invalid-circuit');
+    assert.equal(r.armed, false);
+    assert.equal(r.output, 0);
+  }
+  let r = tripwireHookUse(a, { stringLength: 40 });
+  assert.equal(r.reason, 'armed');
+  assert.equal(r.output, 0);
+  // Touch triggers 15, held stays, clear stops.
+  r = tripwireHookUse(a, { entityTouching: true });
+  assert.equal(r.reason, 'triggered');
+  assert.equal(r.output, 15);
+  assert.equal(r.strongSignal, 15);
+  assert.equal(tripwireHookSignal(a), 15);
+  r = tripwireHookUse(a, { entityTouching: true });
+  assert.equal(r.reason, 'held');
+  assert.equal(r.observerUpdate, false);
+  r = tripwireHookUse(a, { entityTouching: false });
+  assert.equal(r.reason, 'released');
+  assert.equal(r.output, 0);
+  // Unarmed touch does nothing.
+  let b = createTripwireHook({});
+  r = tripwireHookUse(b, { entityTouching: true });
+  assert.equal(r.reason, 'not-armed');
+  assert.equal(r.output, 0);
+  // String broken without shears: 10 tick
+  // pulse, then disarmed.
+  tripwireHookUse(b, { stringLength: 1 });
+  r = tripwireHookUse(b, { stringBroken: true });
+  assert.equal(r.reason, 'string-broken-pulse');
+  assert.equal(r.output, 15);
+  assert.equal(r.armed, false);
+  for (let i = 0; i < 9; i++) {
+    r = tickTripwireHook(b);
+    assert.equal(r.output, 15);
+  }
+  r = tickTripwireHook(b);
+  assert.equal(r.reason, 'pulse-ended');
+  assert.equal(r.output, 0);
+  // Shears cut silently, even while triggered.
+  let c = createTripwireHook({});
+  tripwireHookUse(c, { stringLength: 5 });
+  tripwireHookUse(c, { entityTouching: true });
+  r = tripwireHookUse(c,
+    { stringBroken: true, shears: true });
+  assert.equal(r.reason, 'disarmed-shears');
+  assert.equal(r.output, 0);
+  assert.equal(r.armed, false);
+  // Drops: piston, water, support, break drop
+  // itself; lava destroys, no drop, no signal.
+  for (const opts of [{ piston: true },
+      { water: true }, {}]) {
+    const d = createTripwireHook({});
+    tripwireHookUse(d, { stringLength: 2 });
+    tripwireHookUse(d, { entityTouching: true });
+    r = tripwireHookBreak(d, opts);
+    assert.deepEqual(r.drops,
+      [{ id: 'tripwire_hook', count: 1 }]);
+    assert.equal(r.output, 0);
+    assert.equal(tripwireHookSignal(d), 0);
+  }
+  const e = createTripwireHook({});
+  r = tripwireHookUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'tripwire_hook', count: 1 }]);
+  const f = createTripwireHook({});
+  r = tripwireHookBreak(f, { lava: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'lava-destroyed');
 });

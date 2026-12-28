@@ -19,6 +19,35 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.69.0, tripwire hook use.
+  tripwireHookUse plus createTripwireHook,
+  tickTripwireHook, tripwireHookBreak,
+  tripwireHookSignal and the TRIPWIRE_HOOK
+  constants (wiki Tripwire Hook page, Java
+  model): crafted from 1 iron ingot above 1
+  stick above 1 any planks, yields 2,
+  hardness 0, blast resistance 0, stacks to
+  64, breaks instantly with any tool or
+  hand. Attaches to the side of a block,
+  horizontal facing, support required. Two
+  hooks facing each other at the same level
+  joined by a straight horizontal line of 1
+  to 40 string arm the circuit; while any
+  entity touches the string both hooks emit
+  15, strongly powering their attachment
+  blocks, and the signal stops when the
+  string is clear. Breaking the string
+  without shears activates the hooks for
+  10 game ticks, shears cut it silently.
+  Fragile: support loss, piston push or pull
+  and water drop it, lava destroys it with
+  no drop, breaking drops itself. Live demo
+  on the PawCraft page. Tests 200/200.
+  Honest gaps: redstone wiring, world
+  placement and games placing hooks are not
+  modeled here, vendored copies in Bedwars
+  and Skyblock still need the sync, full 1:1
+  not claimed.
 - 2026-12-28: PawCraft 0.68.0, redstone torch use.
   redstoneTorchUse plus createRedstoneTorch,
   tickRedstoneTorch, redstoneTorchUpdate,

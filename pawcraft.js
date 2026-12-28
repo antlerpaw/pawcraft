@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.68.0';
+export const PAWCRAFT_VERSION = '0.69.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7786,6 +7786,212 @@ export function redstoneTorchBreak(state,
     return torchDrop(state, 'support-loss');
   }
   return torchDrop(state, 'break');
+}
+
+// Tripwire hook (wiki Tripwire Hook page,
+// Java model): crafted from 1 iron ingot
+// above 1 stick above 1 any planks in a
+// column, yields 2, hardness 0, blast
+// resistance 0, stacks to 64, breaks
+// instantly with any tool or hand. Attaches
+// to the side of a block, horizontal facing
+// only, support required. A valid circuit
+// is two hooks facing each other at the
+// same level joined by a straight
+// horizontal line of 1 to 40 string; then
+// the hook is armed. While any entity
+// touches the string (touching the hook
+// itself does not count) both hooks emit
+// 15, strongly powering their attachment
+// blocks; the signal stops when the string
+// is clear. Breaking the string without
+// shears activates the hooks for 0.5 s
+// (10 game ticks) and disarms the circuit;
+// shears cut it silently with no signal.
+// Breaking a hook or its attachment sends
+// no signal. Fragile: support loss, piston
+// push or pull and water drop it, lava
+// destroys it with no drop, breaking drops
+// itself. Caller reports the circuit and
+// string contact. Not modeled: redstone
+// wiring, world placement and games
+// placing hooks are caller inputs.
+export const TRIPWIRE_HOOK_ID = 'tripwire_hook';
+export const TRIPWIRE_HOOK_CRAFT =
+  ['iron_ingot', 'stick', 'planks'];
+export const TRIPWIRE_HOOK_YIELD = 2;
+export const TRIPWIRE_HOOK_HARDNESS = 0;
+export const TRIPWIRE_HOOK_BLAST_RESISTANCE = 0;
+export const TRIPWIRE_HOOK_STACK = 64;
+export const TRIPWIRE_HOOK_SIGNAL = 15;
+export const TRIPWIRE_HOOK_MIN_STRING = 1;
+export const TRIPWIRE_HOOK_MAX_STRING = 40;
+export const TRIPWIRE_HOOK_BREAK_PULSE_TICKS = 10;
+const HOOK_FACINGS =
+  ['north', 'south', 'east', 'west'];
+export function createTripwireHook(opts = {}) {
+  const facing = HOOK_FACINGS.includes(opts.facing)
+    ? opts.facing : 'east';
+  const support = opts.support !== false;
+  return { id: TRIPWIRE_HOOK_ID, facing,
+    placed: support, support, armed: false,
+    triggered: false, stringLength: 0,
+    pulseTicks: 0, broken: false };
+}
+export function tripwireHookSignal(state) {
+  if (!state || state.broken || !state.placed
+      || !state.triggered)
+    return 0;
+  return TRIPWIRE_HOOK_SIGNAL;
+}
+const hookView = (state) => ({
+  id: state?.broken || !state?.placed ? null
+    : TRIPWIRE_HOOK_ID,
+  facing: state?.facing || 'east',
+  placed: !!state?.placed && !state?.broken,
+  armed: !!state?.armed && !state?.broken,
+  triggered: !!state?.triggered
+    && !state?.broken,
+  output: tripwireHookSignal(state),
+  strongSignal: tripwireHookSignal(state),
+  weakSignal: tripwireHookSignal(state),
+  stringLength: state?.stringLength || 0,
+  pulseTicks: state?.pulseTicks || 0,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function hookDrop(state, cause, drop = true) {
+  const wasPlaced = state.placed;
+  state.broken = true;
+  state.armed = false;
+  state.triggered = false;
+  state.pulseTicks = 0;
+  return { drops: drop && wasPlaced
+      ? [{ id: TRIPWIRE_HOOK_ID, count: 1 }]
+      : [],
+    cause, ...hookView(state) };
+}
+export function tripwireHookUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...hookView(state) });
+  if (!state || state.broken)
+    return fail('no-hook');
+  if (!state.placed) return fail('no-support');
+  if (opts.support === false
+      || opts.supportLoss) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...hookDrop(state, 'support-loss') };
+  }
+  if (opts.stringBroken || opts.cutString) {
+    if (opts.shears) {
+      const was = state.triggered;
+      state.armed = false;
+      state.triggered = false;
+      state.pulseTicks = 0;
+      state.stringLength = 0;
+      return { ok: true,
+        reason: 'disarmed-shears',
+        observerUpdate: was, ...hookView(state) };
+    }
+    if (!state.armed) return fail('not-armed');
+    state.armed = false;
+    state.triggered = true;
+    state.pulseTicks =
+      TRIPWIRE_HOOK_BREAK_PULSE_TICKS;
+    state.stringLength = 0;
+    return { ok: true,
+      reason: 'string-broken-pulse',
+      observerUpdate: true, ...hookView(state) };
+  }
+  if (opts.stringLength !== undefined
+      || opts.connect) {
+    const len = opts.stringLength;
+    const valid = Number.isInteger(len)
+      && len >= TRIPWIRE_HOOK_MIN_STRING
+      && len <= TRIPWIRE_HOOK_MAX_STRING
+      && opts.oppositeFacing !== false
+      && opts.straight !== false
+      && opts.sameLevel !== false;
+    if (!valid) {
+      state.armed = false;
+      return fail('invalid-circuit');
+    }
+    state.armed = true;
+    state.stringLength = len;
+    return { ok: true, reason: 'armed',
+      observerUpdate: true, ...hookView(state) };
+  }
+  if (opts.disconnect) {
+    state.armed = false;
+    state.triggered = false;
+    state.stringLength = 0;
+    return { ok: true, reason: 'disconnected',
+      observerUpdate: true, ...hookView(state) };
+  }
+  const touching = opts.entityTouching
+    ?? opts.touching
+    ?? (opts.entities !== undefined
+      ? opts.entities > 0 : undefined);
+  if (touching !== undefined) {
+    if (!state.armed && !state.pulseTicks)
+      return fail('not-armed');
+    if (touching) {
+      const was = state.triggered;
+      state.triggered = true;
+      return { ok: true,
+        reason: was ? 'held' : 'triggered',
+        observerUpdate: !was,
+        ...hookView(state) };
+    }
+    if (state.pulseTicks > 0)
+      return { ok: true, reason: 'pulse-held',
+        observerUpdate: false,
+        ...hookView(state) };
+    const was = state.triggered;
+    state.triggered = false;
+    return { ok: true,
+      reason: was ? 'released' : 'clear',
+      observerUpdate: was, ...hookView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...hookView(state) };
+}
+// One game tick: only the string-break pulse
+// counts down; entity contact holds the
+// signal with no timer.
+export function tickTripwireHook(state) {
+  if (!state || state.broken || !state.placed)
+    return { ok: false, reason: 'no-hook',
+      observerUpdate: false, ...hookView(state) };
+  if (!state.pulseTicks)
+    return { ok: true,
+      reason: state.triggered ? 'held' : 'idle',
+      observerUpdate: false, ...hookView(state) };
+  state.pulseTicks -= 1;
+  if (state.pulseTicks > 0)
+    return { ok: true, reason: 'pulse',
+      observerUpdate: false, ...hookView(state) };
+  state.triggered = false;
+  return { ok: true, reason: 'pulse-ended',
+    observerUpdate: true, ...hookView(state) };
+}
+export function tripwireHookBreak(state,
+    opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...hookView(state) };
+  if (opts.lava)
+    return hookDrop(state, 'lava-destroyed',
+      false);
+  if (opts.water)
+    return hookDrop(state, 'water-drop');
+  if (opts.piston)
+    return hookDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return hookDrop(state, 'support-loss');
+  }
+  return hookDrop(state, 'break');
 }
 
 // Armor: points and toughness, Java reduction formula.
