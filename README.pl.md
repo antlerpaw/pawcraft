@@ -23,6 +23,32 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.66.0, użycie button.
+  buttonUse oraz createButton, tickButton,
+  buttonBreak, buttonSignal i stałe BUTTON (wiki
+  Button, model Java): stone z 1 stone, wooden
+  z 1 plank, polished blackstone z 1 polished
+  blackstone, hardness 0.5, blast resistance 0.5,
+  stack 64, przyczepia się do podłogi, ściany
+  albo sufitu z poziomym kierunkiem i potrzebuje
+  tego supportu. Prawy klik wciska: sygnał 15,
+  mocno zasilając przyczepiony blok i słabo
+  pozostałe sąsiednie, sam zwalnia po 10 game
+  tick dla stone albo 15 dla wooden. Ponowne
+  wciśnięcie w trakcie nic nie robi i nie
+  przedłuża impulsu. Strzała albo trident wbite
+  w wooden trzymają go wciśniętym aż znikną,
+  stone ignoruje pociski, sneak-stawianie nie
+  wciska. Wciśnięcie i zwolnienie to block update
+  widziane przez observer. Kruchy: piston push
+  albo pull dropi go zamiast ruszać, utrata
+  supportu też go dropi, zniszczenie dropi
+  siebie. Demo na stronie PawCraft. Testy
+  197/197. Uczciwe braki: okablowanie redstone,
+  stawianie w świecie i gry stawiające buttony
+  nie są tu modelowane, vendored kopie w Bedwars
+  i Skyblock nadal wymagają synchronizacji,
+  pełne 1:1 nie jest deklarowane.
 - 2026-12-28: PawCraft 0.65.0, użycie lever.
   leverUse oraz createLever, leverBreak,
   leverSignal i stałe LEVER (wiki Lever, model

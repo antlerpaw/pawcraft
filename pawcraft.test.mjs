@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.65.0');
+  assert.equal(PAWCRAFT_VERSION, '0.66.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.65.0');
+  assert.equal(PAWCRAFT_VERSION, '0.66.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5767,4 +5767,79 @@ test('lever use: toggle, strong and weak, fragile', () => {
   assert.deepEqual(r.drops,
     [{ id: 'lever', count: 1 }]);
   assert.equal(r.cause, 'break');
+});
+
+import { createButton, buttonUse, tickButton,
+  buttonBreak, buttonSignal, BUTTON_KINDS,
+  BUTTON_HARDNESS, BUTTON_BLAST_RESISTANCE,
+  BUTTON_STACK, BUTTON_SIGNAL }
+  from './pawcraft.js';
+test('button use: pulse ticks, arrow, fragile', () => {
+  assert.equal(BUTTON_HARDNESS, 0.5);
+  assert.equal(BUTTON_BLAST_RESISTANCE, 0.5);
+  assert.equal(BUTTON_STACK, 64);
+  assert.equal(BUTTON_SIGNAL, 15);
+  assert.equal(BUTTON_KINDS.stone.ticks, 10);
+  assert.equal(BUTTON_KINDS.wood.ticks, 15);
+  assert.equal(
+    BUTTON_KINDS.polished_blackstone.ticks, 10);
+  // Stone: 15 for exactly 10 ticks, no extend.
+  let a = createButton({ face: 'floor',
+    facing: 'north' });
+  assert.equal(a.id, 'stone_button');
+  assert.equal(buttonSignal(a), 0);
+  let r = buttonUse(a);
+  assert.equal(r.ok, true);
+  assert.equal(r.output, 15);
+  assert.equal(r.strongSignal, 15);
+  assert.equal(r.weakSignal, 15);
+  assert.equal(r.ticksLeft, 10);
+  assert.equal(r.observerUpdate, true);
+  r = buttonUse(a);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'already-pressed');
+  assert.equal(a.ticksLeft, 10);
+  for (let i = 0; i < 9; i++) tickButton(a);
+  assert.equal(buttonSignal(a), 15);
+  r = tickButton(a);
+  assert.equal(r.reason, 'released');
+  assert.equal(r.observerUpdate, true);
+  assert.equal(buttonSignal(a), 0);
+  assert.equal(tickButton(a).ok, false);
+  // Stone ignores projectiles, wood is held by one.
+  r = buttonUse(a, { projectile: true });
+  assert.equal(r.reason, 'projectile');
+  assert.equal(a.pressed, false);
+  let b = createButton({ kind: 'wood' });
+  assert.equal(b.id, 'oak_button');
+  r = buttonUse(b);
+  assert.equal(r.ticksLeft, 15);
+  for (let i = 0; i < 15; i++) tickButton(b);
+  assert.equal(b.pressed, false);
+  r = buttonUse(b, { projectile: true });
+  assert.equal(r.reason, 'arrow-pressed');
+  for (let i = 0; i < 30; i++) tickButton(b);
+  assert.equal(buttonSignal(b), 15);
+  r = tickButton(b, { arrowStuck: false });
+  assert.equal(r.reason, 'released');
+  assert.equal(buttonSignal(b), 0);
+  // Sneak-place, bad kind fallback, fragile drops.
+  r = buttonUse(b, { sneaking: true,
+    placing: true });
+  assert.equal(r.reason, 'placing');
+  let c = createButton({ kind: 'nope',
+    face: 'side', facing: 'up' });
+  assert.equal(c.kind, 'stone');
+  assert.equal(c.face, 'wall');
+  r = buttonBreak(c, { piston: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'stone_button', count: 1 }]);
+  assert.equal(buttonUse(c).ok, false);
+  let d = createButton({ kind: 'wood' });
+  buttonUse(d);
+  r = buttonUse(d, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'oak_button', count: 1 }]);
+  assert.equal(buttonSignal(d), 0);
 });

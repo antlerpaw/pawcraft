@@ -19,6 +19,33 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.66.0, button use.
+  buttonUse plus createButton, tickButton,
+  buttonBreak, buttonSignal and the BUTTON
+  constants (wiki Button page, Java model): stone
+  from 1 stone, wooden from 1 plank, polished
+  blackstone from 1 polished blackstone, hardness
+  0.5, blast resistance 0.5, stacks to 64,
+  attaches to floor, wall or ceiling with a
+  horizontal facing and needs that support.
+  Right-click presses: signal 15, strongly
+  powering the attached block and weakly the
+  other adjacent blocks, releasing itself after
+  10 game ticks for stone kinds or 15 for wooden.
+  Pressing again while pressed does nothing and
+  does not extend the pulse. An arrow or trident
+  stuck in a wooden button keeps it pressed until
+  the projectile is gone, stone kinds ignore
+  projectiles, sneak-placing does not press.
+  Press and release are block updates an observer
+  sees. Fragile: a piston push or pull drops it
+  instead of moving it, losing the support drops
+  it too, breaking drops itself. Live demo on the
+  PawCraft page. Tests 197/197. Honest gaps:
+  redstone wiring, world placement and games
+  placing buttons are not modeled here, vendored
+  copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.65.0, lever use.
   leverUse plus createLever, leverBreak,
   leverSignal and the LEVER constants (wiki Lever

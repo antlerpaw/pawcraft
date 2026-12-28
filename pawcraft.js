@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.65.0';
+export const PAWCRAFT_VERSION = '0.66.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -7227,6 +7227,147 @@ export function leverBreak(state, opts = {}) {
     return leverDrop(state, 'support-loss');
   }
   return leverDrop(state, 'break');
+}
+
+// Button use (wiki Button page, Java model): stone
+// from 1 stone, wooden from 1 plank, polished
+// blackstone from 1 polished blackstone, hardness
+// 0.5, blast resistance 0.5, stack 64, pickaxe for
+// stone kinds and axe for wooden mine it fastest
+// and it drops itself. Attaches to floor, wall or
+// ceiling with a horizontal facing, needs that
+// support. Right-click presses: emits signal 15,
+// strongly powering the attached block and weakly
+// the other adjacent blocks, then releases itself
+// after 10 game ticks (stone kinds) or 15 game
+// ticks (wooden). Pressing again while pressed
+// does nothing and does not extend the pulse. An
+// arrow or trident stuck in a wooden button keeps
+// it pressed until the projectile is gone; stone
+// kinds ignore projectiles. Sneak-placing does not
+// press. Press and release are block updates an
+// observer sees. Fragile: piston push or pull and
+// losing the support drop it, breaking drops
+// itself. Not modeled: redstone wiring, world
+// placement and games placing buttons are caller
+// inputs.
+export const BUTTON_KINDS = {
+  stone: { id: 'stone_button', ticks: 10,
+    projectile: false, tool: 'pickaxe' },
+  wood: { id: 'oak_button', ticks: 15,
+    projectile: true, tool: 'axe' },
+  polished_blackstone: {
+    id: 'polished_blackstone_button', ticks: 10,
+    projectile: false, tool: 'pickaxe' } };
+export const BUTTON_HARDNESS = 0.5;
+export const BUTTON_BLAST_RESISTANCE = 0.5;
+export const BUTTON_STACK = 64;
+export const BUTTON_SIGNAL = 15;
+export const BUTTON_FACES = LEVER_FACES;
+export const BUTTON_FACINGS = LEVER_FACINGS;
+export function createButton(opts = {}) {
+  const kind = BUTTON_KINDS[opts.kind]
+    ? opts.kind : 'stone';
+  return { id: BUTTON_KINDS[kind].id, kind,
+    face: BUTTON_FACES.includes(opts.face)
+      ? opts.face : 'wall',
+    facing: BUTTON_FACINGS.includes(opts.facing)
+      ? opts.facing : 'east',
+    pressed: false, ticksLeft: 0, arrowStuck: false,
+    support: opts.support !== false,
+    broken: false, presses: 0 };
+}
+export function buttonSignal(state) {
+  if (!state || state.broken || !state.pressed)
+    return 0;
+  return BUTTON_SIGNAL;
+}
+const buttonView = (state) => ({
+  id: state?.broken ? null
+    : (state?.id || 'stone_button'),
+  kind: state?.kind || 'stone',
+  face: state?.face || 'wall',
+  facing: state?.facing || 'east',
+  pressed: !!state?.pressed && !state?.broken,
+  output: buttonSignal(state),
+  strongSignal: buttonSignal(state),
+  weakSignal: buttonSignal(state),
+  powered: buttonSignal(state) > 0,
+  ticksLeft: state?.ticksLeft || 0,
+  arrowStuck: !!state?.arrowStuck,
+  presses: state?.presses || 0,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function buttonDrop(state, cause) {
+  state.broken = true;
+  state.pressed = false;
+  state.ticksLeft = 0;
+  state.arrowStuck = false;
+  return { drops: [{ id: state.id, count: 1 }],
+    cause, ...buttonView(state) };
+}
+export function buttonUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...buttonView(state) });
+  if (!state || state.broken)
+    return fail('no-button');
+  if (opts.support === false) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...buttonDrop(state, 'support-loss') };
+  }
+  if (opts.sneaking && opts.placing)
+    return fail('placing');
+  const def = BUTTON_KINDS[state.kind]
+    || BUTTON_KINDS.stone;
+  if (opts.projectile && !def.projectile)
+    return fail('projectile');
+  if (state.pressed) return fail('already-pressed');
+  state.pressed = true;
+  state.arrowStuck = !!opts.projectile;
+  state.ticksLeft = state.arrowStuck
+    ? 0 : def.ticks;
+  state.presses = (state.presses || 0) + 1;
+  return { ok: true,
+    reason: state.arrowStuck
+      ? 'arrow-pressed' : 'pressed',
+    observerUpdate: true, ...buttonView(state) };
+}
+// One game tick: count the pulse down and release
+// at zero. A stuck arrow holds a wooden button
+// until the caller reports it gone.
+export function tickButton(state, opts = {}) {
+  const idle = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...buttonView(state) });
+  if (!state || state.broken)
+    return idle('no-button');
+  if (!state.pressed) return idle('not-pressed');
+  if (state.arrowStuck) {
+    if (opts.arrowStuck !== false)
+      return idle('arrow-held');
+    state.arrowStuck = false;
+    state.pressed = false;
+    return { ok: true, reason: 'released',
+      observerUpdate: true, ...buttonView(state) };
+  }
+  state.ticksLeft -= 1;
+  if (state.ticksLeft > 0) return idle('ticking');
+  state.ticksLeft = 0;
+  state.pressed = false;
+  return { ok: true, reason: 'released',
+    observerUpdate: true, ...buttonView(state) };
+}
+export function buttonBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...buttonView(state) };
+  if (opts.piston)
+    return buttonDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return buttonDrop(state, 'support-loss');
+  }
+  return buttonDrop(state, 'break');
 }
 
 
