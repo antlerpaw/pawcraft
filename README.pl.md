@@ -23,6 +23,26 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.37.0, użycie bloku nutowego (note block).
+  noteBlockUse oraz createNoteBlock, noteBlockPlay, noteBlockPower,
+  noteBlockBreak, noteBlockInstrument, noteBlockPitch,
+  NOTE_BLOCK_MAX i NOTE_NAMES (wiki Note Block, model Java):
+  25 nut od F#3 (nuta 0) do F#5 (nuta 24), wysokość
+  2^((nuta - 12) / 12). Użycie stroi o półton w górę i gra nową
+  nutę, zawijając 24 z powrotem do 0. Atak albo rosnące zbocze
+  redstone gra bez strojenia, trzymane zasilanie nie gra ponownie.
+  Instrument bierze się z bloku poniżej (bass na drewnie, snare
+  na piasku i żwirze, hat na szkle, bass drum na kamieniu, bell
+  na złocie, flute na glinie, chime na packed ice, guitar na
+  wełnie, xylophone na kości, iron xylophone na żelazie, cow bell
+  na soul sand, didgeridoo na dyni, bit na emeraldzie, banjo na
+  sianie, pling na glowstone, inaczej harp). Blok bezpośrednio
+  nad nim wycisza grę, strojenie nadal działa. Rozbicie upuszcza
+  blok nutowy. Demo na stronie PawCraft. Testy 151/151. Uczciwe
+  braki: brak prawdziwej syntezy dźwięku, brak cząsteczek nut,
+  gry nie wpinają jeszcze bloku nutowego w mapy, kopie vendored
+  w Bedwars i Skyblock czekają na sync, pełne 1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.36.0, użycie pulpitu (lectern).
   lecternUse oraz createLectern, lecternTurnPage, tickLectern,
   lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,

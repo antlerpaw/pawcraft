@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.36.0');
+  assert.equal(PAWCRAFT_VERSION, '0.37.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.36.0');
+  assert.equal(PAWCRAFT_VERSION, '0.37.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3363,4 +3363,71 @@ test('0.36.0 lectern: one page is 15, page cap, break drops', () => {
     [{ id: 'lectern', count: 1 }]);
   assert.equal(lecternUse(null, { id: 'written_book' }).reason,
     'no-lectern');
+});
+
+import { createNoteBlock, noteBlockUse, noteBlockPlay,
+  noteBlockPower, noteBlockBreak, noteBlockInstrument,
+  noteBlockPitch, NOTE_BLOCK_MAX, NOTE_NAMES } from './pawcraft.js';
+test('0.37.0 note block: tune wraps, pitch, instruments', () => {
+  assert.equal(NOTE_BLOCK_MAX, 24);
+  assert.equal(NOTE_NAMES.length, 25);
+  assert.equal(NOTE_NAMES[0], 'F#3');
+  assert.equal(NOTE_NAMES[24], 'F#5');
+  assert.equal(noteBlockPitch(12), 1);
+  assert.equal(noteBlockPitch(24), 2);
+  assert.equal(noteBlockPitch(0), 0.5);
+  const n = createNoteBlock({ below: 'oak_planks' });
+  let r = noteBlockUse(n);
+  assert.equal(r.note, 1); assert.equal(r.name, 'G3');
+  assert.equal(r.instrument, 'bass'); assert.equal(r.played, true);
+  // Tuning past the top wraps 24 back to 0.
+  const top = createNoteBlock({ note: 24 });
+  r = noteBlockUse(top);
+  assert.equal(r.note, 0); assert.equal(r.name, 'F#3');
+  // Instrument comes from the block below, harp by default.
+  assert.equal(noteBlockInstrument('sand'), 'snare');
+  assert.equal(noteBlockInstrument('white_concrete_powder'), 'snare');
+  assert.equal(noteBlockInstrument('glass'), 'hat');
+  assert.equal(noteBlockInstrument('stone'), 'bass_drum');
+  assert.equal(noteBlockInstrument('gold_block'), 'bell');
+  assert.equal(noteBlockInstrument('clay'), 'flute');
+  assert.equal(noteBlockInstrument('packed_ice'), 'chime');
+  assert.equal(noteBlockInstrument('red_wool'), 'guitar');
+  assert.equal(noteBlockInstrument('bone_block'), 'xylophone');
+  assert.equal(noteBlockInstrument('iron_block'), 'iron_xylophone');
+  assert.equal(noteBlockInstrument('soul_sand'), 'cow_bell');
+  assert.equal(noteBlockInstrument('pumpkin'), 'didgeridoo');
+  assert.equal(noteBlockInstrument('emerald_block'), 'bit');
+  assert.equal(noteBlockInstrument('hay_block'), 'banjo');
+  assert.equal(noteBlockInstrument('glowstone'), 'pling');
+  assert.equal(noteBlockInstrument('dirt'), 'harp');
+  assert.equal(noteBlockInstrument(null), 'harp');
+});
+test('0.37.0 note block: play, redstone edge, blocked, break', () => {
+  const n = createNoteBlock({ note: 12, below: 'dirt' });
+  // Attack plays without tuning.
+  let r = noteBlockPlay(n);
+  assert.equal(r.played, true); assert.equal(r.note, 12);
+  assert.equal(r.name, 'F#4'); assert.equal(n.plays, 1);
+  // Redstone rising edge plays once, held power never retriggers.
+  r = noteBlockPower(n, true);
+  assert.equal(r.played, true); assert.equal(n.plays, 2);
+  r = noteBlockPower(n, true);
+  assert.equal(r.played, false);
+  assert.equal(r.reason, 'already-powered');
+  r = noteBlockPower(n, false);
+  assert.equal(r.played, false); assert.equal(r.reason, 'falling-edge');
+  r = noteBlockPower(n, true);
+  assert.equal(r.played, true); assert.equal(n.plays, 3);
+  // A block above silences play but tuning still happens.
+  const m = createNoteBlock({ note: 5, blockedAbove: true });
+  r = noteBlockUse(m);
+  assert.equal(r.note, 6); assert.equal(r.played, false);
+  assert.equal(r.reason, 'blocked-above'); assert.equal(m.plays, 0);
+  r = noteBlockPlay(m, { blockedAbove: false });
+  assert.equal(r.played, true); assert.equal(m.plays, 1);
+  assert.deepEqual(noteBlockBreak(m).drops,
+    [{ id: 'note_block', count: 1 }]);
+  assert.equal(noteBlockUse(null).reason, 'no-note-block');
+  assert.equal(noteBlockPower(null, true).reason, 'no-note-block');
 });

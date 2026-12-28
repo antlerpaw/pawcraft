@@ -19,6 +19,26 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.37.0, note block use.
+  noteBlockUse plus createNoteBlock, noteBlockPlay, noteBlockPower,
+  noteBlockBreak, noteBlockInstrument, noteBlockPitch,
+  NOTE_BLOCK_MAX and NOTE_NAMES (wiki Note Block page, Java
+  model): 25 notes from F#3 (note 0) to F#5 (note 24), pitch
+  2^((note - 12) / 12). Using it tunes one semitone up and plays
+  the new note, wrapping 24 back to 0. Attacking it or a redstone
+  rising edge plays without tuning, held power never retriggers.
+  The instrument comes from the block below (bass on wood, snare
+  on sand and gravel, hat on glass, bass drum on stone, bell on
+  gold, flute on clay, chime on packed ice, guitar on wool,
+  xylophone on bone, iron xylophone on iron, cow bell on soul
+  sand, didgeridoo on pumpkin, bit on emerald, banjo on hay,
+  pling on glowstone, harp otherwise). A block directly above
+  silences it while tuning still happens. Breaking drops the note
+  block. Live demo on the PawCraft page. Tests 151/151. Honest
+  gaps: no real sound synthesis yet, no note particles, games do
+  not wire a note block into their maps yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.36.0, lectern use.
   lecternUse plus createLectern, lecternTurnPage, tickLectern,
   lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,

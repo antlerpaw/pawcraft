@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.36.0';
+export const PAWCRAFT_VERSION = '0.37.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2972,6 +2972,93 @@ export function lecternBreak(state) {
     state.powered = false; state.pulseTicks = 0;
   }
   return { drops };
+}
+
+// Note block use (wiki Note Block page, Java model): 25 notes from
+// F#3 (note 0) to F#5 (note 24), pitch 2^((note - 12) / 12).
+// Using it tunes one semitone up and plays the new note, wrapping
+// 24 back to 0. Attacking it or a redstone rising edge plays
+// without tuning; holding power does not retrigger. The instrument
+// comes from the block below, harp by default. A block directly
+// above silences it: tuning still happens, no sound is played.
+// Breaking drops the note block itself.
+export const NOTE_BLOCK_MAX = 24;
+export const NOTE_NAMES = ['F#3','G3','G#3','A3','A#3','B3','C4',
+  'C#4','D4','D#4','E4','F4','F#4','G4','G#4','A4','A#4','B4',
+  'C5','C#5','D5','D#5','E5','F5','F#5'];
+export const NOTE_INSTRUMENTS = {
+  sand: 'snare', red_sand: 'snare', gravel: 'snare',
+  glass: 'hat', stone: 'bass_drum', cobblestone: 'bass_drum',
+  bedrock: 'bass_drum', obsidian: 'bass_drum',
+  netherrack: 'bass_drum', gold_block: 'bell', clay: 'flute',
+  packed_ice: 'chime', blue_ice: 'chime', bone_block: 'xylophone',
+  iron_block: 'iron_xylophone', soul_sand: 'cow_bell',
+  soul_soil: 'cow_bell', pumpkin: 'didgeridoo',
+  carved_pumpkin: 'didgeridoo', emerald_block: 'bit',
+  hay_block: 'banjo', glowstone: 'pling',
+};
+export function noteBlockInstrument(below) {
+  const id = String(below?.id ?? below ?? '').toLowerCase();
+  if (NOTE_INSTRUMENTS[id]) return NOTE_INSTRUMENTS[id];
+  if (id.endsWith('_concrete_powder')) return 'snare';
+  if (id.endsWith('_stained_glass')) return 'hat';
+  if (id.endsWith('_wool')) return 'guitar';
+  if (/(^|_)(planks|log|wood|stem|hyphae)$/.test(id)) return 'bass';
+  if (id.endsWith('_stone') || id.endsWith('_bricks')
+    || id.endsWith('_deepslate')) return 'bass_drum';
+  return 'harp';
+}
+export function noteBlockPitch(note) {
+  const n = Math.min(NOTE_BLOCK_MAX, Math.max(0, note | 0));
+  return 2 ** ((n - 12) / 12);
+}
+export function createNoteBlock(opts = {}) {
+  const note = Number.isFinite(opts.note)
+    ? Math.min(NOTE_BLOCK_MAX, Math.max(0, Math.round(opts.note)))
+    : 0;
+  return { note, below: opts.below ?? null,
+    blockedAbove: !!opts.blockedAbove, powered: !!opts.powered,
+    plays: 0 };
+}
+const noteView = (state) => ({ note: state?.note ?? 0,
+  name: NOTE_NAMES[state?.note ?? 0],
+  pitch: noteBlockPitch(state?.note ?? 0),
+  instrument: noteBlockInstrument(state?.below),
+  blockedAbove: !!state?.blockedAbove,
+  powered: !!state?.powered, plays: state?.plays ?? 0 });
+function notePlay(state, opts) {
+  if (opts.below !== undefined) state.below = opts.below;
+  if (opts.blockedAbove !== undefined)
+    state.blockedAbove = !!opts.blockedAbove;
+  const played = !state.blockedAbove;
+  if (played) state.plays += 1;
+  return { ok: true, played,
+    reason: played ? null : 'blocked-above', ...noteView(state) };
+}
+export function noteBlockUse(state, opts = {}) {
+  if (!state) return { ok: false, reason: 'no-note-block',
+    played: false, ...noteView(state) };
+  state.note = (state.note + 1) % (NOTE_BLOCK_MAX + 1);
+  return { tuned: true, ...notePlay(state, opts) };
+}
+export function noteBlockPlay(state, opts = {}) {
+  if (!state) return { ok: false, reason: 'no-note-block',
+    played: false, ...noteView(state) };
+  return { tuned: false, ...notePlay(state, opts) };
+}
+export function noteBlockPower(state, powered, opts = {}) {
+  if (!state) return { ok: false, reason: 'no-note-block',
+    played: false, ...noteView(state) };
+  const rising = !!powered && !state.powered;
+  state.powered = !!powered;
+  if (!rising) return { ok: true, played: false, tuned: false,
+    reason: powered ? 'already-powered' : 'falling-edge',
+    ...noteView(state) };
+  return { tuned: false, ...notePlay(state, opts) };
+}
+export function noteBlockBreak(state) {
+  if (state) { state.powered = false; }
+  return { drops: [{ id: 'note_block', count: 1 }] };
 }
 
 // Armor: points and toughness, Java reduction formula.
