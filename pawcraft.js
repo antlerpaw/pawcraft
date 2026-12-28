@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.60.0';
+export const PAWCRAFT_VERSION = '0.61.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6382,6 +6382,110 @@ export function observerBreak(state, opts = {}) {
   state.pulseLeft = 0;
   return { drops: [{ id: OBSERVER_ID, count: 1 }],
     cause: 'break', ...observerView(state) };
+}
+
+// Redstone lamp use (wiki Redstone Lamp page, Java
+// model): crafted from 4 redstone dust in a plus
+// around 1 glowstone, hardness 0.3, blast resistance
+// 0.3, any tool or hand drops it, stack 64. It is a
+// solid opaque block, blocks sky light and conducts
+// redstone power. Any signal strength 1 to 15 lights
+// it instantly at full block light 15, never dimmer;
+// adjacent dust pointing away from it does not
+// activate it. When power is removed it stays lit
+// for 2 redstone ticks (4 game ticks, 0.2 s) before
+// going dark, and repowering inside that window
+// cancels the switch-off. Pistons can push and pull
+// it. A comparator reads nothing. Breaking drops it.
+// Redstone and world wiring are caller inputs: the
+// caller reports the incoming signal and reads
+// redstoneLampLight for the emitted light.
+export const REDSTONE_LAMP_ID = 'redstone_lamp';
+export const REDSTONE_LAMP_HARDNESS = 0.3;
+export const REDSTONE_LAMP_BLAST_RESISTANCE = 0.3;
+export const REDSTONE_LAMP_STACK = 64;
+export const REDSTONE_LAMP_LIGHT = 15;
+export const REDSTONE_LAMP_OFF_DELAY_TICKS = 4;
+export const REDSTONE_LAMP_OPAQUE = true;
+export function createRedstoneLamp(opts = {}) {
+  const powered = (opts.signal ?? 0) > 0 || !!opts.powered;
+  return { id: REDSTONE_LAMP_ID, powered,
+    lit: powered, offPending: 0, broken: false };
+}
+export function redstoneLampLight(state) {
+  if (!state || state.broken || !state.lit) return 0;
+  return REDSTONE_LAMP_LIGHT;
+}
+export function redstoneLampSignal(state) { return 0; }
+const redstoneLampView = (state) => ({
+  id: state?.broken ? null : REDSTONE_LAMP_ID,
+  powered: !!state?.powered && !state?.broken,
+  lit: !!state?.lit && !state?.broken,
+  light: redstoneLampLight(state),
+  offPending: state?.offPending ?? 0,
+  broken: !!state?.broken });
+// Report the incoming redstone signal (0 to 15, or
+// opts.powered). Power lights instantly; losing it
+// only schedules the switch-off. Dust configured to
+// point away never activates the lamp.
+export function redstoneLampPower(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...redstoneLampView(state) });
+  if (!state || state.broken) return fail('no-lamp');
+  if (opts.dustPointsAway) return fail('dust-away');
+  const signal = Math.max(0, Math.min(15,
+    Math.floor(opts.signal ?? (opts.powered ? 15 : 0))));
+  const wasLit = !!state.lit;
+  if (signal > 0) {
+    state.powered = true;
+    state.lit = true;
+    state.offPending = 0;
+    return { ok: true, reason: 'lit', signal,
+      observerUpdate: !wasLit,
+      ...redstoneLampView(state) };
+  }
+  state.powered = false;
+  if (state.lit && !(state.offPending > 0))
+    state.offPending = REDSTONE_LAMP_OFF_DELAY_TICKS;
+  return { ok: true,
+    reason: state.lit ? 'off-pending' : 'dark',
+    signal, observerUpdate: false,
+    ...redstoneLampView(state) };
+}
+// Advance game ticks: only the switch-off delay runs
+// here, switch-on is instant in redstoneLampPower.
+export function tickRedstoneLamp(state, ticks = 1) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-lamp',
+      observerUpdate: false,
+      ...redstoneLampView(state) };
+  let left = Math.max(0, Math.floor(ticks));
+  let observerUpdate = false;
+  while (left-- > 0 && (state.offPending ?? 0) > 0) {
+    state.offPending--;
+    if (state.offPending === 0 && !state.powered) {
+      state.lit = false;
+      observerUpdate = true;
+    }
+  }
+  return { ok: true,
+    reason: state.lit
+      ? ((state.offPending ?? 0) > 0
+        ? 'off-pending' : 'lit') : 'dark',
+    observerUpdate, ...redstoneLampView(state) };
+}
+export function redstoneLampBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...redstoneLampView(state) };
+  if (opts.piston) return { drops: [],
+    cause: 'piston-move', moved: true,
+    ...redstoneLampView(state) };
+  state.broken = true;
+  state.powered = false;
+  state.lit = false;
+  state.offPending = 0;
+  return { drops: [{ id: REDSTONE_LAMP_ID, count: 1 }],
+    cause: 'break', ...redstoneLampView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

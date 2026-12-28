@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.61.0, użycie redstone lamp.
+  redstoneLampPower oraz createRedstoneLamp,
+  tickRedstoneLamp, redstoneLampBreak,
+  redstoneLampLight, redstoneLampSignal i stałe
+  REDSTONE_LAMP (wiki Redstone Lamp, model Java):
+  craftowana z 4 redstone dust w plus wokół
+  1 glowstone, hardness 0.3, blast resistance 0.3,
+  dowolne narzędzie albo ręka dropi ją, stack 64,
+  solidny nieprzezroczysty blok przewodzący moc.
+  Dowolny sygnał 1 do 15 zapala ją od razu na
+  pełne światło bloku 15, nigdy słabiej, a dust
+  skierowany od niej jej nie aktywuje. Utrata mocy
+  trzyma ją zapaloną przez 2 redstone ticki
+  (4 ticki gry, 0.2 s), zanim zgaśnie; ponowne
+  zasilenie w tym oknie anuluje wyłączenie. Piston
+  może ją pchać i ciągnąć, comparator nic nie
+  czyta, zniszczenie dropi ją. Demo na stronie
+  PawCraft. Testy 192/192. Uczciwe braki: redstone
+  i świat to wejścia wywołującego, gry nie stawiają
+  jeszcze lamp, vendored kopie w Bedwars i Skyblock
+  nadal wymagają synchronizacji, pełne 1:1 nie
+  jest deklarowane.
 - 2026-12-28: PawCraft 0.60.0, użycie observer.
   observerDetect oraz createObserver, tickObserver,
   observerMove, observerBreak, observerSignal i

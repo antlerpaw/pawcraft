@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.61.0, redstone lamp use.
+  redstoneLampPower plus createRedstoneLamp,
+  tickRedstoneLamp, redstoneLampBreak,
+  redstoneLampLight, redstoneLampSignal and the
+  REDSTONE_LAMP constants (wiki Redstone Lamp page,
+  Java model): crafted from 4 redstone dust in a
+  plus around 1 glowstone, hardness 0.3, blast
+  resistance 0.3, any tool or hand drops it, stacks
+  to 64, solid opaque block that conducts power.
+  Any signal 1 to 15 lights it instantly at full
+  block light 15, never dimmer, and adjacent dust
+  pointing away does not activate it. Losing power
+  keeps it lit for 2 redstone ticks (4 game ticks,
+  0.2 s) before it goes dark; repowering inside
+  that window cancels the switch-off. Pistons can
+  push and pull it, a comparator reads nothing,
+  breaking drops it. Live demo on the PawCraft
+  page. Tests 192/192. Honest gaps: redstone and
+  world wiring are caller inputs, games do not
+  place lamps yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not
+  claimed.
 - 2026-12-28: PawCraft 0.60.0, observer use.
   observerDetect plus createObserver, tickObserver,
   observerMove, observerBreak, observerSignal and

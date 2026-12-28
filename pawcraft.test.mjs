@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.60.0');
+  assert.equal(PAWCRAFT_VERSION, '0.61.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.60.0');
+  assert.equal(PAWCRAFT_VERSION, '0.61.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5303,4 +5303,72 @@ test('observer use: detect, delay, pulse, move', () => {
   assert.equal(observerMove(b).reason, 'no-observer');
   assert.equal(observerMove(b).moved, false);
   assert.equal(observerBreak(b).drops.length, 0);
+});
+
+import { createRedstoneLamp, redstoneLampPower,
+  tickRedstoneLamp, redstoneLampBreak,
+  redstoneLampLight, redstoneLampSignal,
+  REDSTONE_LAMP_OFF_DELAY_TICKS,
+  REDSTONE_LAMP_LIGHT } from './pawcraft.js';
+test('redstone lamp use: instant on, delayed off', () => {
+  const a = createRedstoneLamp();
+  assert.equal(a.lit, false);
+  assert.equal(redstoneLampLight(a), 0);
+  assert.equal(REDSTONE_LAMP_LIGHT, 15);
+  assert.equal(REDSTONE_LAMP_OFF_DELAY_TICKS, 4);
+  assert.equal(redstoneLampSignal(a), 0);
+  // Dust pointing away does not activate it.
+  let r = redstoneLampPower(a,
+    { signal: 11, dustPointsAway: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'dust-away');
+  assert.equal(a.lit, false);
+  // Weakest signal still lights fully, instantly.
+  r = redstoneLampPower(a, { signal: 1 });
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, 'lit');
+  assert.equal(r.lit, true);
+  assert.equal(r.light, 15);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(redstoneLampLight(a), 15);
+  // Power removed: stays lit 4 game ticks, then dark.
+  r = redstoneLampPower(a, { signal: 0 });
+  assert.equal(r.reason, 'off-pending');
+  assert.equal(r.offPending, 4);
+  assert.equal(r.lit, true);
+  r = tickRedstoneLamp(a, 3);
+  assert.equal(r.reason, 'off-pending');
+  assert.equal(r.lit, true);
+  assert.equal(r.light, 15);
+  r = tickRedstoneLamp(a, 1);
+  assert.equal(r.reason, 'dark');
+  assert.equal(r.lit, false);
+  assert.equal(r.light, 0);
+  assert.equal(r.observerUpdate, true);
+  // Repowering inside the window cancels switch-off.
+  redstoneLampPower(a, { powered: true });
+  redstoneLampPower(a, { signal: 0 });
+  tickRedstoneLamp(a, 2);
+  r = redstoneLampPower(a, { signal: 15 });
+  assert.equal(r.reason, 'lit');
+  assert.equal(r.offPending, 0);
+  r = tickRedstoneLamp(a, 10);
+  assert.equal(r.reason, 'lit');
+  assert.equal(r.lit, true);
+  // Piston moves it, break drops itself, then no-op.
+  r = redstoneLampBreak(a, { piston: true });
+  assert.equal(r.cause, 'piston-move');
+  assert.equal(r.drops.length, 0);
+  assert.equal(a.broken, false);
+  r = redstoneLampBreak(a);
+  assert.equal(r.cause, 'break');
+  assert.equal(r.drops[0].id, 'redstone_lamp');
+  assert.equal(redstoneLampLight(a), 0);
+  assert.equal(redstoneLampPower(a, { signal: 15 })
+    .reason, 'no-lamp');
+  assert.equal(tickRedstoneLamp(a, 4).reason, 'no-lamp');
+  assert.equal(redstoneLampBreak(a).drops.length, 0);
+  // Created powered starts lit.
+  assert.equal(createRedstoneLamp({ signal: 3 }).lit,
+    true);
 });
