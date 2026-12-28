@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.40.0');
+  assert.equal(PAWCRAFT_VERSION, '0.41.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.40.0');
+  assert.equal(PAWCRAFT_VERSION, '0.41.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3630,4 +3630,115 @@ test('0.40.0 bell: raid glow 32 trigger, 48 reach, support drop',
   assert.equal(bellUse(c).reason, 'no-bell');
   assert.deepEqual(bellBreak(createBell()).drops,
     [{ id: 'bell', count: 1 }]);
+});
+
+import { createBeehive, beehiveSignal, beehiveAddHoney,
+  beehiveAddBee, beehiveUse, beehiveBreak, BEEHIVE_MAX_HONEY,
+  BEEHIVE_MAX_BEES, BEE_STING_POISON_TICKS } from './pawcraft.js';
+test('0.41.0 beehive: honey level, harvest, campfire calm', () => {
+  const h = createBeehive({ kind: 'bee_nest', bees: 3 });
+  assert.equal(h.kind, 'bee_nest');
+  assert.equal(createBeehive({ kind: 'x' }).kind, 'beehive');
+  assert.equal(createBeehive({ honey: 9, bees: 9 }).honey, 5);
+  assert.equal(createBeehive({ honey: 9, bees: 9 }).bees, 3);
+  assert.equal(BEEHIVE_MAX_HONEY, 5);
+  assert.equal(BEEHIVE_MAX_BEES, 3);
+  // Nectar trips add 1, 1 percent add 2, capped at 5.
+  let r = beehiveAddHoney(h, { roll: 0.5 });
+  assert.equal(r.gained, 1); assert.equal(h.honey, 1);
+  r = beehiveAddHoney(h, { roll: 0.005 });
+  assert.equal(r.gained, 2); assert.equal(h.honey, 3);
+  beehiveAddHoney(h, { roll: 0.5 });
+  r = beehiveAddHoney(h, { roll: 0.005 });
+  assert.equal(r.gained, 1); assert.equal(h.honey, 5);
+  assert.equal(r.full, true);
+  assert.equal(beehiveSignal(h), 5);
+  // Wrong item refuses and keeps the honey.
+  r = beehiveUse(h, 'stick');
+  assert.equal(r.ok, false); assert.equal(r.reason, 'wrong-item');
+  assert.equal(h.honey, 5);
+  // Shears over a lit campfire 5 below: 3 honeycomb, calm bees.
+  const near = { kind: 'bee' };
+  r = beehiveUse(h, { id: 'shears' },
+    { campfireLit: true, campfireDistance: 5,
+      nearby: [near] });
+  assert.equal(r.harvested, true);
+  assert.deepEqual(r.drops, [{ id: 'honeycomb', count: 3 }]);
+  assert.equal(r.shearsDamage, 1);
+  assert.equal(r.angered, false); assert.equal(r.angeredBees, 0);
+  assert.equal(near.angry, undefined);
+  assert.equal(h.honey, 0); assert.equal(beehiveSignal(h), 0);
+  // Not full refuses bottle and shears alike.
+  assert.equal(beehiveUse(h, 'glass_bottle').reason, 'not-full');
+  assert.equal(beehiveUse(h, 'shears').reason, 'not-full');
+  // Bottle by hand with no smoke angers inside plus nearby.
+  h.honey = 5;
+  r = beehiveUse(h, 'glass_bottle', { nearby: [near] });
+  assert.deepEqual(r.output, { id: 'honey_bottle', count: 1 });
+  assert.equal(r.intoDispenser, false);
+  assert.equal(r.angered, true);
+  assert.equal(r.angeredBees, 4);
+  assert.equal(near.angry, true);
+  assert.equal(BEE_STING_POISON_TICKS.normal, 200);
+  assert.equal(BEE_STING_POISON_TICKS.hard, 360);
+  // Obstructed or too far campfire does not calm.
+  h.honey = 5;
+  r = beehiveUse(h, 'shears', { campfireLit: true,
+    campfireDistance: 3, obstructed: true });
+  assert.equal(r.angered, true);
+  h.honey = 5;
+  r = beehiveUse(h, 'shears', { campfireLit: true,
+    campfireDistance: 6 });
+  assert.equal(r.angered, true);
+  // Dispenser harvest never angers; bottle stays inside it,
+  // honeycomb still drops.
+  h.honey = 5;
+  r = beehiveUse(h, 'glass_bottle', { via: 'dispenser' });
+  assert.equal(r.angered, false);
+  assert.equal(r.intoDispenser, true);
+  assert.deepEqual(r.drops, []);
+  h.honey = 5;
+  r = beehiveUse(h, 'shears', { via: 'dispenser' });
+  assert.equal(r.angered, false);
+  assert.deepEqual(r.drops, [{ id: 'honeycomb', count: 3 }]);
+  assert.equal(h.harvests, 6);
+});
+test('0.41.0 beehive: break, silk touch, bee cap', () => {
+  // Bee cap 3.
+  const h = createBeehive({ bees: 2 });
+  assert.equal(beehiveAddBee(h).ok, true);
+  assert.equal(beehiveAddBee(h).reason, 'full');
+  assert.equal(h.bees, 3);
+  // Nest without Silk Touch: no drop, swarm even over smoke.
+  const nest = createBeehive({ kind: 'bee_nest', honey: 5,
+    bees: 2 });
+  let r = beehiveBreak(nest, { campfireLit: true,
+    campfireDistance: 2 });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.angered, true); assert.equal(r.angeredBees, 2);
+  assert.equal(nest.broken, true); assert.equal(nest.bees, 0);
+  assert.equal(beehiveUse(nest, 'shears').reason, 'no-hive');
+  assert.equal(beehiveSignal(nest), 0);
+  assert.deepEqual(beehiveBreak(nest).drops, []);
+  // Crafted beehive drops itself; smoke keeps its bees calm,
+  // no smoke angers them.
+  const calm = createBeehive({ honey: 5, bees: 3 });
+  r = beehiveBreak(calm, { campfireLit: true,
+    campfireDistance: 5 });
+  assert.deepEqual(r.drops, [{ id: 'beehive', count: 1 }]);
+  assert.equal(r.angered, false);
+  const mad = createBeehive({ honey: 5, bees: 3 });
+  r = beehiveBreak(mad);
+  assert.deepEqual(r.drops, [{ id: 'beehive', count: 1 }]);
+  assert.equal(r.angered, true); assert.equal(r.angeredBees, 3);
+  // Silk Touch keeps bees inside the dropped nest, no anger.
+  const silk = createBeehive({ kind: 'bee_nest', honey: 4,
+    bees: 3 });
+  r = beehiveBreak(silk, { silkTouch: true });
+  assert.deepEqual(r.drops, [{ id: 'bee_nest', count: 1 }]);
+  assert.equal(r.beesInside, 3);
+  assert.equal(r.angered, false);
+  assert.equal(silk.bees, 3); assert.equal(silk.honey, 4);
+  assert.equal(beehiveAddHoney(null).reason, 'no-hive');
+  assert.equal(beehiveAddBee(null).reason, 'no-hive');
 });

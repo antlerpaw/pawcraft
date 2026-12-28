@@ -23,6 +23,30 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.41.0, użycie ula i gniazda pszczół
+  (beehive, bee nest). beehiveUse oraz createBeehive,
+  beehiveSignal, beehiveAddHoney, beehiveAddBee, beehiveBreak
+  i stałe BEEHIVE (wiki Beehive i Bee Nest, model Java):
+  honey_level 0 do 5, komparator czyta poziom. Pszczoła
+  wracająca z nektarem dodaje 1, z szansą 1 procent 2, maks
+  5. Zebrać można tylko pełny ul na poziomie 5: szklana
+  butelka daje 1 honey bottle, nożyce dropią 3 honeycomb i
+  tracą 1 durability, każde zeruje poziom, więc jedno
+  napełnienie nigdy nie daje obu. Zbiór ręką złości pszczoły
+  w środku i w pobliżu, chyba że lit campfire (soul też) stoi
+  maks 5 bloków prosto pod ulem z wolnym dymem; dispenser
+  nigdy nie złości, jego honey bottle zostaje w dispenserze,
+  a honeycomb dropi na ziemię. Żądło truje 10 sekund na
+  Normal, 18 na Hard. Zniszczenie bee nest bez Silk Touch nie
+  dropi nic i rojem atakuje mimo ogniska; crafted beehive
+  zawsze dropi siebie, ale bez dymu pszczoły się złoszczą.
+  Silk Touch trzyma pszczoły w dropniętym bloku, nikt się nie
+  złości. Maks 3 pszczoły na ul. Demo na stronie PawCraft.
+  Testy 159/159. Szczere braki: brak AI pszczół, lotów po
+  kwiaty, walki żądłem i cząsteczek kapiącego miodu, gry nie
+  stawiają jeszcze uli, kopie vendored w Bedwars i Skyblock
+  czekają na sync, pełne 1:1 nieogłoszone.
+
 - 2026-12-28: PawCraft 0.40.0, użycie dzwonu (bell).
   bellUse oraz createBell, bellPower, bellClaim, bellBreak,
   bellSupportLost i stałe BELL (wiki Bell, model Java):

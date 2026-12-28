@@ -19,6 +19,31 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.41.0, beehive and bee nest use.
+  beehiveUse plus createBeehive, beehiveSignal,
+  beehiveAddHoney, beehiveAddBee, beehiveBreak and the
+  BEEHIVE constants (wiki Beehive and Bee Nest pages, Java
+  model): honey_level 0 to 5, a comparator reads the level.
+  A bee coming home with nectar adds 1, with a 1 percent
+  chance of 2, capped at 5. Only a full hive at level 5 can
+  be harvested: a glass bottle gives 1 honey bottle, shears
+  drop 3 honeycomb and take 1 durability, either resets the
+  level to 0 so one fill never gives both. Harvesting by hand
+  angers the bees inside and nearby unless a lit campfire
+  (soul counts) sits within 5 blocks directly below with the
+  smoke unobstructed; a dispenser harvest never angers, its
+  honey bottle stays in the dispenser while honeycomb drops.
+  A sting poisons 10 seconds on Normal, 18 on Hard. Breaking
+  a bee nest without Silk Touch drops nothing and swarms
+  regardless of campfire; a crafted beehive always drops
+  itself but its bees anger without smoke. Silk Touch keeps
+  the bees inside the dropped block, nobody angry. At most 3
+  bees per hive. Live demo on the PawCraft page. Tests
+  159/159. Honest gaps: no bee AI, flower trips, sting combat
+  or honey dripping particles wired, games do not place hives
+  yet, vendored copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.40.0, bell use.
   bellUse plus createBell, bellPower, bellClaim, bellBreak,
   bellSupportLost and the BELL constants (wiki Bell page, Java

@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.40.0';
+export const PAWCRAFT_VERSION = '0.41.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3360,6 +3360,130 @@ export function bellBreak(state, cause = 'mined') {
 }
 export function bellSupportLost(state, cause = 'support') {
   return bellBreak(state, cause);
+}
+
+
+// Beehive and bee nest use (wiki Beehive and Bee Nest pages,
+// Java model): honey_level 0 to 5, a comparator reads the
+// level. A bee coming home with nectar adds 1, with a 1
+// percent chance of 2, capped at 5. Only a full hive at level
+// 5 can be harvested: a glass bottle gives 1 honey bottle,
+// shears drop 3 honeycomb and take 1 durability, either
+// resets the level to 0, so one fill never gives both.
+// Harvesting by hand angers the bees inside and nearby unless
+// a lit campfire (soul counts) sits within 5 blocks directly
+// below with the smoke unobstructed; a dispenser harvest never
+// angers, its honey bottle stays in the dispenser while
+// honeycomb drops on the ground. A sting poisons for 10
+// seconds on Normal, 18 on Hard. Breaking a bee nest without
+// Silk Touch drops nothing and swarms regardless of campfire;
+// a crafted beehive always drops itself but its bees anger
+// without smoke. Silk Touch keeps the bees inside the dropped
+// block and angers nobody. At most 3 bees live in one hive.
+export const BEEHIVE_KINDS = ['beehive', 'bee_nest'];
+export const BEEHIVE_MAX_HONEY = 5;
+export const BEEHIVE_MAX_BEES = 3;
+export const BEEHIVE_HONEYCOMB_DROP = 3;
+export const BEEHIVE_CAMPFIRE_RANGE = 5;
+export const BEE_STING_POISON_TICKS = { normal: 200, hard: 360 };
+export function createBeehive(opts = {}) {
+  const clamp = (v, max) => Math.max(0,
+    Math.min(max, Math.floor(v ?? 0)));
+  return {
+    kind: BEEHIVE_KINDS.includes(opts.kind)
+      ? opts.kind : 'beehive',
+    honey: clamp(opts.honey, BEEHIVE_MAX_HONEY),
+    bees: clamp(opts.bees, BEEHIVE_MAX_BEES),
+    broken: false, harvests: 0 };
+}
+const beehiveView = (state) => ({
+  kind: state?.kind ?? null, honey: state?.honey ?? 0,
+  bees: state?.bees ?? 0, broken: !!state?.broken,
+  harvests: state?.harvests ?? 0 });
+export function beehiveSignal(state) {
+  if (!state || state.broken) return 0;
+  return Math.max(0, Math.min(BEEHIVE_MAX_HONEY,
+    state.honey ?? 0));
+}
+const beehivePacified = (opts) => !!opts.campfireLit
+  && !opts.obstructed
+  && (opts.campfireDistance ?? Infinity)
+    <= BEEHIVE_CAMPFIRE_RANGE;
+export function beehiveAddHoney(state, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-hive', gained: 0, ...beehiveView(state) };
+  const roll = Number.isFinite(opts.roll)
+    ? opts.roll : Math.random();
+  const want = roll < 0.01 ? 2 : 1;
+  const before = state.honey;
+  state.honey = Math.min(BEEHIVE_MAX_HONEY, before + want);
+  return { ok: true, gained: state.honey - before,
+    full: state.honey >= BEEHIVE_MAX_HONEY,
+    ...beehiveView(state) };
+}
+export function beehiveAddBee(state) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-hive', ...beehiveView(state) };
+  if (state.bees >= BEEHIVE_MAX_BEES) return { ok: false,
+    reason: 'full', ...beehiveView(state) };
+  state.bees += 1;
+  return { ok: true, ...beehiveView(state) };
+}
+function beehiveAnger(state, opts, pacified) {
+  const nearby = Array.isArray(opts.nearby) ? opts.nearby : [];
+  const bees = nearby.filter((e) =>
+    String(e?.kind ?? e?.type ?? e?.id ?? '').toLowerCase()
+      === 'bee');
+  if (pacified) return { angered: false, angeredBees: 0,
+    angeredList: [] };
+  for (const b of bees) b.angry = true;
+  return { angered: true,
+    angeredBees: (state?.bees ?? 0) + bees.length,
+    angeredList: bees };
+}
+export function beehiveUse(state, item, opts = {}) {
+  const via = String(opts.via ?? 'hand').toLowerCase();
+  const base = { ok: false, harvested: false, output: null,
+    drops: [], shearsDamage: 0, intoDispenser: false,
+    angered: false, angeredBees: 0, angeredList: [], via,
+    ...beehiveView(state) };
+  if (!state || state.broken)
+    return { ...base, reason: 'no-hive' };
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!['glass_bottle', 'shears'].includes(id))
+    return { ...base, reason: 'wrong-item' };
+  if (state.honey < BEEHIVE_MAX_HONEY)
+    return { ...base, reason: 'not-full' };
+  state.honey = 0;
+  state.harvests = (state.harvests ?? 0) + 1;
+  const pacified = via === 'dispenser'
+    || beehivePacified(opts);
+  const anger = beehiveAnger(state, opts, pacified);
+  const out = id === 'glass_bottle'
+    ? { output: { id: 'honey_bottle', count: 1 },
+        intoDispenser: via === 'dispenser' }
+    : { drops: [{ id: 'honeycomb',
+          count: BEEHIVE_HONEYCOMB_DROP }],
+        shearsDamage: 1 };
+  return { ...base, ok: true, harvested: true, pacified,
+    ...out, ...anger, ...beehiveView(state) };
+}
+export function beehiveBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    angered: false, angeredBees: 0, angeredList: [],
+    beesInside: 0, ...beehiveView(state) };
+  const silk = !!opts.silkTouch;
+  const pacified = silk || beehivePacified(opts);
+  // A nest broken without Silk Touch swarms even over smoke.
+  const anger = beehiveAnger(state, opts,
+    silk || (state.kind === 'beehive' && pacified));
+  const drops = silk || state.kind === 'beehive'
+    ? [{ id: state.kind, count: 1 }] : [];
+  const beesInside = silk ? state.bees : 0;
+  state.broken = true;
+  if (!silk) { state.bees = 0; state.honey = 0; }
+  return { drops, silkTouch: silk, beesInside, ...anger,
+    ...beehiveView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.
