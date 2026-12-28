@@ -23,6 +23,31 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.34.0, uzycie cauldron.
+  cauldronUse plus createCauldron, cauldronCollect, cauldronDouse,
+  cauldronBreak, cauldronSignal, cauldronLightLevel i
+  cauldronWashable (strona wiki Cauldron, model Java; stanowisko
+  leatherworker): trzyma wode, lave albo powder snow, woda i
+  powder snow maja 3 poziomy, lava zawsze pelna i swiatlo 15.
+  Pelne wiadro napelnia za jednym razem (woda dolewa tez do
+  niepelnej wody) i oddaje puste wiadro; puste wiadro czerpie
+  tylko z calkiem pelnego cauldron. Glass bottle zabiera 1 poziom
+  wody jako water bottle, water bottle oddaje 1 poziom. Pranie
+  farbowanej leather albo wolf armor albo dyed shulker box usuwa
+  barwnik, pranie banner usuwa tylko gorna warstwe wzoru, kazde
+  pranie kosztuje 1 poziom wody, a niefarbowane itemy sa
+  odrzucane. Deszcz i dripstone water zbieraja 1 poziom wody,
+  snieg 1 poziom powder snow, dripstone lava napelnia pusty
+  cauldron; moment collect wybiera wywolujacy. Gaszenie palacej
+  sie istoty kosztuje 1 poziom, a reszta powder snow zamienia sie
+  w wode. Sygnal comparator to poziom, 0 do 3. Demo na zywo na
+  stronie PawCraft. Testy 146/146. Uczciwe luki: brak ekranu
+  cauldron w UI PawCraft, timing i prawdopodobienstwa collect nie
+  wpiete, dyed water i potion storage z Bedrock nie modelowane,
+  gry nie wpinaja jeszcze cauldron w mapy, kopie vendored w
+  Bedwars i Skyblock nadal czekaja na sync, pelne 1:1 nie jest
+  twierdzone.
+
 - 2026-12-28: PawCraft 0.33.0, gotowanie na campfire.
   campfireUse plus createCampfire, tickCampfire, campfireLight,
   campfireExtinguish, campfireLightLevel, campfireSmokeHeight,

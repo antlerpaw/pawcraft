@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.34.0, cauldron use.
+  cauldronUse plus createCauldron, cauldronCollect, cauldronDouse,
+  cauldronBreak, cauldronSignal, cauldronLightLevel and
+  cauldronWashable (wiki Cauldron page, Java model; leatherworker
+  job site): holds water, lava or powder snow, water and powder
+  snow in 3 levels, lava always full with light 15. A filled
+  bucket fills it in one go (water also tops part-full water up)
+  and hands back an empty bucket; an empty bucket only scoops a
+  completely full cauldron. A glass bottle takes 1 water level out
+  as a water bottle, a water bottle puts 1 level back. Washing
+  dyed leather or wolf armor or a dyed shulker box removes the
+  dye, washing a banner removes only its top pattern layer, each
+  wash costs 1 water level and undyed items are refused. Rain and
+  dripstone water collect 1 water level, snowfall 1 powder snow
+  level, dripstone lava fills an empty cauldron; the caller
+  decides when a collect event happens. Dousing a burning entity
+  costs 1 level and leftover powder snow turns into water.
+  Comparator signal is the level, 0 to 3. Live demo on the
+  PawCraft page. Tests 146/146. Honest gaps: no cauldron screen in
+  PawCraft UI yet, collect timing and probabilities not wired,
+  Bedrock dyed water and potion storage not modelled, games do
+  not wire a cauldron into their maps yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.33.0, campfire cooking.
   campfireUse plus createCampfire, tickCampfire, campfireLight,
   campfireExtinguish, campfireLightLevel, campfireSmokeHeight,

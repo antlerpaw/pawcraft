@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.33.0');
+  assert.equal(PAWCRAFT_VERSION, '0.34.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.33.0');
+  assert.equal(PAWCRAFT_VERSION, '0.34.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3150,4 +3150,95 @@ test('0.33.0 campfire: unlit holds food, progress runs back, light', () => {
   assert.equal(campfireSmokeHeight(soul), 10);
   assert.deepEqual(campfireBreak(soul, { silkTouch: true }).drops,
     [{ id: 'soul_campfire', count: 1 }]);
+});
+
+
+import { createCauldron, cauldronUse, cauldronCollect, cauldronDouse,
+  cauldronBreak, cauldronSignal, cauldronLightLevel, cauldronWashable,
+  CAULDRON_MAX_LEVEL } from './pawcraft.js';
+
+test('0.34.0 cauldron: buckets only full, bottles one level', () => {
+  assert.equal(CAULDRON_MAX_LEVEL, 3);
+  const c = createCauldron();
+  assert.equal(cauldronSignal(c), 0);
+  assert.equal(cauldronUse(c, { id: 'bucket', count: 1 }).reason, 'empty');
+  // Water bottle in: +1 level, glass bottle back.
+  let r = cauldronUse(c, { id: 'water_bottle', count: 1 });
+  assert.equal(r.ok, true); assert.equal(r.level, 1);
+  assert.deepEqual(r.output, { id: 'glass_bottle', count: 1 });
+  assert.equal(cauldronSignal(c), 1);
+  // Empty bucket cannot scoop a part-full cauldron.
+  r = cauldronUse(c, { id: 'bucket', count: 1 });
+  assert.equal(r.reason, 'not-full');
+  assert.deepEqual(r.consumed, { item: 0 }); assert.equal(c.level, 1);
+  // Water bucket tops part-full water up to full, empty bucket back.
+  r = cauldronUse(c, { id: 'water_bucket', count: 1 });
+  assert.equal(r.ok, true); assert.equal(r.level, 3);
+  assert.deepEqual(r.output, { id: 'bucket', count: 1 });
+  assert.equal(cauldronUse(c, { id: 'water_bottle', count: 1 }).reason,
+    'full');
+  // Glass bottles take one level each: 3, 2, 1, then empty.
+  for (const lvl of [2, 1, 0]) {
+    r = cauldronUse(c, { id: 'glass_bottle', count: 1 });
+    assert.deepEqual(r.output, { id: 'water_bottle', count: 1 });
+    assert.equal(r.level, lvl);
+  }
+  assert.equal(c.contents, null);
+  assert.equal(cauldronUse(c, { id: 'glass_bottle', count: 1 }).reason,
+    'no-water');
+  // Full scoop returns the filled bucket and empties it.
+  cauldronUse(c, { id: 'powder_snow_bucket', count: 1 });
+  assert.equal(cauldronUse(c, { id: 'water_bucket', count: 1 }).reason,
+    'already-filled');
+  r = cauldronUse(c, { id: 'bucket', count: 1 });
+  assert.deepEqual(r.output, { id: 'powder_snow_bucket', count: 1 });
+  assert.equal(c.contents, null); assert.equal(cauldronSignal(c), 0);
+});
+
+test('0.34.0 cauldron: wash dye and banner top, lava, collect, douse', () => {
+  const c = createCauldron({ contents: 'water', level: 3 });
+  assert.equal(cauldronWashable({ id: 'leather_boots' }), null);
+  assert.equal(cauldronUse(c, { id: 'leather_boots', count: 1 }).reason,
+    'not-dyed');
+  assert.equal(c.level, 3);
+  let r = cauldronUse(c, { id: 'leather_chestplate', count: 1,
+    dyed: true, color: 123 });
+  assert.equal(r.ok, true); assert.equal(r.washed, 'dye');
+  assert.equal(r.level, 2); assert.deepEqual(r.consumed, { item: 0 });
+  assert.equal(r.output.color, undefined);
+  r = cauldronUse(c, { id: 'red_shulker_box', count: 1 });
+  assert.equal(r.output.id, 'shulker_box'); assert.equal(r.level, 1);
+  // Banner wash removes only the top pattern layer.
+  r = cauldronUse(c, { id: 'white_banner', count: 1,
+    patterns: ['stripe', 'cross'] });
+  assert.equal(r.washed, 'banner-pattern');
+  assert.deepEqual(r.output.patterns, ['stripe']);
+  assert.equal(c.contents, null);
+  assert.equal(cauldronUse(c, { id: 'white_banner', count: 1,
+    patterns: [] }).reason, 'no-pattern');
+  // Rain, snow and dripstone collect one level at a time.
+  assert.equal(cauldronCollect(c, 'rain').level, 1);
+  assert.equal(cauldronCollect(c, 'snow').reason, 'already-filled');
+  assert.equal(cauldronCollect(c, 'drip_water').level, 2);
+  const d = cauldronDouse(c);
+  assert.equal(d.extinguished, true); assert.equal(d.level, 1);
+  // Snowfall builds powder snow; dousing turns the rest to water.
+  const s = createCauldron();
+  cauldronCollect(s, 'snow'); cauldronCollect(s, 'snow');
+  assert.equal(s.contents, 'powder_snow'); assert.equal(s.level, 2);
+  const ds = cauldronDouse(s);
+  assert.equal(ds.contents, 'water'); assert.equal(ds.level, 1);
+  // Dripstone lava fills an empty cauldron: light 15, signal 3.
+  const l = createCauldron();
+  assert.equal(cauldronCollect(l, 'drip_lava').ok, true);
+  assert.equal(l.level, 3); assert.equal(cauldronSignal(l), 3);
+  assert.equal(cauldronLightLevel(l), 15);
+  assert.equal(cauldronDouse(l).extinguished, false);
+  assert.equal(cauldronUse(l, { id: 'glass_bottle', count: 1 }).reason,
+    'no-water');
+  r = cauldronUse(l, { id: 'bucket', count: 1 });
+  assert.deepEqual(r.output, { id: 'lava_bucket', count: 1 });
+  assert.equal(cauldronLightLevel(l), 0);
+  assert.deepEqual(cauldronBreak(l).drops,
+    [{ id: 'cauldron', count: 1 }]);
 });

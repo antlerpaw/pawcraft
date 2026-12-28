@@ -1,4 +1,4 @@
-// PawCraft 0.33.0
+// PawCraft 0.34.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.33.0';
+export const PAWCRAFT_VERSION = '0.34.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2645,6 +2645,157 @@ export function campfireBreak(state, opts = {}) {
     { length: CAMPFIRE_SLOTS }, () => null);
   return { drops };
 }
+
+// Cauldron use (wiki Cauldron page, Java model; leatherworker job
+// site): holds water, lava or powder snow. Water and powder snow
+// have 3 levels, lava is always full and gives light 15. A filled
+// bucket fills it in one go (water also tops a part-full water
+// cauldron up to full) and hands back an empty bucket; an empty
+// bucket only scoops a completely full cauldron, never a part-full
+// one. A glass bottle takes 1 water level out as a water bottle, a
+// water bottle puts 1 level back in. Washing dyed leather armor,
+// wolf armor or a dyed shulker box removes the dye, washing a
+// banner removes only its top pattern layer; each wash costs
+// 1 water level and an undyed item is refused. Rain and pointed
+// dripstone water add 1 water level, snowfall 1 powder snow level,
+// dripstone lava fills an empty cauldron with lava; the caller
+// decides when a collect event happens. A burning entity doused in
+// water or powder snow costs 1 level, and powder snow left over
+// turns into water. Comparator signal is the level, 0 to 3, lava 3.
+// Bedrock dyed water and potion storage are not modelled.
+export const CAULDRON_MAX_LEVEL = 3;
+export const CAULDRON_CONTENTS = ['water', 'lava', 'powder_snow'];
+export const CAULDRON_LAVA_LIGHT = 15;
+const cauldronClamp = (state) => {
+  if (!CAULDRON_CONTENTS.includes(state.contents)) {
+    state.contents = null; state.level = 0;
+  } else if (state.contents === 'lava') state.level = 3;
+  else state.level = Math.max(0, Math.min(3,
+    Math.floor(state.level ?? 3)));
+  if (state.contents && state.level < 1) state.contents = null;
+  return state;
+};
+export function createCauldron(opts = {}) {
+  return cauldronClamp({ contents: opts.contents ?? null,
+    level: opts.level ?? (opts.contents ? 3 : 0) });
+}
+export function cauldronSignal(state) {
+  return state?.contents ? cauldronClamp(state).level : 0;
+}
+export function cauldronLightLevel(state) {
+  return state?.contents === 'lava' ? CAULDRON_LAVA_LIGHT : 0;
+}
+const CAULDRON_BUCKETS = { water_bucket: 'water',
+  lava_bucket: 'lava', powder_snow_bucket: 'powder_snow' };
+const CAULDRON_LEATHER = ['leather_helmet', 'leather_chestplate',
+  'leather_leggings', 'leather_boots', 'leather_horse_armor',
+  'wolf_armor'];
+export function cauldronWashable(item) {
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (CAULDRON_LEATHER.includes(id))
+    return (item?.dyed || item?.color != null) ? 'dye' : null;
+  if (id.endsWith('_shulker_box')) return 'dye';
+  if (id.endsWith('_banner') && (item?.patterns?.length ?? 0) > 0)
+    return 'banner-pattern';
+  return null;
+}
+export function cauldronUse(state, item = null) {
+  const view = () => ({ contents: state?.contents ?? null,
+    level: state?.contents ? state.level : 0,
+    signal: cauldronSignal(state) });
+  const fail = (reason) => ({ ok: false, reason,
+    consumed: { item: 0 }, output: null, ...view() });
+  const done = (output, consumed = 1, extra = {}) => ({ ok: true,
+    consumed: { item: consumed }, output, ...view(), ...extra });
+  if (!state) return fail('no-cauldron');
+  cauldronClamp(state);
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  if ((item?.count ?? 1) < 1) return fail('empty-slot');
+  const filled = CAULDRON_BUCKETS[id];
+  if (filled) {
+    const topUp = filled === 'water' && state.contents === 'water' &&
+      state.level < 3;
+    if (state.contents && !topUp) return fail('already-filled');
+    state.contents = filled; state.level = 3;
+    return done({ id: 'bucket', count: 1 });
+  }
+  if (id === 'bucket') {
+    if (!state.contents) return fail('empty');
+    if (state.level < 3) return fail('not-full');
+    const output = { id: state.contents + '_bucket', count: 1 };
+    state.contents = null; state.level = 0;
+    return done(output);
+  }
+  if (id === 'glass_bottle') {
+    if (state.contents !== 'water') return fail('no-water');
+    state.level -= 1; cauldronClamp(state);
+    return done({ id: 'water_bottle', count: 1 });
+  }
+  if (id === 'water_bottle') {
+    if (state.contents && state.contents !== 'water')
+      return fail('already-filled');
+    if (state.level >= 3) return fail('full');
+    state.contents = 'water'; state.level += 1;
+    return done({ id: 'glass_bottle', count: 1 });
+  }
+  const wash = cauldronWashable(item);
+  const washableShape = CAULDRON_LEATHER.includes(id) ||
+    id.endsWith('_shulker_box') || id === 'shulker_box' ||
+    id.endsWith('_banner');
+  if (washableShape) {
+    if (!wash) return fail(id.endsWith('_banner')
+      ? 'no-pattern' : 'not-dyed');
+    if (state.contents !== 'water') return fail('no-water');
+    state.level -= 1; cauldronClamp(state);
+    const output = { ...item, count: 1 };
+    if (wash === 'dye' && id.endsWith('_shulker_box'))
+      output.id = 'shulker_box';
+    delete output.dyed; delete output.color;
+    if (wash === 'banner-pattern')
+      output.patterns = item.patterns.slice(0, -1);
+    return done(output, 0, { washed: wash });
+  }
+  return fail('cannot-use');
+}
+export function cauldronCollect(state, source) {
+  const view = () => ({ contents: state?.contents ?? null,
+    level: state?.contents ? state.level : 0,
+    signal: cauldronSignal(state) });
+  if (!state) return { ok: false, reason: 'no-cauldron', ...view() };
+  cauldronClamp(state);
+  const kind = { rain: 'water', drip_water: 'water',
+    snow: 'powder_snow', drip_lava: 'lava' }[source];
+  if (!kind) return { ok: false, reason: 'bad-source', ...view() };
+  if (kind === 'lava') {
+    if (state.contents) return { ok: false,
+      reason: 'already-filled', ...view() };
+    state.contents = 'lava'; state.level = 3;
+  } else {
+    if (state.contents && state.contents !== kind)
+      return { ok: false, reason: 'already-filled', ...view() };
+    if (state.level >= 3) return { ok: false, reason: 'full',
+      ...view() };
+    state.contents = kind; state.level += 1;
+  }
+  return { ok: true, source, ...view() };
+}
+export function cauldronDouse(state) {
+  if (!state?.contents || state.contents === 'lava')
+    return { ok: false, extinguished: false,
+      contents: state?.contents ?? null, level: state?.level ?? 0 };
+  const was = state.contents;
+  state.level -= 1;
+  if (state.level < 1) { state.contents = null; state.level = 0; }
+  else if (was === 'powder_snow') state.contents = 'water';
+  return { ok: true, extinguished: true, contents: state.contents,
+    level: state.level, signal: cauldronSignal(state) };
+}
+export function cauldronBreak(state) {
+  if (state) { state.contents = null; state.level = 0; }
+  return { drops: [{ id: 'cauldron', count: 1 }] };
+}
+
 // Armor: points and toughness, Java reduction formula.
 export const ARMOR_SETS = {
   leather: { points: [1,3,2,1], toughness: 0 }, chainmail: { points: [2,5,4,1], toughness: 0 },
