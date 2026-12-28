@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.72.0');
+  assert.equal(PAWCRAFT_VERSION, '0.73.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.72.0');
+  assert.equal(PAWCRAFT_VERSION, '0.73.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6373,4 +6373,34 @@ test('activator rail: eject, prime, hopper, command', () => {
   r = activatorRailBreak(f, { lava: true });
   assert.deepEqual(r.drops, []);
   assert.equal(r.cause, 'lava-destroyed');
+});
+
+import { createRail, railUse, railBreak, railCurved,
+  RAIL_ID, RAIL_YIELD, RAIL_CRAFT_COUNTS } from './pawcraft.js';
+test('rail: curve, cart friction, fragile', () => {
+  assert.equal(RAIL_ID, 'rail');
+  assert.equal(RAIL_YIELD, 16);
+  assert.deepEqual(RAIL_CRAFT_COUNTS, { iron_ingot: 6, stick: 1 });
+  assert.equal(railUse(createRail({ support: false }),
+    { speed: 1 }).reason, 'no-support');
+  const a = createRail({ shape: 'south-east' });
+  assert.equal(railCurved(a), true);
+  let r = railUse(a, { cartType: 'minecart', rider: true, speed: 8 });
+  assert.equal(r.reason, 'cart-pass');
+  assert.ok(r.nextSpeed < 8 && r.nextSpeed > 7.9);
+  r = railUse(a, { cartType: 'minecart', speed: 8 });
+  assert.ok(r.nextSpeed < 7.7);
+  assert.equal(railUse(a, { speed: 0 }).reason, 'cart-stopped');
+  assert.equal(railUse(a, { shape: 'ascending-north' }).reason, 'reshaped');
+  assert.equal(railCurved(a), false);
+  assert.equal(railUse(a, { shape: 'loop' }).reason, 'bad-shape');
+  for (const opts of [{ piston: true }, { water: true }, {}]) {
+    const d = createRail({});
+    assert.deepEqual(railBreak(d, opts).drops, [{ id: 'rail', count: 1 }]);
+  }
+  const e = createRail({});
+  r = railUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops, [{ id: 'rail', count: 1 }]);
+  assert.deepEqual(railBreak(createRail({}), { lava: true }).drops, []);
 });

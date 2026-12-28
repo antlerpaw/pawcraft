@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.73.0, rail use.
+  railUse plus createRail, railBreak,
+  railCurved and the RAIL constants (wiki
+  Rail page, Java model): crafted from 6
+  iron ingots and 1 stick, yields 16,
+  hardness 0.7, blast resistance 0.7, stacks
+  to 64, pickaxe correct but any tool drops
+  it. Top of a solid block only, straight,
+  slanted or curved, only regular rail
+  curves. Cart passes, friction slows it,
+  empty carts drag more. Fragile: support
+  loss, piston and water drop it, lava
+  destroys it. Demo on the PawCraft page.
+  Tests 204/204. Gaps: auto rail joining,
+  cart physics loop, wiring, world and games
+  placing rails are not modeled, vendored
+  copies in Bedwars and Skyblock still await
+  sync, full 1:1 is not claimed.
 - 2026-12-28: PawCraft 0.72.0, activator rail use.
   activatorRailUse plus createActivatorRail,
   activatorRailBreak, activatorRailActive and

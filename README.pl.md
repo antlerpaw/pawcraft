@@ -23,6 +23,24 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.73.0, użycie rail.
+  railUse plus createRail, railBreak,
+  railCurved i stałe RAIL (wiki Rail, model
+  Java): crafting z 6 iron ingot i 1 stick,
+  daje 16, hardness 0.7, blast resistance
+  0.7, stack 64, pickaxe poprawny ale każde
+  narzędzie dropi. Tylko na górze pełnego
+  bloku, prosta, skośna albo zakręt, tylko
+  zwykła rail ma zakręty. Cart przejeżdża,
+  tarcie go zwalnia, pusty bardziej. Krucha:
+  utrata supportu, piston i woda dropią,
+  lava niszczy. Demo na stronie PawCraft.
+  Testy 204/204. Luki: auto łączenie szyn,
+  fizyka cartów, wiring, świat i gry
+  stawiające szyny nie są modelowane,
+  vendored kopie w Bedwars i Skyblock dalej
+  czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.72.0, użycie activator rail.
   activatorRailUse plus createActivatorRail,
   activatorRailBreak, activatorRailActive i
