@@ -23,6 +23,31 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.54.0, użycie ender chest.
+  enderChestUse oraz createEnderChest,
+  createEnderChestStore, enderChestInsert,
+  enderChestTake, enderChestBreak, enderChestSignal
+  i stałe ENDER_CHEST (wiki Ender Chest, model
+  Java): craftowany z 8 obsidian wokół 1 eye of
+  ender, hardness 22.5, blast resistance 600,
+  pickaxe wymagany do kopania, stack 64, świeci
+  światłem 7, piston go nie pcha ani nie ciągnie.
+  Kopany pickaxe dropi 8 obsidian, pickaxe z Silk
+  Touch dropi siebie, bez pickaxe nie dropi nic.
+  27 slotów należy do gracza, nie do bloku: każdy
+  ender chest w każdym wymiarze otwiera to samo
+  inventory gracza, inny gracz widzi własne, a
+  zawartość przeżywa rozbicie i nigdy się nie
+  wysypuje. Inaczej niż zwykły chest otwiera się
+  nawet z solidnym nieprzezroczystym blokiem nad
+  sobą albo kotem na górze. Brak sygnału
+  comparator, comparator czyta 0, a hopper nie
+  może wkładać ani wyjmować. Demo na żywo na
+  stronie PawCraft. Testy 185/185. Uczciwe braki:
+  wspólny store i id graczy są danymi od
+  wywołującego, brak wpięcia w świat, piston i
+  hopper, gry jeszcze nie stawiają ender chest,
+  kopie vendored w Bedwars i Skyblock dalej
 - 2026-12-28: PawCraft 0.53.0, użycie beacon.
   beaconUse oraz createBeacon, beaconBreak,
   beaconEffects, beaconLevelFromLayers, beaconRange,

@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.53.0';
+export const PAWCRAFT_VERSION = '0.54.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -5194,6 +5194,161 @@ export function beaconBreak(state, opts = {}) {
   return { drops: [{ id: BEACON_ID, count: 1 }],
     cause: opts.explosion ? 'explosion' : 'break',
     ...beaconView(state) };
+}
+
+// Ender chest use (wiki Ender Chest page, Java model):
+// crafted from 8 obsidian around 1 eye of ender, hardness
+// 22.5, blast resistance 600, a pickaxe is required to
+// mine it, stacks to 64, emits light level 7, and pistons
+// cannot push or pull it because it is a block entity.
+// Mined with a pickaxe it drops 8 obsidian, mined with a
+// Silk Touch pickaxe it drops itself, mined without a
+// pickaxe it drops nothing. Its 27 slots (3 rows of 9)
+// are not stored in the block: every ender chest opens
+// the same per-player inventory, shared across all ender
+// chests and all dimensions, a different player sees a
+// different inventory, and the contents survive the block
+// being broken and never spill. Unlike a regular chest
+// it opens even with a solid opaque block above it or a
+// cat sitting on top. No comparator output: a comparator
+// reads 0, and hoppers cannot insert into it or take
+// from it. The shared store is caller owned when passed
+// in, otherwise one module level store is shared.
+export const ENDER_CHEST_ID = 'ender_chest';
+export const ENDER_CHEST_HARDNESS = 22.5;
+export const ENDER_CHEST_BLAST_RESISTANCE = 600;
+export const ENDER_CHEST_STACK = 64;
+export const ENDER_CHEST_LIGHT = 7;
+export const ENDER_CHEST_SLOTS = 27;
+export function createEnderChestStore() {
+  return { players: {} };
+}
+const enderChestDefaultStore = createEnderChestStore();
+const enderChestSlots = (store, playerId) => {
+  const st = store && store.players
+    ? store : enderChestDefaultStore;
+  const key = String(playerId ?? 'player');
+  if (!Array.isArray(st.players[key]))
+    st.players[key] = Array(ENDER_CHEST_SLOTS).fill(null);
+  return st.players[key];
+};
+export function createEnderChest(opts = {}) {
+  return { id: ENDER_CHEST_ID,
+    dimension: String(opts.dimension ?? 'overworld')
+      .toLowerCase(),
+    store: opts.store && opts.store.players
+      ? opts.store : enderChestDefaultStore,
+    broken: false, uses: 0 };
+}
+export function enderChestSignal(state) { return 0; }
+const enderChestView = (state, playerId) => ({
+  id: state?.broken ? null : ENDER_CHEST_ID,
+  dimension: state?.dimension ?? null,
+  playerId: String(playerId ?? 'player'),
+  slotCount: ENDER_CHEST_SLOTS,
+  slots: state
+    ? enderChestSlots(state.store, playerId)
+        .map((s) => s ? { ...s } : null)
+    : Array(ENDER_CHEST_SLOTS).fill(null),
+  light: state?.broken ? 0 : ENDER_CHEST_LIGHT,
+  signal: enderChestSignal(state),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+// Right-click: open this player inventory. A solid block
+// above or a cat on top never blocks an ender chest.
+export function enderChestUse(state, opts = {}) {
+  const playerId = typeof opts === 'string'
+    ? opts : (opts.playerId ?? 'player');
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-ender-chest',
+    ...enderChestView(state, playerId) };
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'opened',
+    opensWithBlockAbove: true,
+    opensWithCatOnTop: true,
+    ...enderChestView(state, playerId) };
+}
+// Put a stack into the shared inventory: top up matching
+// stacks first, then empty slots, honouring stack limits.
+export function enderChestInsert(state, item, opts = {}) {
+  const playerId = opts.playerId ?? 'player';
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...enderChestView(state, playerId) });
+  if (!state || state.broken) return fail('no-ender-chest');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  const slots = enderChestSlots(state.store, playerId);
+  for (const pass of [0, 1]) {
+    for (let i = 0; i < slots.length && left > 0; i++) {
+      const cur = slots[i];
+      if (pass === 0 && (!cur || cur.id !== id)) continue;
+      if (pass === 1 && cur) continue;
+      const room = cap - (cur?.count ?? 0);
+      if (room <= 0) continue;
+      const put = Math.min(room, left);
+      slots[i] = { id, count: (cur?.count ?? 0) + put };
+      left -= put;
+    }
+  }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left,
+    ...enderChestView(state, playerId) };
+}
+// Take from one slot of the shared inventory, whole stack
+// by default, or opts.count items.
+export function enderChestTake(state, slot, opts = {}) {
+  const playerId = opts.playerId ?? 'player';
+  const fail = (reason) => ({ ok: false, reason,
+    output: null, ...enderChestView(state, playerId) });
+  if (!state || state.broken) return fail('no-ender-chest');
+  const i = Math.floor(slot);
+  if (!(i >= 0 && i < ENDER_CHEST_SLOTS))
+    return fail('bad-slot');
+  const slots = enderChestSlots(state.store, playerId);
+  const cur = slots[i];
+  if (!cur) return fail('empty-slot');
+  const take = Math.min(cur.count,
+    Math.max(1, Math.floor(opts.count ?? cur.count)));
+  slots[i] = take >= cur.count ? null
+    : { id: cur.id, count: cur.count - take };
+  return { ok: true, reason: 'taken',
+    output: { id: cur.id, count: take },
+    ...enderChestView(state, playerId) };
+}
+// Break: pickaxe drops 8 obsidian, Silk Touch pickaxe
+// drops the chest itself, no pickaxe drops nothing,
+// piston cannot move it. Contents stay in the store.
+export function enderChestBreak(state, opts = {}) {
+  const playerId = opts.playerId ?? 'player';
+  if (!state || state.broken) return { drops: [],
+    ...enderChestView(state, playerId) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable',
+    ...enderChestView(state, playerId) };
+  const tool = String(opts.tool?.id ?? opts.tool ?? '')
+    .toLowerCase();
+  const pickaxe = tool === 'pickaxe'
+    || tool.endsWith('_pickaxe');
+  const ench = opts.enchantments
+    ?? opts.tool?.enchantments ?? [];
+  const silk = pickaxe && (opts.silkTouch === true
+    || ench.includes('silk_touch')
+    || ench.includes('silkTouch'));
+  state.broken = true;
+  return { drops: silk
+      ? [{ id: ENDER_CHEST_ID, count: 1 }]
+      : pickaxe ? [{ id: 'obsidian', count: 8 }] : [],
+    cause: silk ? 'silk-touch'
+      : pickaxe ? 'break' : 'no-pickaxe',
+    contentsKept: true,
+    ...enderChestView(state, playerId) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.53.0');
+  assert.equal(PAWCRAFT_VERSION, '0.54.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.53.0');
+  assert.equal(PAWCRAFT_VERSION, '0.54.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4748,4 +4748,91 @@ test('0.53.0 beacon: range box, beam colour, break', () => {
   r = beaconBreak(b2, { explosion: true });
   assert.deepEqual(r.drops, [{ id: 'beacon', count: 1 }]);
   assert.equal(r.cause, 'explosion');
+});
+
+import { createEnderChest, createEnderChestStore,
+  enderChestUse, enderChestInsert, enderChestTake,
+  enderChestBreak, enderChestSignal,
+  ENDER_CHEST_HARDNESS, ENDER_CHEST_BLAST_RESISTANCE,
+  ENDER_CHEST_STACK, ENDER_CHEST_LIGHT,
+  ENDER_CHEST_SLOTS } from './pawcraft.js';
+test('0.54.0 ender chest: shared per-player 27 slots', () => {
+  assert.equal(ENDER_CHEST_HARDNESS, 22.5);
+  assert.equal(ENDER_CHEST_BLAST_RESISTANCE, 600);
+  assert.equal(ENDER_CHEST_STACK, 64);
+  assert.equal(ENDER_CHEST_LIGHT, 7);
+  assert.equal(ENDER_CHEST_SLOTS, 27);
+  const store = createEnderChestStore();
+  const a = createEnderChest({ store });
+  const b = createEnderChest({ store,
+    dimension: 'nether' });
+  assert.equal(enderChestSignal(a), 0);
+  // Solid block above and cat on top never block it.
+  let r = enderChestUse(a, { playerId: 'jan',
+    solidAbove: true, catOnTop: true });
+  assert.equal(r.ok, true); assert.equal(r.reason, 'opened');
+  assert.equal(r.opensWithBlockAbove, true);
+  assert.equal(r.slots.length, 27);
+  assert.equal(r.light, 7); assert.equal(r.signal, 0);
+  // Insert via one chest, see it via another dimension.
+  r = enderChestInsert(a, { id: 'diamond', count: 70 },
+    { playerId: 'jan' });
+  assert.equal(r.inserted, 70); assert.equal(r.remaining, 0);
+  assert.deepEqual(r.slots[0], { id: 'diamond', count: 64 });
+  assert.deepEqual(r.slots[1], { id: 'diamond', count: 6 });
+  r = enderChestUse(b, { playerId: 'jan' });
+  assert.deepEqual(r.slots[0], { id: 'diamond', count: 64 });
+  // A different player sees a different, empty inventory.
+  r = enderChestUse(b, { playerId: 'sara' });
+  assert.equal(r.slots.every((s) => s === null), true);
+  // Take part of a stack back through the other chest.
+  r = enderChestTake(b, 1, { playerId: 'jan', count: 4 });
+  assert.deepEqual(r.output, { id: 'diamond', count: 4 });
+  assert.deepEqual(r.slots[1], { id: 'diamond', count: 2 });
+  assert.equal(enderChestTake(b, 5,
+    { playerId: 'jan' }).reason, 'empty-slot');
+  assert.equal(enderChestTake(b, 27,
+    { playerId: 'jan' }).reason, 'bad-slot');
+  assert.equal(enderChestInsert(a, null,
+    { playerId: 'jan' }).reason, 'no-item');
+});
+test('0.54.0 ender chest: break drops, contents survive', () => {
+  const store = createEnderChestStore();
+  const a = createEnderChest({ store });
+  enderChestInsert(a, { id: 'elytra', count: 1 },
+    { playerId: 'jan' });
+  // Piston cannot move it, hand break drops nothing.
+  let r = enderChestBreak(a, { piston: true });
+  assert.deepEqual(r.drops, []); assert.equal(a.broken, false);
+  r = enderChestBreak(a, { tool: 'hand' });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'no-pickaxe');
+  assert.equal(enderChestUse(a, 'jan').reason,
+    'no-ender-chest');
+  // Contents survive in the store, next chest opens them.
+  const b = createEnderChest({ store, dimension: 'the_end' });
+  r = enderChestUse(b, { playerId: 'jan' });
+  assert.deepEqual(r.slots[0], { id: 'elytra', count: 1 });
+  // Pickaxe drops 8 obsidian, contents still kept.
+  r = enderChestBreak(b, { tool: 'iron_pickaxe',
+    playerId: 'jan' });
+  assert.deepEqual(r.drops, [{ id: 'obsidian', count: 8 }]);
+  assert.equal(r.contentsKept, true);
+  assert.deepEqual(r.slots[0], { id: 'elytra', count: 1 });
+  // Silk Touch pickaxe drops the chest itself.
+  const c = createEnderChest({ store });
+  r = enderChestBreak(c, { tool: 'diamond_pickaxe',
+    silkTouch: true });
+  assert.deepEqual(r.drops, [{ id: 'ender_chest', count: 1 }]);
+  assert.equal(r.cause, 'silk-touch');
+  assert.deepEqual(enderChestBreak(c).drops, []);
+  // Full inventory refuses the overflow, keeps the rest.
+  const d = createEnderChest({ store });
+  r = enderChestInsert(d, { id: 'stone', count: 27 * 64 + 5 },
+    { playerId: 'full' });
+  assert.equal(r.inserted, 27 * 64);
+  assert.equal(r.remaining, 5); assert.equal(r.reason, 'partial');
+  r = enderChestInsert(d, { id: 'dirt', count: 1 },
+    { playerId: 'full' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'full');
 });

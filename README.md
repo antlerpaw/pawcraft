@@ -19,6 +19,32 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.54.0, ender chest use.
+  enderChestUse plus createEnderChest,
+  createEnderChestStore, enderChestInsert,
+  enderChestTake, enderChestBreak, enderChestSignal
+  and the ENDER_CHEST constants (wiki Ender Chest
+  page, Java model): crafted from 8 obsidian around
+  1 eye of ender, hardness 22.5, blast resistance
+  600, a pickaxe is required to mine it, stacks to
+  64, emits light level 7, pistons cannot push or
+  pull it. Mined with a pickaxe it drops 8 obsidian,
+  with a Silk Touch pickaxe it drops itself, without
+  a pickaxe it drops nothing. The 27 slots belong to
+  the player, not the block: every ender chest in
+  every dimension opens the same per-player
+  inventory, a different player sees their own, and
+  the contents survive breaking and never spill.
+  Unlike a regular chest it opens even with a solid
+  opaque block above it or a cat sitting on top.
+  No comparator output, a comparator reads 0, and
+  hoppers cannot insert into it or take from it.
+  Live demo on the PawCraft page. Tests 185/185.
+  Honest gaps: the shared store and player ids are
+  caller inputs, no world, piston or hopper wiring,
+  games do not place ender chests yet, vendored
+  copies in Bedwars and Skyblock still need the
+  sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.53.0, beacon use.
   beaconUse plus createBeacon, beaconBreak,
   beaconEffects, beaconLevelFromLayers, beaconRange,
