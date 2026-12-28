@@ -19,6 +19,39 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.63.0, redstone repeater use.
+  repeaterPower plus createRepeater, tickRepeater,
+  repeaterBreak, repeaterUse, repeaterSignal and
+  the REPEATER constants (wiki Redstone Repeater
+  page, Java model): crafted from 3 stone,
+  2 redstone torches and 1 redstone dust, hardness
+  0, blast resistance 0, a pickaxe mines it and it
+  drops itself, stacks to 64, faces one of
+  4 horizontal directions and needs a solid block
+  below for support. Caller-input diode model:
+  only the front emits, refreshed to full strength
+  15 however weak the back input, and power from
+  the sides or the front is blocked and never
+  turns it on. The delay is 1 to 4 redstone ticks
+  (2 to 8 game ticks), right-click cycles it
+  1, 2, 3, 4, 1, turning on and off both wait the
+  delay, and an input pulse shorter than the delay
+  is extended so the output still turns on after
+  the delay and stays on for a full delay. Locking:
+  a powered repeater or comparator pointing into a
+  side locks the current output state and clears
+  any pending change, input changes while locked
+  are ignored, and unlocking re-reads the current
+  input and schedules the change after the delay.
+  Fragile: a piston push or pull drops it instead
+  of moving it, and losing the support below drops
+  it too, breaking drops itself. Live demo on the
+  PawCraft page. Tests 194/194. Honest gaps:
+  redstone wiring, world placement and games
+  placing repeaters are not modeled here (the
+  redstone world wires repeaters in cells),
+  vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.62.0, piston use.
   pistonPower plus createPiston, tickPiston,
   pistonBreak and the PISTON constants (wiki Piston

@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.62.0');
+  assert.equal(PAWCRAFT_VERSION, '0.63.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.62.0');
+  assert.equal(PAWCRAFT_VERSION, '0.63.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5489,4 +5489,127 @@ test('piston use: push 12, limit, sticky pull', () => {
   r = pistonBreak(p, { tool: 'hand' });
   assert.equal(r.drops.length, 0);
   assert.equal(r.broken, true);
+});
+
+import { createRepeater, repeaterPower, tickRepeater,
+  repeaterBreak, repeaterUse, repeaterSignal,
+  repeaterDelayTicks, REPEATER_HARDNESS,
+  REPEATER_BLAST_RESISTANCE, REPEATER_OUTPUT,
+  REPEATER_DELAYS, REPEATER_FACINGS }
+  from './pawcraft.js';
+test('repeater use: delay, diode, lock, pulse', () => {
+  assert.equal(REPEATER_HARDNESS, 0);
+  assert.equal(REPEATER_BLAST_RESISTANCE, 0);
+  assert.equal(REPEATER_OUTPUT, 15);
+  assert.deepEqual(REPEATER_DELAYS, [1, 2, 3, 4]);
+  assert.equal(REPEATER_FACINGS.length, 4);
+  assert.deepEqual([1, 2, 3, 4].map(repeaterDelayTicks),
+    [2, 4, 6, 8]);
+  // Weak input refreshes to 15 after the delay,
+  // front only: sides and back emit nothing.
+  let a = createRepeater({ facing: 'east' });
+  let r = repeaterPower(a, { signal: 1 });
+  assert.equal(r.reason, 'pending');
+  assert.equal(r.output, 0);
+  r = tickRepeater(a, 1);
+  assert.equal(r.powered, false);
+  r = tickRepeater(a, 1);
+  assert.equal(r.reason, 'on');
+  assert.equal(r.output, 15);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(repeaterSignal(a), 15);
+  assert.equal(repeaterSignal(a,
+    { direction: 'east' }), 15);
+  assert.equal(repeaterSignal(a,
+    { direction: 'north' }), 0);
+  assert.equal(repeaterSignal(a,
+    { direction: 'west' }), 0);
+  // Off also waits the delay.
+  repeaterPower(a, { signal: 0 });
+  r = tickRepeater(a, 1);
+  assert.equal(r.powered, true);
+  r = tickRepeater(a, 1);
+  assert.equal(r.reason, 'off');
+  assert.equal(r.output, 0);
+  // Diode: side and front power never activate it.
+  a = createRepeater({});
+  r = repeaterPower(a,
+    { signal: 0, sideSignal: 15, frontSignal: 15 });
+  assert.equal(r.diodeBlocked, true);
+  assert.equal(r.pending, 0);
+  r = tickRepeater(a, 10);
+  assert.equal(r.powered, false);
+  // Right-click cycles delay 1, 2, 3, 4, 1.
+  assert.equal(a.delay, 1);
+  for (const d of [2, 3, 4, 1]) {
+    r = repeaterUse(a);
+    assert.equal(r.delay, d);
+    assert.equal(r.delayTicks, d * 2);
+  }
+  // Short pulse is extended to a full delay:
+  // delay 4, input on for 2 ticks only, output
+  // turns on at tick 8 and off at tick 16.
+  a = createRepeater({ delay: 4 });
+  repeaterPower(a, { signal: 15 });
+  tickRepeater(a, 2);
+  repeaterPower(a, { signal: 0 });
+  r = tickRepeater(a, 5);
+  assert.equal(r.powered, false);
+  r = tickRepeater(a, 1);
+  assert.equal(r.powered, true);
+  assert.equal(r.output, 15);
+  r = tickRepeater(a, 7);
+  assert.equal(r.powered, true);
+  r = tickRepeater(a, 1);
+  assert.equal(r.powered, false);
+  // Locking holds the state: locked on ignores
+  // input off, unlocking re-reads the input.
+  a = createRepeater({ delay: 2, powered: true });
+  r = repeaterPower(a,
+    { signal: 0, lockSignal: 15 });
+  assert.equal(r.reason, 'locked');
+  assert.equal(r.locked, true);
+  r = tickRepeater(a, 20);
+  assert.equal(r.powered, true);
+  assert.equal(r.output, 15);
+  r = repeaterPower(a,
+    { signal: 0, lockSignal: 0 });
+  assert.equal(r.reason, 'unlocked');
+  r = tickRepeater(a, 3);
+  assert.equal(r.powered, true);
+  r = tickRepeater(a, 1);
+  assert.equal(r.powered, false);
+  // Locked off ignores input on until unlocked.
+  r = repeaterPower(a,
+    { signal: 15, lockSignal: 15 });
+  assert.equal(r.locked, true);
+  r = tickRepeater(a, 20);
+  assert.equal(r.powered, false);
+  repeaterPower(a, { signal: 15, lockSignal: 0 });
+  r = tickRepeater(a, 4);
+  assert.equal(r.powered, true);
+  // Fragile: piston push or pull drops it, losing
+  // support drops it, breaking drops itself.
+  a = createRepeater({ powered: true });
+  r = repeaterBreak(a, { piston: true });
+  assert.equal(r.cause, 'piston-drop');
+  assert.equal(r.drops[0].id, 'repeater');
+  assert.equal(r.broken, true);
+  assert.equal(repeaterSignal(a), 0);
+  assert.equal(repeaterPower(a, { signal: 15 })
+    .reason, 'no-repeater');
+  assert.equal(tickRepeater(a).reason, 'no-repeater');
+  assert.equal(repeaterUse(a).reason, 'no-repeater');
+  assert.equal(repeaterBreak(a).drops.length, 0);
+  a = createRepeater({});
+  r = repeaterPower(a,
+    { signal: 15, support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.equal(r.drops[0].id, 'repeater');
+  assert.equal(a.broken, true);
+  a = createRepeater({});
+  r = repeaterBreak(a, { tool: 'iron_pickaxe' });
+  assert.equal(r.cause, 'break');
+  assert.equal(r.drops[0].id, 'repeater');
+  assert.equal(r.drops[0].count, 1);
 });

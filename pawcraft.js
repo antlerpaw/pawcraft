@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.62.0';
+export const PAWCRAFT_VERSION = '0.63.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6716,6 +6716,236 @@ export function pistonBreak(state, opts = {}) {
   return { drops: noDrop ? []
       : [{ id: state.id, count: 1 }],
     cause, ...pistonView(state) };
+}
+
+
+// Redstone repeater use (wiki Redstone Repeater
+// page, Java model): crafted from 3 stone across
+// the bottom, 2 redstone torches and 1 redstone
+// dust between them, hardness 0, blast resistance
+// 0, a pickaxe mines it and it drops itself, stack
+// 64, faces one of 4 horizontal directions and
+// needs a solid block below for support. Caller-
+// input diode model like the lamp: the caller
+// reports the signal at the back, and only the
+// front ever emits, refreshed to full strength 15
+// however weak the input was. Power from the sides
+// or the front is blocked and never turns it on.
+// The delay is 1 to 4 redstone ticks (2 to 8 game
+// ticks); right-click (repeaterUse) cycles it
+// 1, 2, 3, 4, 1. Turning on and off both wait the
+// delay, and an input pulse shorter than the delay
+// is extended: the output still turns on after the
+// delay and stays on for a full delay. Locking: a
+// powered repeater or comparator pointing into a
+// side (opts.lockSignal) locks the current output
+// state and clears any pending change; input
+// changes while locked are ignored, and unlocking
+// re-reads the current input and schedules the
+// change after the delay. It is fragile: a piston
+// push or pull drops it instead of moving it, and
+// losing the support below drops it too. Not
+// modeled: redstone wiring, world placement and
+// games placing repeaters are caller inputs (the
+// redstone world below wires repeaters in cells).
+export const REPEATER_ID = 'repeater';
+export const REPEATER_HARDNESS = 0;
+export const REPEATER_BLAST_RESISTANCE = 0;
+export const REPEATER_STACK = 64;
+export const REPEATER_OUTPUT = 15;
+export const REPEATER_DELAYS = [1, 2, 3, 4];
+export const REPEATER_MIN_DELAY = 1;
+export const REPEATER_MAX_DELAY = 4;
+export const REPEATER_FACINGS = ['north', 'south',
+  'east', 'west'];
+export function repeaterDelayTicks(delay) {
+  const d = Math.max(REPEATER_MIN_DELAY,
+    Math.min(REPEATER_MAX_DELAY,
+      Math.floor(delay ?? 1) || 1));
+  return d * 2;
+}
+export function createRepeater(opts = {}) {
+  const delay = Math.max(REPEATER_MIN_DELAY,
+    Math.min(REPEATER_MAX_DELAY,
+      Math.floor(opts.delay ?? 1) || 1));
+  const powered = !!opts.powered || !!opts.output;
+  const input = powered || !!opts.input
+    || (opts.signal ?? 0) > 0;
+  const state = { id: REPEATER_ID,
+    facing: REPEATER_FACINGS.includes(opts.facing)
+      ? opts.facing : 'east',
+    delay, input, powered,
+    locked: !!opts.locked,
+    support: opts.support !== false,
+    broken: false, ticks: 0,
+    outputSince: powered ? 0 : null, pending: [] };
+  if (input && !powered && !state.locked)
+    state.pending.push({ to: true,
+      at: repeaterDelayTicks(delay) });
+  return state;
+}
+export function repeaterSignal(state, opts = {}) {
+  if (!state || state.broken || !state.powered)
+    return 0;
+  const dir = opts.direction || opts.facing
+    || opts.side;
+  if (dir && dir !== state.facing) return 0;
+  return REPEATER_OUTPUT;
+}
+const repeaterView = (state) => ({
+  id: state?.broken ? null : REPEATER_ID,
+  facing: state?.facing || 'east',
+  delay: state?.delay ?? 1,
+  delayTicks: repeaterDelayTicks(state?.delay),
+  input: !!state?.input && !state?.broken,
+  powered: !!state?.powered && !state?.broken,
+  output: repeaterSignal(state),
+  locked: !!state?.locked && !state?.broken,
+  pending: (state?.pending || []).length,
+  nextIn: state?.pending?.length
+    ? Math.min(...state.pending.map((e) => e.at))
+      - (state.ticks || 0) : null,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function repeaterDrop(state, cause) {
+  state.broken = true;
+  state.powered = false;
+  state.input = false;
+  state.locked = false;
+  state.pending = [];
+  return { drops: [{ id: REPEATER_ID, count: 1 }],
+    cause, ...repeaterView(state) };
+}
+function repeaterScheduleOn(state) {
+  state.pending = state.pending
+    .filter((e) => e.to);
+  if (state.powered
+      || state.pending.some((e) => e.to)) return;
+  state.pending.push({ to: true,
+    at: state.ticks + repeaterDelayTicks(state.delay) });
+}
+function repeaterScheduleOff(state) {
+  if (state.pending.some((e) => !e.to)) return;
+  const d = repeaterDelayTicks(state.delay);
+  const on = state.pending.find((e) => e.to);
+  if (on) {
+    // Short pulse: still turn on, stay on a delay.
+    state.pending.push({ to: false, at: on.at + d });
+  } else if (state.powered) {
+    state.pending.push({ to: false,
+      at: Math.max(state.ticks + d,
+        (state.outputSince ?? state.ticks) + d) });
+  }
+}
+// Report the signal at the back (0 to 15, or
+// opts.powered / opts.input). opts.sideSignal and
+// opts.frontSignal are blocked by the diode and
+// never activate it. opts.lockSignal is a powered
+// repeater or comparator pointing into a side:
+// while it is on the output state is locked.
+// opts.support false drops the repeater.
+export function repeaterPower(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...repeaterView(state) });
+  if (!state || state.broken) return fail('no-repeater');
+  if (opts.support === false) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...repeaterDrop(state, 'support-loss') };
+  }
+  const clamp = (v) => Math.max(0, Math.min(15,
+    Math.floor(v ?? 0)));
+  const signal = clamp(opts.signal
+    ?? (opts.powered || opts.input ? 15 : 0));
+  const input = signal > 0;
+  const wasInput = !!state.input;
+  state.input = input;
+  let lockChanged = false;
+  if ('lockSignal' in opts || 'locked' in opts) {
+    const locked = 'locked' in opts ? !!opts.locked
+      : clamp(opts.lockSignal) > 0;
+    lockChanged = locked !== !!state.locked;
+    state.locked = locked;
+    if (locked) state.pending = [];
+  }
+  if (state.locked)
+    return { ok: true,
+      reason: lockChanged ? 'locked' : 'held-locked',
+      signal, observerUpdate: lockChanged,
+      ...repeaterView(state) };
+  if (lockChanged) {
+    // Unlocked: re-read the current input.
+    if (input && !state.powered)
+      repeaterScheduleOn(state);
+    if (!input && state.powered)
+      repeaterScheduleOff(state);
+    return { ok: true, reason: 'unlocked', signal,
+      observerUpdate: true, ...repeaterView(state) };
+  }
+  if (input && !wasInput) repeaterScheduleOn(state);
+  if (!input && wasInput) repeaterScheduleOff(state);
+  const blocked = clamp(opts.sideSignal) > 0
+    || clamp(opts.frontSignal) > 0;
+  return { ok: true,
+    reason: state.pending.length ? 'pending'
+      : state.powered ? 'on' : 'off',
+    signal, diodeBlocked: blocked,
+    observerUpdate: false, ...repeaterView(state) };
+}
+// Right-click: cycle the delay 1, 2, 3, 4, 1
+// redstone ticks. A pending change keeps the
+// schedule it was made with.
+export function repeaterUse(state) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-repeater',
+      observerUpdate: false, ...repeaterView(state) };
+  state.delay = state.delay >= REPEATER_MAX_DELAY
+    ? REPEATER_MIN_DELAY : state.delay + 1;
+  return { ok: true, reason: 'delay-' + state.delay,
+    observerUpdate: true, ...repeaterView(state) };
+}
+// Advance game ticks, applying scheduled output
+// changes in order (on and off both wait the delay,
+// short pulses come out a full delay long).
+export function tickRepeater(state, ticks = 1) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-repeater',
+      observerUpdate: false, ...repeaterView(state) };
+  let left = Math.max(0, Math.floor(ticks));
+  let observerUpdate = false;
+  while (left-- > 0) {
+    state.ticks = (state.ticks || 0) + 1;
+    const due = state.pending
+      .filter((e) => e.at <= state.ticks)
+      .sort((a, b) => a.at - b.at);
+    state.pending = state.pending
+      .filter((e) => e.at > state.ticks);
+    for (const e of due) {
+      if (e.to !== state.powered) {
+        state.powered = e.to;
+        state.outputSince = e.to ? e.at : null;
+        observerUpdate = true;
+      }
+    }
+  }
+  return { ok: true,
+    reason: state.locked ? 'locked'
+      : state.pending.length ? 'pending'
+      : state.powered ? 'on' : 'off',
+    ticks: state.ticks, observerUpdate,
+    ...repeaterView(state) };
+}
+export function repeaterBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...repeaterView(state) };
+  if (opts.piston)
+    return repeaterDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return repeaterDrop(state, 'support-loss');
+  }
+  return repeaterDrop(state, 'break');
 }
 
 

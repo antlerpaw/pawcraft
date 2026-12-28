@@ -23,6 +23,39 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.63.0, użycie redstone repeater.
+  repeaterPower oraz createRepeater, tickRepeater,
+  repeaterBreak, repeaterUse, repeaterSignal i stałe
+  REPEATER (wiki Redstone Repeater, model Java):
+  craftowany z 3 stone, 2 redstone torch i
+  1 redstone dust, hardness 0, blast resistance 0,
+  pickaxe kopie go i dropi siebie, stack 64, patrzy
+  w jeden z 4 poziomych kierunków i potrzebuje
+  solidnego bloku pod sobą jako supportu. Model
+  diody z wejściem wywołującego: emituje tylko
+  przód, odświeżony do pełnej siły 15 niezależnie
+  od słabości wejścia z tyłu, a moc z boków albo
+  z przodu jest blokowana i nigdy go nie włącza.
+  Delay to 1 do 4 redstone ticków (2 do 8 game
+  ticków), prawy klik cykluje 1, 2, 3, 4, 1,
+  włączenie i wyłączenie czekają delay, a impuls
+  wejściowy krótszy niż delay jest przedłużany tak,
+  że wyjście włącza się po delayu i zostaje
+  włączone przez pełny delay. Locking: zasilony
+  repeater albo comparator skierowany w bok blokuje
+  bieżący stan wyjścia i czyści oczekującą zmianę,
+  zmiany wejścia przy locku są ignorowane, a
+  odblokowanie odczytuje bieżące wejście i planuje
+  zmianę po delayu. Kruchy: piston push albo pull
+  dropi go zamiast ruszać, a utrata supportu pod
+  spodem też go dropi, zniszczenie dropi siebie.
+  Demo na stronie PawCraft. Testy 194/194. Uczciwe
+  braki: okablowanie redstone, stawianie w świecie
+  i gry stawiające repeatery nie są tu modelowane
+  (świat redstone okablowuje repeatery w komórkach),
+  vendored kopie w Bedwars i Skyblock nadal
+  wymagają synchronizacji, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.62.0, użycie piston.
   pistonPower oraz createPiston, tickPiston,
   pistonBreak i stałe PISTON (wiki Piston, model
