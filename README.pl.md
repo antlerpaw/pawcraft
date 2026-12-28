@@ -23,6 +23,33 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.47.0, użycie decorated pot.
+  decoratedPotUse oraz createDecoratedPot,
+  decoratedPotExtract, decoratedPotBreak, decoratedPotSignal,
+  isPotterySherd, POTTERY_SHERDS i stałe DECORATED_POT
+  (wiki Decorated Pot, model Java): craftowany z 4 brick
+  i/lub pottery sherd w romb, każdy item to jedna ściana,
+  brick pusta, 23 wzory sherd, hardness i blast resistance
+  0, kopany od razu nawet z Mining Fatigue, waterloggable,
+  stack 64. Trzyma jeden slot jednego typu itemu do pełnego
+  stacka, niestackowalny wypełnia od razu, bez GUI: prawy
+  klik wkłada ile się mieści i kołysze (wibracja 11), inny
+  item albo pełny garnek odmawia, wyjęcie tylko przez
+  rozbicie albo hopper pod spodem, comparator czyta
+  wypełnienie 0 do 15. Kopany kilofem, siekierą, łopatą,
+  motyką, mieczem, mace albo trident bez Silk Touch rozpada
+  się na 4 itemy ścian; ręka, cokolwiek innego albo Silk
+  Touch dropi sam garnek ze ścianami, narzędzie nie traci
+  durability. Strzały, trident, snowball, egg, fireball,
+  wither skull, wind charge i inne wymienione pociski go
+  rozbijają, tak samo zderzenie z elytrą na firework;
+  piston i eksplozja dropią sam garnek, cracked zawsze się
+  rozpada, zawartość zawsze dropi. Demo na żywo na stronie
+  PawCraft. Testy 171/171. Uczciwe braki: hopper, dropper i
+  crafter oraz loot trial chamber niewpięte, gry jeszcze nie
+  stawiają garnków, kopie w Bedwars i Skyblock czekają na
+  sync, pełne 1:1 nieclaimowane.
+
 - 2026-12-28: PawCraft 0.46.0, użycie gąbki (sponge).
   spongeAbsorb oraz createSponge, spongeDry, spongeUse,
   spongeBreak i stałe SPONGE (wiki Sponge, model Java):

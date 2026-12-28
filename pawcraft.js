@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.46.0';
+export const PAWCRAFT_VERSION = '0.47.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4164,6 +4164,147 @@ export function spongeBreak(state, opts = {}) {
   state.broken = true; state.drips = false;
   return { drops: [{ id: dropId, count: 1 }], tool,
     fastestTool: 'hoe', ...spongeView(state) };
+}
+
+
+// Decorated pot use (wiki Decorated Pot page, Java model):
+// crafted from 4 bricks and/or pottery sherds in a diamond,
+// each item is one side face (brick is the blank face), the
+// faces keep their item data. Hardness and blast resistance
+// 0, mined instantly even with Mining Fatigue, waterloggable,
+// stacks to 64. It stores one slot of one item type up to a
+// full stack (an unstackable fills it at once), with no GUI:
+// right-click inserts and wobbles (vibration frequency 11),
+// hoppers, droppers and crafters insert, only breaking or a
+// hopper below retrieves. A comparator measures the fill.
+// Mined with a pickaxe, axe, shovel, hoe, sword, mace or
+// trident without Silk Touch it shatters back into the 4
+// face items; hand, anything else or Silk Touch drops the
+// pot itself, and no tool loses durability either way. The
+// listed projectiles and a firework-boosted elytra collision
+// shatter it too; a piston push or an explosion drops it
+// itself. Stored items always drop on break. A cracked pot
+// (Java block state) always shatters, whatever breaks it.
+export const DECORATED_POT_ID = 'decorated_pot';
+export const DECORATED_POT_HARDNESS = 0;
+export const DECORATED_POT_BLAST_RESISTANCE = 0;
+export const DECORATED_POT_VIBRATION = 11;
+export const POTTERY_SHERDS = ['angler', 'archer', 'arms_up',
+  'blade', 'brewer', 'burn', 'danger', 'explorer', 'flow',
+  'friend', 'guster', 'heart', 'heartbreak', 'howl', 'miner',
+  'mourner', 'plenty', 'prize', 'scrape', 'sheaf', 'shelter',
+  'skull', 'snort'].map((n) => n + '_pottery_sherd');
+export const DECORATED_POT_SHATTER_TOOLS = ['pickaxe', 'axe',
+  'shovel', 'hoe', 'sword', 'mace', 'trident'];
+export const DECORATED_POT_PROJECTILES = ['arrow',
+  'tipped_arrow', 'spectral_arrow', 'trident',
+  'firework_rocket', 'snowball', 'egg', 'fireball',
+  'small_fireball', 'dragon_fireball', 'wither_skull',
+  'wind_charge'];
+export function isPotterySherd(id) {
+  return POTTERY_SHERDS.includes(String(id ?? '').toLowerCase());
+}
+const potFace = (f) => {
+  const id = String(f?.id ?? f ?? 'brick').toLowerCase();
+  return id === 'brick' || isPotterySherd(id) ? id : 'brick';
+};
+export function createDecoratedPot(opts = {}) {
+  const faces = Array.from({ length: 4 },
+    (_, i) => potFace((opts.faces ?? [])[i]));
+  const stored = opts.stored?.id
+    ? { id: String(opts.stored.id),
+        count: Math.max(1, opts.stored.count | 0) } : null;
+  return { id: DECORATED_POT_ID, faces, stored,
+    cracked: !!opts.cracked,
+    waterlogged: !!opts.waterlogged,
+    broken: false, uses: 0, wobbles: 0 };
+}
+const potView = (state, defs) => ({
+  id: state?.broken ? null : DECORATED_POT_ID,
+  faces: [...(state?.faces ?? [])],
+  stored: state?.stored ? { ...state.stored } : null,
+  signal: decoratedPotSignal(state, defs),
+  cracked: !!state?.cracked,
+  waterlogged: !!state?.waterlogged,
+  broken: !!state?.broken, uses: state?.uses ?? 0,
+  wobbles: state?.wobbles ?? 0 });
+export function decoratedPotSignal(state, defs) {
+  if (!state || state.broken || !state.stored?.count) return 0;
+  const cap = maxStack(state.stored.id, defs);
+  const fill = Math.min(1, state.stored.count / cap);
+  return Math.min(15, 1 + Math.floor(14 * fill));
+}
+// Right-click: no item just wobbles; an item inserts as much
+// of the stack as fits, the rest stays in hand. A different
+// item type or a full pot refuses and consumes nothing.
+export function decoratedPotUse(state, item = null, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-pot', gui: null, consumed: 0, wobble: false,
+    vibration: 0, ...potView(state, opts.defs) };
+  state.uses = (state.uses ?? 0) + 1;
+  state.wobbles = (state.wobbles ?? 0) + 1;
+  const base = { gui: null, wobble: true,
+    vibration: DECORATED_POT_VIBRATION };
+  const id = item?.id ?? item;
+  if (!id) return { ok: true, reason: 'wobble', consumed: 0,
+    ...base, ...potView(state, opts.defs) };
+  const count = Math.max(1, (item?.count ?? 1) | 0);
+  if (state.stored && state.stored.id !== String(id))
+    return { ok: false, reason: 'different-item', consumed: 0,
+      remaining: count, ...base, ...potView(state, opts.defs) };
+  const cap = maxStack(String(id), opts.defs);
+  const room = cap - (state.stored?.count ?? 0);
+  if (room <= 0) return { ok: false, reason: 'full',
+    consumed: 0, remaining: count, ...base,
+    ...potView(state, opts.defs) };
+  const consumed = Math.min(room, count);
+  state.stored = { id: String(id),
+    count: (state.stored?.count ?? 0) + consumed };
+  return { ok: true, reason: 'inserted', consumed,
+    remaining: count - consumed, ...base,
+    ...potView(state, opts.defs) };
+}
+// Hopper below (or minecart with hopper): pull items out.
+export function decoratedPotExtract(state, count = 1) {
+  if (!state || state.broken || !state.stored?.count)
+    return { ok: false, reason: 'empty', taken: null,
+      ...potView(state) };
+  const n = Math.min(state.stored.count,
+    Math.max(1, count | 0));
+  const taken = { id: state.stored.id, count: n };
+  state.stored.count -= n;
+  if (state.stored.count <= 0) state.stored = null;
+  return { ok: true, reason: 'extracted', taken,
+    ...potView(state) };
+}
+export function decoratedPotBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    shattered: false, ...potView(state) };
+  const tool = String(opts.tool ?? 'hand').toLowerCase();
+  const toolKind = DECORATED_POT_SHATTER_TOOLS
+    .find((t) => tool === t || tool.endsWith('_' + t));
+  const projectile = String(opts.projectile ?? '')
+    .toLowerCase();
+  const shattered = !!state.cracked
+    || DECORATED_POT_PROJECTILES.includes(projectile)
+    || !!opts.elytraFirework
+    || (!!toolKind && !opts.silkTouch
+      && !opts.piston && !opts.explosion);
+  const drops = [];
+  if (state.stored?.count) drops.push({ ...state.stored });
+  if (shattered) {
+    const parts = [];
+    for (const face of state.faces) {
+      const hit = parts.find((d) => d.id === face);
+      if (hit) hit.count += 1;
+      else parts.push({ id: face, count: 1 });
+    }
+    drops.push(...parts);
+  } else drops.push({ id: DECORATED_POT_ID, count: 1,
+    faces: [...state.faces] });
+  state.broken = true; state.stored = null;
+  return { drops, shattered, instant: true,
+    toolDurabilityLoss: 0, ...potView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

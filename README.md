@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.47.0, decorated pot use.
+  decoratedPotUse plus createDecoratedPot,
+  decoratedPotExtract, decoratedPotBreak, decoratedPotSignal,
+  isPotterySherd, POTTERY_SHERDS and the DECORATED_POT
+  constants (wiki Decorated Pot page, Java model): crafted
+  from 4 bricks and/or pottery sherds in a diamond, each item
+  is one side face, brick blank, 23 sherd patterns, hardness
+  and blast resistance 0, mined instantly even with Mining
+  Fatigue, waterloggable, stacks to 64. It stores one slot of
+  one item type up to a full stack, an unstackable fills it at
+  once, with no GUI: right-click inserts what fits and
+  wobbles (vibration 11), a different item or a full pot
+  refuses, only breaking or a hopper below retrieves, a
+  comparator reads the fill 0 to 15. Mined with a pickaxe,
+  axe, shovel, hoe, sword, mace or trident without Silk Touch
+  it shatters into the 4 face items; hand, anything else or
+  Silk Touch drops the pot itself with faces kept, no tool
+  loses durability. Arrows, tridents, snowballs, eggs,
+  fireballs, wither skulls, wind charges and the other listed
+  projectiles shatter it, as does a firework-boosted elytra
+  collision; a piston push or explosion drops it itself, a
+  cracked pot always shatters, stored items always drop.
+  Live demo on the PawCraft page. Tests 171/171. Honest gaps:
+  hopper, dropper and crafter wiring and trial chamber loot
+  not wired, games do not place pots yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1 not
+  claimed.
+
 - 2026-12-28: PawCraft 0.46.0, sponge use.
   spongeAbsorb plus createSponge, spongeDry, spongeUse,
   spongeBreak and the SPONGE constants (wiki Sponge page,

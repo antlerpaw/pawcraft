@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.46.0');
+  assert.equal(PAWCRAFT_VERSION, '0.47.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.46.0');
+  assert.equal(PAWCRAFT_VERSION, '0.47.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4121,4 +4121,91 @@ test('0.46.0 sponge: 65 cap, plants, drying, break', () => {
   const s3 = createSponge({ wet: true });
   assert.equal(spongeDry(s3, { via: 'furnace' })
     .fuelSlotOutput, null);
+});
+
+import { createDecoratedPot, decoratedPotUse,
+  decoratedPotExtract, decoratedPotBreak, decoratedPotSignal,
+  isPotterySherd, POTTERY_SHERDS, DECORATED_POT_HARDNESS,
+  DECORATED_POT_VIBRATION, DECORATED_POT_PROJECTILES }
+  from './pawcraft.js';
+test('0.47.0 decorated pot: one stack, no GUI, signal', () => {
+  const pot = createDecoratedPot({ faces:
+    ['blade_pottery_sherd', 'brick', 'nonsense',
+     'heart_pottery_sherd'] });
+  assert.equal(DECORATED_POT_HARDNESS, 0);
+  assert.equal(POTTERY_SHERDS.length, 23);
+  assert.equal(isPotterySherd('flow_pottery_sherd'), true);
+  assert.equal(isPotterySherd('brick'), false);
+  // Invalid face falls back to blank brick.
+  assert.deepEqual(pot.faces, ['blade_pottery_sherd',
+    'brick', 'brick', 'heart_pottery_sherd']);
+  // Empty-hand use only wobbles, vibration 11, no GUI.
+  let r = decoratedPotUse(pot);
+  assert.equal(r.reason, 'wobble'); assert.equal(r.gui, null);
+  assert.equal(r.vibration, DECORATED_POT_VIBRATION);
+  assert.equal(decoratedPotSignal(pot), 0);
+  // Insert caps at one full stack, rest stays in hand.
+  r = decoratedPotUse(pot, { id: 'brick', count: 100 });
+  assert.equal(r.consumed, 64); assert.equal(r.remaining, 36);
+  assert.equal(r.signal, 15);
+  assert.equal(decoratedPotUse(pot, 'brick').reason, 'full');
+  assert.equal(decoratedPotUse(pot, 'dirt').reason,
+    'different-item');
+  // Hopper below pulls out; half a stack reads 8.
+  r = decoratedPotExtract(pot, 32);
+  assert.deepEqual(r.taken, { id: 'brick', count: 32 });
+  assert.equal(decoratedPotSignal(pot), 8);
+  decoratedPotExtract(pot, 99);
+  assert.equal(pot.stored, null);
+  assert.equal(decoratedPotExtract(pot).reason, 'empty');
+  // An unstackable fills the pot at once.
+  r = decoratedPotUse(pot, { id: 'diamond_sword', count: 1 });
+  assert.equal(r.consumed, 1); assert.equal(r.signal, 15);
+  assert.equal(decoratedPotUse(pot, 'diamond_sword').reason,
+    'full');
+});
+test('0.47.0 decorated pot: shatter vs drop itself', () => {
+  const faces = ['blade_pottery_sherd', 'brick', 'brick',
+    'heart_pottery_sherd'];
+  // Pickaxe without Silk Touch shatters into the face items,
+  // stored items drop too, no tool durability is lost.
+  let pot = createDecoratedPot({ faces,
+    stored: { id: 'emerald', count: 3 } });
+  let r = decoratedPotBreak(pot, { tool: 'diamond_pickaxe' });
+  assert.equal(r.shattered, true); assert.equal(r.instant, true);
+  assert.equal(r.toolDurabilityLoss, 0);
+  assert.deepEqual(r.drops, [{ id: 'emerald', count: 3 },
+    { id: 'blade_pottery_sherd', count: 1 },
+    { id: 'brick', count: 2 },
+    { id: 'heart_pottery_sherd', count: 1 }]);
+  assert.deepEqual(decoratedPotBreak(pot).drops, []);
+  assert.equal(decoratedPotUse(pot, 'brick').reason, 'no-pot');
+  // Hand and Silk Touch drop the pot itself, faces kept.
+  for (const opts of [{ tool: 'hand' },
+      { tool: 'iron_axe', silkTouch: true },
+      { tool: 'shears' }, { piston: true },
+      { explosion: true }]) {
+    pot = createDecoratedPot({ faces,
+      stored: { id: 'emerald', count: 1 } });
+    r = decoratedPotBreak(pot, opts);
+    assert.equal(r.shattered, false, JSON.stringify(opts));
+    assert.deepEqual(r.drops[1], { id: 'decorated_pot',
+      count: 1, faces });
+  }
+  // Listed projectiles and elytra collision shatter; an
+  // unlisted projectile alone does not.
+  assert.ok(DECORATED_POT_PROJECTILES.includes('wind_charge'));
+  pot = createDecoratedPot({ faces });
+  assert.equal(decoratedPotBreak(pot,
+    { projectile: 'arrow' }).shattered, true);
+  pot = createDecoratedPot({ faces });
+  assert.equal(decoratedPotBreak(pot,
+    { projectile: 'ender_pearl' }).shattered, false);
+  pot = createDecoratedPot({ faces });
+  assert.equal(decoratedPotBreak(pot,
+    { elytraFirework: true }).shattered, true);
+  // Cracked always shatters, even by hand or explosion.
+  pot = createDecoratedPot({ faces, cracked: true });
+  assert.equal(decoratedPotBreak(pot,
+    { explosion: true }).shattered, true);
 });
