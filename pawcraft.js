@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.70.0';
+export const PAWCRAFT_VERSION = '0.71.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8151,6 +8151,130 @@ export function poweredRailBreak(state,
     return prailDrop(state, 'support-loss');
   }
   return prailDrop(state, 'break');
+}
+
+// Detector rail (minecraft.wiki Detector
+// Rail, Java): 6 iron ingots around 1 stone
+// pressure plate over 1 redstone dust, yields
+// 6. Hardness 0.7, blast resistance 0.7,
+// stack 64, pickaxe correct but any tool or
+// hand drops itself. Top of a full solid
+// block only, straight or slanted, never
+// curved. A minecart on it activates it:
+// emits redstone 15 to adjacent blocks and
+// powers adjacent powered and activator
+// rails; no cart, signal 0. A comparator
+// facing away reads a container cart on it:
+// 0 when empty, else 1 plus 14 times the
+// fullness fraction, floored, capped 15.
+// Fragile: support loss, piston and water
+// drop it, lava destroys it with no drop.
+// Caller reports cart, fullness and support.
+// Not modeled: rail joining, cart physics
+// loop, wiring and games placing rails.
+export const DETECTOR_RAIL_ID = 'detector_rail';
+export const DETECTOR_RAIL_CRAFT =
+  ['iron_ingot', 'stone_pressure_plate',
+   'redstone_dust'];
+export const DETECTOR_RAIL_CRAFT_COUNTS =
+  { iron_ingot: 6, stone_pressure_plate: 1,
+    redstone_dust: 1 };
+export const DETECTOR_RAIL_YIELD = 6;
+export const DETECTOR_RAIL_HARDNESS = 0.7;
+export const DETECTOR_RAIL_BLAST_RESISTANCE = 0.7;
+export const DETECTOR_RAIL_STACK = 64;
+export const DETECTOR_RAIL_SIGNAL = 15;
+export function createDetectorRail(opts = {}) {
+  const support = opts.support !== false;
+  return { id: DETECTOR_RAIL_ID,
+    axis: RAIL_AXES.includes(opts.axis)
+      ? opts.axis : 'east-west',
+    slanted: !!opts.slanted,
+    placed: support, support,
+    cart: false, fullness: 0,
+    broken: false };
+}
+export function detectorRailSignal(state) {
+  return state && !state.broken
+    && state.placed && state.cart
+    ? DETECTOR_RAIL_SIGNAL : 0;
+}
+export function detectorRailComparator(state) {
+  if (!state || state.broken || !state.placed
+      || !state.cart || !(state.fullness > 0))
+    return 0;
+  const f = Math.min(1, state.fullness);
+  return Math.min(15, Math.floor(1 + 14 * f));
+}
+const drailView = (state) => ({
+  id: state?.broken || !state?.placed ? null
+    : DETECTOR_RAIL_ID,
+  axis: state?.axis || 'east-west',
+  slanted: !!state?.slanted,
+  placed: !!state?.placed && !state?.broken,
+  cart: !!state?.cart && !state?.broken,
+  signal: detectorRailSignal(state),
+  active: detectorRailSignal(state) > 0,
+  powersAdjacentRails:
+    detectorRailSignal(state) > 0,
+  comparator: detectorRailComparator(state),
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function drailDrop(state, cause, drop = true) {
+  const wasPlaced = state.placed;
+  state.broken = true; state.cart = false;
+  return { drops: drop && wasPlaced
+      ? [{ id: DETECTOR_RAIL_ID, count: 1 }]
+      : [], cause, ...drailView(state) };
+}
+export function detectorRailUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...drailView(state) });
+  if (!state || state.broken)
+    return fail('no-rail');
+  if (!state.placed) return fail('no-support');
+  if (opts.support === false
+      || opts.supportLoss) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...drailDrop(state, 'support-loss') };
+  }
+  if (opts.cart !== undefined
+      || opts.cartFullness !== undefined) {
+    const was = detectorRailSignal(state);
+    state.cart = opts.cart !== undefined
+      ? !!opts.cart : true;
+    if (opts.cartFullness !== undefined)
+      state.fullness = Math.max(0,
+        Math.min(1, opts.cartFullness || 0));
+    if (!state.cart) state.fullness = 0;
+    return { ok: true,
+      reason: state.cart ? 'cart-detected'
+        : 'cart-left',
+      observerUpdate:
+        was !== detectorRailSignal(state),
+      ...drailView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...drailView(state) };
+}
+export function detectorRailBreak(state,
+    opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...drailView(state) };
+  if (opts.lava)
+    return drailDrop(state, 'lava-destroyed',
+      false);
+  if (opts.water)
+    return drailDrop(state, 'water-drop');
+  if (opts.piston)
+    return drailDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return drailDrop(state, 'support-loss');
+  }
+  return drailDrop(state, 'break');
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -1,3 +1,4 @@
+c:PC 0.71.0 K=detector-rail-use+6iron_ingot-1stone_pressure_plate-1redstone_dust-daje6+hardness0.7-blast0.7+stack64+gora-bloku-prosta-skosna-nie-zakret+cart-sygnal15-sasiedzi-powered-activator+bez-carta0+comparator-0-pusty-1+14*wypelnienie+support-piston-woda-drop+lava-niszczy+demo,rail-craft-wiring-swiat-gry0,vendor-sync-0,1:1-NIE
 c:PC 0.70.0 K=powered-rail-use+6gold_ingot-1stick-1redstone_dust-daje6+hardness0.7-blast0.7+stack64+gora-bloku-prosta-skosna-nie-zakret+propagacja8-17-zrodlo+aktywna-boost0.06/tick-cap8b/s-start-stojacy-od-bloku+nieaktywna-hamuje-stop+support-piston-woda-drop+lava-niszczy+demo,rail-craft-wiring-swiat-gry0,vendor-sync-0,1:1-NIE
 c:PC LV
 c!PC +SZ

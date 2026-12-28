@@ -19,6 +19,32 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.71.0, detector rail use.
+  detectorRailUse plus createDetectorRail,
+  detectorRailBreak, detectorRailSignal,
+  detectorRailComparator and the DETECTOR_RAIL
+  constants (wiki Detector Rail page, Java
+  model): crafted from 6 iron ingots, 1 stone
+  pressure plate and 1 redstone dust, yields 6,
+  hardness 0.7, blast resistance 0.7, stacks
+  to 64, pickaxe is the correct tool but any
+  tool or hand drops itself. Placed only on
+  top of a full solid block, straight or
+  slanted, never curved. A minecart on it
+  emits redstone 15 to adjacent blocks and
+  powers adjacent powered and activator rails;
+  no cart, signal 0. A comparator facing away
+  reads a container cart: 0 empty, else 1 plus
+  14 times the fullness fraction. Fragile:
+  support loss, piston and water drop it, lava
+  destroys it with no drop, breaking drops
+  itself. Live demo on the PawCraft page.
+  Tests 202/202.
+  Honest gaps: rail joining, cart physics,
+  redstone wiring, world placement and games
+  placing rails are not modeled here,
+  vendored copies in Bedwars and Skyblock
+  still need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.70.0, powered rail use.
   poweredRailUse plus createPoweredRail,
   poweredRailBreak, poweredRailActive and the

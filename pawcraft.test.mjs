@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.70.0');
+  assert.equal(PAWCRAFT_VERSION, '0.71.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.70.0');
+  assert.equal(PAWCRAFT_VERSION, '0.71.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6255,6 +6255,58 @@ test('powered rail: power, boost, brake', () => {
     [{ id: 'powered_rail', count: 1 }]);
   const f = createPoweredRail({});
   r = poweredRailBreak(f, { lava: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'lava-destroyed');
+});
+
+import { createDetectorRail, detectorRailUse,
+  detectorRailBreak, detectorRailSignal,
+  detectorRailComparator, DETECTOR_RAIL_ID,
+  DETECTOR_RAIL_YIELD, DETECTOR_RAIL_HARDNESS }
+  from './pawcraft.js';
+test('detector rail: cart signal, comparator', () => {
+  assert.equal(DETECTOR_RAIL_ID, 'detector_rail');
+  assert.equal(DETECTOR_RAIL_YIELD, 6);
+  assert.equal(DETECTOR_RAIL_HARDNESS, 0.7);
+  const bad = createDetectorRail(
+    { support: false });
+  assert.equal(detectorRailSignal(bad), 0);
+  assert.equal(detectorRailUse(bad,
+    { cart: true }).reason, 'no-support');
+  const a = createDetectorRail({});
+  let r = detectorRailUse(a, {});
+  assert.equal(r.signal, 0);
+  r = detectorRailUse(a, { cart: true });
+  assert.equal(r.reason, 'cart-detected');
+  assert.equal(r.signal, 15);
+  assert.equal(r.powersAdjacentRails, true);
+  assert.equal(r.observerUpdate, true);
+  assert.equal(r.comparator, 0);
+  r = detectorRailUse(a, { cartFullness: 0.5 });
+  assert.equal(r.comparator, 8);
+  assert.equal(detectorRailComparator(a), 8);
+  r = detectorRailUse(a, { cartFullness: 1 });
+  assert.equal(r.comparator, 15);
+  r = detectorRailUse(a, { cart: false });
+  assert.equal(r.reason, 'cart-left');
+  assert.equal(r.signal, 0);
+  assert.equal(r.comparator, 0);
+  for (const opts of [{ piston: true },
+      { water: true }, {}]) {
+    const d = createDetectorRail({});
+    detectorRailUse(d, { cart: true });
+    r = detectorRailBreak(d, opts);
+    assert.deepEqual(r.drops,
+      [{ id: 'detector_rail', count: 1 }]);
+    assert.equal(detectorRailSignal(d), 0);
+  }
+  const e = createDetectorRail({});
+  r = detectorRailUse(e, { support: false });
+  assert.equal(r.reason, 'support-loss');
+  assert.deepEqual(r.drops,
+    [{ id: 'detector_rail', count: 1 }]);
+  const f = createDetectorRail({});
+  r = detectorRailBreak(f, { lava: true });
   assert.deepEqual(r.drops, []);
   assert.equal(r.cause, 'lava-destroyed');
 });

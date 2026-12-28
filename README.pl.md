@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.71.0, użycie detector rail.
+  detectorRailUse plus createDetectorRail,
+  detectorRailBreak, detectorRailSignal,
+  detectorRailComparator i stałe DETECTOR_RAIL
+  (wiki Detector Rail, model Java): crafting
+  z 6 iron ingot, 1 stone pressure plate i
+  1 redstone dust, daje 6, hardness 0.7,
+  blast resistance 0.7, stack 64, pickaxe
+  poprawny ale każde narzędzie i ręka dropią.
+  Tylko na górze pełnego bloku, prosta albo
+  skośna, nigdy zakręt. Minecart na niej daje
+  sygnał 15 do sąsiadów i zasila sąsiednie
+  powered i activator rails; bez carta 0.
+  Comparator czyta cart-kontener: 0 pusty,
+  inaczej 1 plus 14 razy wypełnienie.
+  Support loss, piston i woda dropią, lava
+  niszczy bez dropu. Demo na stronie PawCraft.
+  Testy 202/202. Braki: łączenie rail, fizyka
+  carta, wiring, świat i gry stawiające rail
+  nie są tu modelowane, vendor sync owed,
+  1:1 NIE.
 - 2026-12-28: PawCraft 0.70.0, użycie powered rail.
   poweredRailUse plus createPoweredRail,
   poweredRailBreak, poweredRailActive i stałe
