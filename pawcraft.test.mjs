@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.58.0');
+  assert.equal(PAWCRAFT_VERSION, '0.59.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.58.0');
+  assert.equal(PAWCRAFT_VERSION, '0.59.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5142,4 +5142,78 @@ test('dropper use: delay, random slot, plain drop only', () => {
   assert.equal(dropperPulse(d,
     { powered: true }).reason, 'no-dropper');
   assert.equal(dropperFire(d).reason, 'no-dropper');
+});
+
+import { createHopper, hopperInsert, hopperPush,
+  hopperPull, hopperPickup, tickHopper, hopperBreak,
+  hopperSignal } from './pawcraft.js';
+test('hopper use: 8 tick transfer, lock, pickup', () => {
+  const a = createHopper({ facing: 'up' });
+  assert.equal(a.facing, 'down');
+  assert.equal(hopperSignal(a), 0);
+  hopperInsert(a, { id: 'stone', count: 70 });
+  assert.equal(a.slots[0].count, 64);
+  assert.equal(a.slots[1].count, 6);
+  const dest = [];
+  const insert = (item) => {
+    dest.push(item); return 0; };
+  let r = tickHopper(a, 1,
+    { insert, sourceSlots: [{ id: 'dirt', count: 3 }] });
+  assert.equal(r.ok, true);
+  assert.equal(r.pushed.id, 'stone');
+  assert.equal(r.pulled.id, 'dirt');
+  assert.equal(r.cooldown, 8);
+  assert.equal(dest.length, 1);
+  r = tickHopper(a, 7, { insert });
+  assert.equal(r.reason, 'cooldown');
+  assert.equal(dest.length, 1);
+  r = tickHopper(a, 1, { insert });
+  assert.equal(r.ok, true);
+  assert.equal(dest.length, 2);
+  // Locked: no push, pull or pickup, insert still works.
+  const b = createHopper({ powered: true });
+  hopperInsert(b, { id: 'iron_ingot', count: 5 });
+  assert.equal(hopperPush(b, { insert }).reason,
+    'locked');
+  assert.equal(hopperPull(b,
+    [{ id: 'dirt', count: 1 }]).reason, 'locked');
+  assert.equal(hopperPickup(b,
+    { id: 'dirt', count: 1 }).reason, 'locked');
+  assert.equal(tickHopper(b, 8, { insert }).reason,
+    'locked');
+  assert.equal(hopperInsert(b,
+    { id: 'gold_ingot', count: 2 }).ok, true);
+  r = tickHopper(b, 1, { insert, powered: false });
+  assert.equal(r.ok, true);
+  // Pickup takes as much as fits, rest stays.
+  const c = createHopper();
+  hopperInsert(c, { id: 'stone', count: 5 * 64 - 4 });
+  r = hopperPickup(c, { id: 'stone', count: 10 });
+  assert.equal(r.inserted, 4);
+  assert.equal(r.remaining, 6);
+  assert.equal(hopperSignal(c), 15);
+  assert.equal(hopperPickup(c,
+    { id: 'dirt', count: 1 }).reason, 'full');
+  // Pull skips a source item that cannot fit.
+  const d = createHopper();
+  hopperInsert(d, { id: 'stone', count: 5 * 64 - 1 });
+  const src = [{ id: 'dirt', count: 2 },
+    { id: 'stone', count: 2 }];
+  r = hopperPull(d, src);
+  assert.equal(r.item.id, 'stone');
+  assert.equal(src[0].count, 2);
+  assert.equal(src[1].count, 1);
+  // Full destination keeps the item.
+  const e = createHopper();
+  hopperInsert(e, { id: 'stone', count: 3 });
+  r = hopperPush(e, { insert: () => 1 });
+  assert.equal(r.reason, 'destination-full');
+  assert.equal(e.slots[0].count, 3);
+  r = hopperBreak(e, { piston: true });
+  assert.equal(r.cause, 'piston-immovable');
+  r = hopperBreak(e);
+  assert.equal(r.drops[0].id, 'hopper');
+  assert.equal(r.drops.length, 2);
+  assert.equal(hopperSignal(e), 0);
+  assert.equal(tickHopper(e, 8).reason, 'no-hopper');
 });

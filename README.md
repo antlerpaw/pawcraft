@@ -19,6 +19,29 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.59.0, hopper use.
+  tickHopper plus createHopper, hopperInsert,
+  hopperPush, hopperPull, hopperPickup, hopperBreak,
+  hopperSignal and the HOPPER constants (wiki Hopper
+  page, Java model): crafted from 5 iron ingots around
+  1 chest, hardness 3, blast resistance 4.8, pickaxe
+  fastest, stacks to 64, pistons cannot push or pull
+  it. Five slots, the output faces down or sideways,
+  never up. Every 8 game ticks (0.4 s, 2.5 items a
+  second) an unlocked hopper pushes one item from its
+  first non-empty slot into the container it faces and
+  pulls one item from the first non-empty slot above
+  that fits, and it picks up item entities resting on
+  top, as much of the stack as fits. A redstone signal
+  locks it: no push, pull or pickup while powered,
+  though others can still insert into it. A comparator
+  reads fullness like a chest over the 5 slots.
+  Breaking drops it and spills contents. Live demo on
+  the PawCraft page. Tests 190/190. Honest gaps:
+  containers, item entities and redstone are caller
+  inputs, no world or piston wiring, games do not place
+  hoppers yet, vendored copies in Bedwars and Skyblock
+  still need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.58.0, dropper use.
   dropperPulse plus createDropper, dropperInsert,
   tickDropper, dropperFire, dropperBreak,

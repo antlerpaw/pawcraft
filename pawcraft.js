@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.58.0';
+export const PAWCRAFT_VERSION = '0.59.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6051,6 +6051,208 @@ export function dropperBreak(state, opts = {}) {
   state.pending = 0;
   return { drops, cause: 'break',
     ...dropperView(state) };
+}
+
+// Hopper use (wiki Hopper page, Java model): crafted
+// from 5 iron ingots around 1 chest, hardness 3, blast
+// resistance 4.8, pickaxe fastest, stack 64, pistons
+// cannot push or pull it. Five slots. The output faces
+// down or sideways, never up. Every 8 game ticks
+// (0.4 s, 2.5 items a second) an unlocked hopper moves
+// one item out of its first non-empty slot into the
+// container it faces and pulls one item from the first
+// non-empty slot of the container above that fits, so
+// a chain moves one item per hopper per cycle. It also
+// picks up item entities resting on top of it, as much
+// of the stack as fits. A redstone signal locks it: a
+// locked hopper neither pushes, pulls nor picks up,
+// though other hoppers and droppers can still insert
+// into it and take from it. A comparator reads fullness
+// like a chest over its 5 slots. Breaking drops the
+// hopper and spills its contents.
+export const HOPPER_ID = 'hopper';
+export const HOPPER_HARDNESS = 3;
+export const HOPPER_BLAST_RESISTANCE = 4.8;
+export const HOPPER_STACK = 64;
+export const HOPPER_SLOTS = 5;
+export const HOPPER_COOLDOWN_TICKS = 8;
+export const HOPPER_FACINGS = ['down', 'north', 'south',
+  'east', 'west'];
+const hopperSlots = (slots) => Array.from(
+  { length: HOPPER_SLOTS }, (_, i) => {
+    const t = Array.isArray(slots) ? slots[i] : null;
+    return t && t.id && t.count > 0
+      ? { id: String(t.id).toLowerCase(),
+          count: Math.floor(t.count) } : null;
+  });
+export function createHopper(opts = {}) {
+  const facing = HOPPER_FACINGS.includes(opts.facing)
+    ? opts.facing : 'down';
+  return { id: HOPPER_ID, slots: hopperSlots(opts.slots),
+    facing, powered: !!opts.powered, cooldown: 0,
+    transfers: 0, broken: false };
+}
+export function hopperSignal(state, defs) {
+  if (!state || state.broken) return 0;
+  let filled = 0, any = false;
+  for (const t of hopperSlots(state.slots)) {
+    if (!t) continue;
+    any = true;
+    filled += t.count / maxStack(t.id, defs);
+  }
+  if (!any) return 0;
+  return Math.min(15,
+    1 + Math.floor(14 * filled / HOPPER_SLOTS));
+}
+const hopperView = (state) => ({
+  id: state?.broken ? null : HOPPER_ID,
+  slotCount: HOPPER_SLOTS,
+  slots: hopperSlots(state?.slots),
+  facing: state?.facing || 'down',
+  signal: hopperSignal(state),
+  powered: !!state?.powered,
+  locked: !!state?.powered,
+  cooldown: state?.cooldown ?? 0,
+  transfers: state?.transfers ?? 0,
+  broken: !!state?.broken });
+// Insert from another hopper, a dropper or by hand:
+// merge into matching stacks first, then empty slots,
+// like a chest. Works even while locked.
+export function hopperInsert(state, item, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...hopperView(state) });
+  if (!state || state.broken) return fail('no-hopper');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  for (let pass = 0; pass < 2 && left > 0; pass++)
+    for (let i = 0; i < HOPPER_SLOTS && left > 0; i++) {
+      const cur = state.slots[i];
+      if (pass === 0 && (!cur || cur.id !== id
+        || cur.count >= cap)) continue;
+      if (pass === 1 && cur) continue;
+      const put = Math.min(left, cap - (cur?.count ?? 0));
+      state.slots[i] = { id,
+        count: (cur?.count ?? 0) + put };
+      left -= put;
+    }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left, ...hopperView(state) };
+}
+const hopperCanFitOne = (state, id, defs) => {
+  const cap = maxStack(id, defs);
+  return state.slots.some((t) => !t
+    || (t.id === id && t.count < cap));
+};
+// Push one item from the first non-empty slot into the
+// faced container. opts.insert(item) must return the
+// count it could not take (0 when the item went in);
+// without it there is nowhere to push to.
+export function hopperPush(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    item: null, ...hopperView(state) });
+  if (!state || state.broken) return fail('no-hopper');
+  if (state.powered) return fail('locked');
+  const slot = state.slots.findIndex(Boolean);
+  if (slot < 0) return fail('empty');
+  if (typeof opts.insert !== 'function')
+    return fail('no-destination');
+  const cur = state.slots[slot];
+  const left = opts.insert({ id: cur.id, count: 1 });
+  if (left > 0) return fail('destination-full');
+  state.slots[slot] = cur.count > 1
+    ? { id: cur.id, count: cur.count - 1 } : null;
+  state.transfers = (state.transfers ?? 0) + 1;
+  return { ok: true, reason: 'pushed', slot,
+    item: { id: cur.id, count: 1 }, ...hopperView(state) };
+}
+// Pull one item from the container above: the first
+// non-empty source slot whose item fits here. The
+// source slot array is mutated in place, like the
+// container above losing the item.
+export function hopperPull(state, sourceSlots,
+  opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    item: null, ...hopperView(state) });
+  if (!state || state.broken) return fail('no-hopper');
+  if (state.powered) return fail('locked');
+  if (!Array.isArray(sourceSlots))
+    return fail('no-source');
+  for (let i = 0; i < sourceSlots.length; i++) {
+    const cur = sourceSlots[i];
+    if (!cur || !cur.id || !(cur.count > 0)) continue;
+    const id = String(cur.id).toLowerCase();
+    if (!hopperCanFitOne(state, id, opts.defs)) continue;
+    const r = hopperInsert(state, { id, count: 1 },
+      opts);
+    if (!r.ok) continue;
+    sourceSlots[i] = cur.count > 1
+      ? { id, count: Math.floor(cur.count) - 1 } : null;
+    state.transfers = (state.transfers ?? 0) + 1;
+    return { ok: true, reason: 'pulled', sourceSlot: i,
+      item: { id, count: 1 }, ...hopperView(state) };
+  }
+  return fail(sourceSlots.some(Boolean)
+    ? 'no-room' : 'source-empty');
+}
+// Pick up an item entity resting on top: as much of
+// the stack as fits, the rest stays in the world.
+export function hopperPickup(state, item, opts = {}) {
+  if (state && !state.broken && state.powered)
+    return { ok: false, reason: 'locked', inserted: 0,
+      remaining: Math.max(0, item?.count ?? 0),
+      ...hopperView(state) };
+  const r = hopperInsert(state, item, opts);
+  if (r.ok) state.transfers =
+    (state.transfers ?? 0) + r.inserted;
+  return { ...r,
+    reason: r.ok ? 'picked-up' : r.reason };
+}
+// One transfer cycle every 8 ticks: push first, then
+// pull, then the cooldown starts again. A locked
+// hopper waits; its cooldown does not run down into a
+// transfer while powered.
+export function tickHopper(state, ticks = 1,
+  opts = {}) {
+  const idle = (reason) => ({ ok: false, reason,
+    pushed: null, pulled: null, ...hopperView(state) });
+  if (!state || state.broken) return idle('no-hopper');
+  if (opts.powered != null)
+    state.powered = !!opts.powered;
+  if (state.powered) return idle('locked');
+  state.cooldown = Math.max(0,
+    (state.cooldown ?? 0) - Math.max(0, ticks));
+  if (state.cooldown > 0) return idle('cooldown');
+  const pushed = hopperPush(state, opts);
+  const pulled = hopperPull(state, opts.sourceSlots,
+    opts);
+  const moved = pushed.ok || pulled.ok;
+  if (moved) state.cooldown = HOPPER_COOLDOWN_TICKS;
+  return { ok: moved,
+    reason: moved ? 'transferred' : 'nothing-to-move',
+    pushed: pushed.ok ? pushed.item : null,
+    pulled: pulled.ok ? pulled.item : null,
+    ...hopperView(state) };
+}
+export function hopperBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...hopperView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...hopperView(state) };
+  const drops = [{ id: HOPPER_ID, count: 1 },
+    ...hopperSlots(state.slots).filter(Boolean)];
+  state.broken = true;
+  state.slots = hopperSlots(null);
+  state.cooldown = 0;
+  return { drops, cause: 'break',
+    ...hopperView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -23,6 +23,30 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.59.0, użycie hopper.
+  tickHopper oraz createHopper, hopperInsert,
+  hopperPush, hopperPull, hopperPickup, hopperBreak,
+  hopperSignal i stałe HOPPER (wiki Hopper, model
+  Java): craftowany z 5 iron ingot wokół 1 chest,
+  hardness 3, blast resistance 4.8, pickaxe najszybszy,
+  stack 64, piston nie pcha i nie ciągnie. Pięć
+  slotów, wyjście w dół albo w bok, nigdy w górę. Co
+  8 ticków gry (0.4 s, 2.5 itemu na sekundę)
+  odblokowany hopper pcha jeden item z pierwszego
+  niepustego slotu do kontenera przed sobą i ciągnie
+  jeden item z pierwszego niepustego slotu nad sobą,
+  który się mieści, oraz zbiera item entities leżące
+  na górze, tyle stacka ile się mieści. Sygnał
+  redstone blokuje go: bez push, pull i pickup gdy
+  zasilany, choć inni mogą dalej wkładać do niego.
+  Comparator czyta zapełnienie jak chest na 5 slotach.
+  Zniszczenie dropi go i wysypuje zawartość. Demo na
+  stronie PawCraft. Testy 190/190. Uczciwe braki:
+  kontenery, item entities i redstone to wejścia
+  wywołującego, brak wiring świata i pistona, gry nie
+  stawiają jeszcze hopperów, vendored kopie w Bedwars
+  i Skyblock dalej czekają na sync, pełne 1:1 nie
+  jest deklarowane.
 - 2026-12-28: PawCraft 0.58.0, użycie dropper.
   dropperPulse oraz createDropper, dropperInsert,
   tickDropper, dropperFire, dropperBreak,
