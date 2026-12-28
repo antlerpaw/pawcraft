@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.60.0, użycie observer.
+  observerDetect oraz createObserver, tickObserver,
+  observerMove, observerBreak, observerSignal i
+  stałe OBSERVER (wiki Observer, model Java):
+  craftowany z 6 cobblestone, 2 redstone dust i
+  1 nether quartz, hardness 3.5, blast resistance
+  3.5, pickaxe najszybszy, stack 64. Twarz patrzy
+  na blok przed sobą w każdym z 6 kierunków, także
+  w górę i w dół, a tył to wyjście: zmiana z przodu
+  daje impuls o pełnej sile 15 po opóźnieniu
+  1 redstone ticka (2 ticki gry), trwający
+  1 redstone tick (2 ticki gry). Zmiany w trakcie
+  oczekiwania i impulsu są ignorowane. Piston może
+  go pchać i ciągnąć, inaczej niż hopper, a
+  przesunięcie wyzwala detekcję jak zmiana
+  z przodu. Comparator nic nie czyta. Zniszczenie
+  dropi go. Demo na stronie PawCraft. Testy
+  191/191. Uczciwe braki: redstone i świat to
+  wejścia wywołującego, gry nie stawiają jeszcze
+  observerów, vendored kopie w Bedwars i Skyblock
+  dalej czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.59.0, użycie hopper.
   tickHopper oraz createHopper, hopperInsert,
   hopperPush, hopperPull, hopperPickup, hopperBreak,

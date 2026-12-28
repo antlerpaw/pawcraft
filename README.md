@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.60.0, observer use.
+  observerDetect plus createObserver, tickObserver,
+  observerMove, observerBreak, observerSignal and
+  the OBSERVER constants (wiki Observer page, Java
+  model): crafted from 6 cobblestone, 2 redstone
+  dust and 1 nether quartz, hardness 3.5, blast
+  resistance 3.5, pickaxe fastest, stacks to 64.
+  The face watches the block in front in any of 6
+  directions, up and down included, and the back
+  is the output: a change in front emits a full
+  strength 15 pulse after a delay of 1 redstone
+  tick (2 game ticks), lasting 1 redstone tick
+  (2 game ticks). Changes while a pulse is pending
+  or running are ignored. Pistons can push and
+  pull it, unlike a hopper, and being moved
+  triggers a detection like a change in front. A
+  comparator reads nothing. Breaking drops it.
+  Live demo on the PawCraft page. Tests 191/191.
+  Honest gaps: redstone and world wiring are caller
+  inputs, games do not place observers yet,
+  vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 not claimed.
 - 2026-12-28: PawCraft 0.59.0, hopper use.
   tickHopper plus createHopper, hopperInsert,
   hopperPush, hopperPull, hopperPickup, hopperBreak,

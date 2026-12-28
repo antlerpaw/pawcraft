@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.59.0';
+export const PAWCRAFT_VERSION = '0.60.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6253,6 +6253,135 @@ export function hopperBreak(state, opts = {}) {
   state.cooldown = 0;
   return { drops, cause: 'break',
     ...hopperView(state) };
+}
+
+// Observer use (wiki Observer page, Java model):
+// crafted from 6 cobblestone, 2 redstone dust and
+// 1 nether quartz, hardness 3.5, blast resistance
+// 3.5, pickaxe fastest, stack 64. The face watches
+// the block in front of it (any of the 6 directions,
+// up and down included) and the back is the output.
+// When the block in front changes state, the output
+// emits a full strength 15 pulse after a delay of
+// 1 redstone tick (2 game ticks) and the pulse lasts
+// 1 redstone tick (2 game ticks); these are the Java
+// model values kept as constants below. While a pulse
+// is pending or running, further changes in front are
+// ignored, so a fast flicker still gives one pulse.
+// Unlike a hopper the observer is not immovable:
+// pistons can push and pull it, and being moved
+// triggers a detection just like a change in front,
+// which is what makes flying machines clock. A
+// comparator reads nothing from it. Breaking drops
+// the observer itself. Redstone and world wiring are
+// caller inputs here: the caller reports the change
+// in front and reads observerSignal for the output.
+export const OBSERVER_ID = 'observer';
+export const OBSERVER_HARDNESS = 3.5;
+export const OBSERVER_BLAST_RESISTANCE = 3.5;
+export const OBSERVER_STACK = 64;
+export const OBSERVER_DELAY_TICKS = 2;
+export const OBSERVER_PULSE_TICKS = 2;
+export const OBSERVER_FACINGS = ['north', 'south',
+  'east', 'west', 'up', 'down'];
+export function createObserver(opts = {}) {
+  const facing = OBSERVER_FACINGS.includes(opts.facing)
+    ? opts.facing : 'north';
+  return { id: OBSERVER_ID, facing, powered: false,
+    pending: 0, pulseLeft: 0, detections: 0,
+    broken: false };
+}
+export function observerSignal(state) {
+  if (!state || state.broken) return 0;
+  return state.powered ? 15 : 0;
+}
+const observerView = (state) => ({
+  id: state?.broken ? null : OBSERVER_ID,
+  facing: state?.facing || 'north',
+  powered: !!state?.powered && !state?.broken,
+  signal: observerSignal(state),
+  pending: state?.pending ?? 0,
+  pulseLeft: state?.pulseLeft ?? 0,
+  detections: state?.detections ?? 0,
+  broken: !!state?.broken });
+// The block in front changed state. Schedules one
+// pulse after OBSERVER_DELAY_TICKS. opts.blockChanged
+// false means the caller checked and nothing changed,
+// so nothing is scheduled. Changes arriving while a
+// pulse is pending or running are ignored (cooldown).
+export function observerDetect(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    detected: false, ...observerView(state) });
+  if (!state || state.broken) return fail('no-observer');
+  if (opts.blockChanged === false)
+    return fail('no-change');
+  if ((state.pending ?? 0) > 0
+    || (state.pulseLeft ?? 0) > 0 || state.powered)
+    return fail('cooldown');
+  state.pending = OBSERVER_DELAY_TICKS;
+  state.detections = (state.detections ?? 0) + 1;
+  return { ok: true, reason: 'detected',
+    detected: true, ...observerView(state) };
+}
+// Advance game ticks: count the delay down, then the
+// output turns on for OBSERVER_PULSE_TICKS ticks and
+// turns off again. Powered is true only in the pulse.
+export function tickObserver(state, ticks = 1) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-observer',
+      ...observerView(state) };
+  let left = Math.max(0, Math.floor(ticks));
+  while (left-- > 0) {
+    if ((state.pulseLeft ?? 0) > 0) {
+      state.pulseLeft--;
+      if (state.pulseLeft === 0) state.powered = false;
+    } else if ((state.pending ?? 0) > 0) {
+      state.pending--;
+      if (state.pending === 0) {
+        state.powered = true;
+        state.pulseLeft = OBSERVER_PULSE_TICKS;
+      }
+    } else break;
+  }
+  return { ok: true,
+    reason: state.powered ? 'powered'
+      : (state.pending ?? 0) > 0 ? 'pending' : 'idle',
+    ...observerView(state) };
+}
+// Piston push or pull: the observer moves (it is not
+// immovable) and the move itself triggers a detection,
+// like a change in front. During cooldown the move
+// still happens, only the detection is ignored.
+// opts.facing may set the facing after the move; a
+// piston alone never rotates it.
+export function observerMove(state, opts = {}) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-observer',
+      moved: false, detected: false,
+      ...observerView(state) };
+  if (OBSERVER_FACINGS.includes(opts.facing))
+    state.facing = opts.facing;
+  const r = observerDetect(state);
+  return { ok: true,
+    reason: r.detected ? 'moved' : 'moved-cooldown',
+    moved: true, detected: r.detected,
+    ...observerView(state) };
+}
+export function observerBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...observerView(state) };
+  if (opts.piston) {
+    const r = observerMove(state, opts);
+    return { drops: [], cause: 'piston-move',
+      moved: r.moved, detected: r.detected,
+      ...observerView(state) };
+  }
+  state.broken = true;
+  state.powered = false;
+  state.pending = 0;
+  state.pulseLeft = 0;
+  return { drops: [{ id: OBSERVER_ID, count: 1 }],
+    cause: 'break', ...observerView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

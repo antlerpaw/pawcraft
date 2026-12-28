@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.59.0');
+  assert.equal(PAWCRAFT_VERSION, '0.60.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.59.0');
+  assert.equal(PAWCRAFT_VERSION, '0.60.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5216,4 +5216,91 @@ test('hopper use: 8 tick transfer, lock, pickup', () => {
   assert.equal(r.drops.length, 2);
   assert.equal(hopperSignal(e), 0);
   assert.equal(tickHopper(e, 8).reason, 'no-hopper');
+});
+
+import { createObserver, observerDetect, tickObserver,
+  observerMove, observerBreak, observerSignal,
+  OBSERVER_DELAY_TICKS, OBSERVER_PULSE_TICKS,
+  OBSERVER_FACINGS } from './pawcraft.js';
+test('observer use: detect, delay, pulse, move', () => {
+  const a = createObserver();
+  assert.equal(a.facing, 'north');
+  assert.equal(a.powered, false);
+  assert.equal(observerSignal(a), 0);
+  for (const f of OBSERVER_FACINGS)
+    assert.equal(createObserver({ facing: f }).facing, f);
+  assert.equal(createObserver({ facing: 'sideways' })
+    .facing, 'north');
+  assert.equal(OBSERVER_DELAY_TICKS, 2);
+  assert.equal(OBSERVER_PULSE_TICKS, 2);
+  // No change in front: nothing scheduled.
+  let r = observerDetect(a, { blockChanged: false });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'no-change');
+  assert.equal(r.pending, 0);
+  // Change: pulse after 2 ticks, on for 2 ticks.
+  r = observerDetect(a);
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, 'detected');
+  assert.equal(r.pending, 2);
+  assert.equal(r.detections, 1);
+  // Cooldown: changes while pending are ignored.
+  r = observerDetect(a);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'cooldown');
+  assert.equal(a.detections, 1);
+  r = tickObserver(a, 1);
+  assert.equal(r.reason, 'pending');
+  assert.equal(r.powered, false);
+  assert.equal(observerSignal(a), 0);
+  r = tickObserver(a, 1);
+  assert.equal(r.reason, 'powered');
+  assert.equal(r.powered, true);
+  assert.equal(r.pulseLeft, 2);
+  assert.equal(observerSignal(a), 15);
+  // Cooldown: changes during the pulse are ignored.
+  assert.equal(observerDetect(a).reason, 'cooldown');
+  assert.equal(a.detections, 1);
+  r = tickObserver(a, 1);
+  assert.equal(r.powered, true);
+  assert.equal(r.pulseLeft, 1);
+  r = tickObserver(a, 1);
+  assert.equal(r.reason, 'idle');
+  assert.equal(r.powered, false);
+  assert.equal(observerSignal(a), 0);
+  // Idle ticks and a fresh detection after the pulse.
+  assert.equal(tickObserver(a, 5).reason, 'idle');
+  assert.equal(observerDetect(a).ok, true);
+  assert.equal(a.detections, 2);
+  r = tickObserver(a, 4);
+  assert.equal(r.reason, 'idle');
+  assert.equal(r.powered, false);
+  // Piston move: not immovable, move triggers detect.
+  const b = createObserver({ facing: 'up' });
+  r = observerMove(b);
+  assert.equal(r.ok, true);
+  assert.equal(r.moved, true);
+  assert.equal(r.detected, true);
+  assert.equal(r.facing, 'up');
+  assert.equal(r.pending, 2);
+  r = observerMove(b);
+  assert.equal(r.moved, true);
+  assert.equal(r.detected, false);
+  assert.equal(r.reason, 'moved-cooldown');
+  r = observerBreak(b, { piston: true });
+  assert.equal(r.cause, 'piston-move');
+  assert.equal(r.drops.length, 0);
+  assert.equal(b.broken, false);
+  // Break drops itself; broken observer is a no-op.
+  r = observerBreak(b);
+  assert.equal(r.cause, 'break');
+  assert.equal(r.drops.length, 1);
+  assert.equal(r.drops[0].id, 'observer');
+  assert.equal(r.drops[0].count, 1);
+  assert.equal(observerSignal(b), 0);
+  assert.equal(observerDetect(b).reason, 'no-observer');
+  assert.equal(tickObserver(b, 4).reason, 'no-observer');
+  assert.equal(observerMove(b).reason, 'no-observer');
+  assert.equal(observerMove(b).moved, false);
+  assert.equal(observerBreak(b).drops.length, 0);
 });
