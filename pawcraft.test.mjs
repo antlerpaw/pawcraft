@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.44.0');
+  assert.equal(PAWCRAFT_VERSION, '0.45.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.44.0');
+  assert.equal(PAWCRAFT_VERSION, '0.45.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3979,4 +3979,66 @@ test('0.44.0 smoker: claim refusals and break', () => {
   assert.equal(pro.workstation, null);
   assert.equal(smokerClaim(createSmoker(), pro)
     .reason, 'traded');
+});
+
+import { createTarget, targetHit, tickTarget, targetUse,
+  targetBreak, targetSignal, targetPowerForOffset,
+  TARGET_PROJECTILES, TARGET_RECIPE, TARGET_HARDNESS,
+  TARGET_TICKS_ARROW, TARGET_TICKS_OTHER }
+  from './pawcraft.js';
+test('0.45.0 target: centre 15, edge 1, arrow holds 20 ticks', () => {
+  const t = createTarget();
+  assert.equal(TARGET_HARDNESS, 0.5);
+  assert.deepEqual(TARGET_RECIPE, { redstone: 4, hay_block: 1 });
+  assert.equal(TARGET_TICKS_ARROW, 20);
+  assert.equal(TARGET_TICKS_OTHER, 8);
+  assert.ok(TARGET_PROJECTILES.includes('ender_pearl'));
+  assert.ok(TARGET_PROJECTILES.includes('llama_spit'));
+  assert.equal(targetPowerForOffset({ x: 0, y: 0 }), 15);
+  assert.equal(targetPowerForOffset({ x: 0.5, y: 0 }), 1);
+  assert.equal(targetPowerForOffset({ x: 0.25, y: -0.1 }), 8);
+  assert.equal(targetPowerForOffset({ x: 9, y: 9 }), 1);
+  assert.equal(targetSignal(t), 0);
+  // Right-click does nothing; a held item is not a projectile.
+  assert.equal(targetUse(t, 'arrow').reason, 'no-function');
+  assert.equal(targetUse(t, 'arrow').consumed, 0);
+  let r = targetHit(t, 'stone', { x: 0, y: 0 });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'not-projectile');
+  assert.equal(targetSignal(t), 0);
+  // Bullseye arrow: power 15 for 20 ticks, block update.
+  r = targetHit(t, 'arrow', { x: 0, y: 0 });
+  assert.equal(r.ok, true); assert.equal(r.power, 15);
+  assert.equal(r.durationTicks, 20);
+  assert.equal(r.blockUpdate, true);
+  assert.equal(r.redirectsDust, true);
+  assert.equal(r.conductive, true);
+  r = tickTarget(t, 19);
+  assert.equal(r.expired, false); assert.equal(r.power, 15);
+  assert.equal(r.ticksLeft, 1);
+  r = tickTarget(t, 1);
+  assert.equal(r.expired, true); assert.equal(r.power, 0);
+  assert.equal(r.blockUpdate, true);
+  assert.equal(tickTarget(t, 5).expired, false);
+});
+test('0.45.0 target: snowball 8 ticks, rehit restarts, break', () => {
+  const t = createTarget();
+  let r = targetHit(t, 'snowball', { x: 0.5, y: 0.5 });
+  assert.equal(r.power, 1); assert.equal(r.durationTicks, 8);
+  tickTarget(t, 7);
+  assert.equal(targetSignal(t), 1);
+  // A trident rehit replaces power and restarts at 20 ticks.
+  r = targetHit(t, { id: 'trident' }, { x: 0.1, y: 0 });
+  assert.equal(r.power, 12); assert.equal(r.ticksLeft, 20);
+  assert.equal(t.hits, 2); assert.equal(t.lastProjectile, 'trident');
+  tickTarget(t, 20);
+  assert.equal(targetSignal(t), 0);
+  // Any tool or hand drops it; hoe is fastest.
+  const br = targetBreak(t, { tool: 'hand' });
+  assert.deepEqual(br.drops, [{ id: 'target', count: 1 }]);
+  assert.equal(br.fastestTool, 'hoe');
+  assert.equal(targetHit(t, 'arrow').reason, 'no-target');
+  assert.equal(targetUse(t).reason, 'no-target');
+  assert.deepEqual(targetBreak(t).drops, []);
+  assert.equal(targetSignal(null), 0);
 });

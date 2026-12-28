@@ -23,6 +23,30 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.45.0, użycie tarczy (target).
+  targetHit oraz createTarget, tickTarget, targetUse,
+  targetBreak, targetSignal, targetPowerForOffset,
+  TARGET_PROJECTILES i stałe TARGET (wiki Target, model
+  Java): craftowana z 4 redstone dust w plus wokół hay
+  bale, hardness i blast resistance 0.5, palna, hoe
+  najszybsza ale ręka i każde narzędzie ją upuszczają.
+  Trafienie pociskiem daje tymczasowy sygnał redstone od 1
+  do 15, silniejszy im bliżej środka ściany, przy krawędzi
+  najsłabszy; strzały i trójzęby trzymają go 20 ticków gry
+  (1 sekunda), większość innych pocisków (egg, snowball,
+  splash i lingering potion, fire charge, firework rocket,
+  experience bottle, ender pearl, shulker bullet, llama
+  spit) 8 ticków (0.4 sekundy). Nowe trafienie podmienia
+  moc i restartuje timer. Nie-pociski są odrzucane, a
+  prawy klik nic nie robi i nic nie zużywa. Zmiana mocy to
+  block update dla observera, sąsiedni redstone dust
+  przekierowuje się w stronę tarczy, a blok przewodzi.
+  Demo na stronie PawCraft. Testy 167/167. Szczere braki:
+  lot pocisków i wykrywanie trafień oraz okablowanie
+  observera i dustu w świecie nie podpięte, gry nie
+  stawiają jeszcze tarcz, kopie vendored w Bedwars i
+  Skyblock czekają na sync, pełne 1:1 nieogłoszone.
+
 - 2026-12-28: PawCraft 0.44.0, użycie wędzarni (smoker).
   smokerUse oraz createSmoker, tickSmoker, smokerClaim,
   smokerBreak, smokerTakeOutput, smokerRecipeFor,

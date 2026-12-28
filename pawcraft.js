@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.44.0';
+export const PAWCRAFT_VERSION = '0.45.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3921,6 +3921,111 @@ export function smokerBreak(state, opts = {}) {
   state.burnLeft = 0; state.broken = true;
   return { drops, tool, unclaimed: wasClaimed,
     lostProfession, ...smokerView(state) };
+}
+
+
+// Target block use (wiki Target page, Java model): crafted
+// from 4 redstone dust in a plus around a hay bale, hardness
+// and blast resistance 0.5, flammable in Java, hoe fastest
+// but any tool or hand drops it. A projectile hit emits a
+// temporary redstone signal 1 to 15, stronger the closer to
+// the centre of the face; arrows and tridents hold it 20
+// game ticks (1 second), most other projectiles 8 ticks
+// (0.4 seconds). The power state change is a block update an
+// observer can detect. As a power source it redirects
+// adjacent redstone dust toward itself and is conductive.
+// Right-click use does nothing and consumes nothing.
+export const TARGET_ID = 'target';
+export const TARGET_HARDNESS = 0.5;
+export const TARGET_BLAST_RESISTANCE = 0.5;
+export const TARGET_FLAMMABLE = true;
+export const TARGET_RECIPE = { redstone: 4, hay_block: 1 };
+export const TARGET_TICKS_ARROW = 20;
+export const TARGET_TICKS_OTHER = 8;
+export const TARGET_PROJECTILES = ['arrow', 'spectral_arrow',
+  'tipped_arrow', 'trident', 'egg', 'snowball',
+  'splash_potion', 'lingering_potion', 'fire_charge',
+  'firework_rocket', 'experience_bottle', 'ender_pearl',
+  'shulker_bullet', 'llama_spit'];
+const TARGET_LONG = new Set(['arrow', 'spectral_arrow',
+  'tipped_arrow', 'trident']);
+export function createTarget(opts = {}) {
+  return { id: TARGET_ID, power: 0, ticksLeft: 0,
+    broken: false, hits: 0, uses: 0, lastProjectile: null,
+    redirectsDust: true, conductive: true };
+}
+const targetView = (state) => ({
+  power: state?.broken ? 0 : (state?.power ?? 0),
+  signal: state?.broken ? 0 : (state?.power ?? 0),
+  ticksLeft: state?.ticksLeft ?? 0,
+  broken: !!state?.broken, hits: state?.hits ?? 0,
+  uses: state?.uses ?? 0,
+  lastProjectile: state?.lastProjectile ?? null,
+  redirectsDust: true, conductive: true });
+// Offset is from the face centre, each axis -0.5 to 0.5
+// (a plain number is read as the larger axis offset).
+// Centre gives 15, the edge gives 1, square rings between.
+export function targetPowerForOffset(offset = 0) {
+  const x = Math.abs(Number(offset?.x ?? offset) || 0);
+  const y = Math.abs(Number(offset?.y ?? 0) || 0);
+  const d = Math.min(0.5, Math.max(x, y));
+  return Math.max(1, Math.ceil(15 * (1 - 2 * d)));
+}
+export function targetSignal(state) {
+  return targetView(state).power;
+}
+export function targetUse(state, item = null) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-target', gui: null, consumed: 0,
+    ...targetView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'no-function', gui: null,
+    consumed: 0, ...targetView(state) };
+}
+// Hit with a projectile id (or { id }) at a face offset.
+// Non-projectiles are refused and change nothing. A fresh
+// hit while powered replaces power and restarts the timer.
+export function targetHit(state, projectile, offset = 0) {
+  const id = String(projectile?.id ?? projectile ?? '') || null;
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-target', projectile: id, blockUpdate: false,
+    ...targetView(state) };
+  if (!TARGET_PROJECTILES.includes(id)) return { ok: false,
+    reason: 'not-projectile', projectile: id,
+    blockUpdate: false, ...targetView(state) };
+  const before = state.power ?? 0;
+  state.power = targetPowerForOffset(offset);
+  state.ticksLeft = TARGET_LONG.has(id)
+    ? TARGET_TICKS_ARROW : TARGET_TICKS_OTHER;
+  state.hits = (state.hits ?? 0) + 1;
+  state.lastProjectile = id;
+  return { ok: true, reason: 'hit', projectile: id,
+    durationTicks: state.ticksLeft,
+    blockUpdate: state.power !== before,
+    ...targetView(state) };
+}
+// Advance game ticks; expiry drops power to 0, which is
+// again a block update for an observer.
+export function tickTarget(state, ticks = 1) {
+  if (!state || state.broken || !(state.ticksLeft > 0))
+    return { expired: false, blockUpdate: false,
+      ...targetView(state) };
+  const n = Math.max(0, Math.floor(Number(ticks) || 0));
+  state.ticksLeft = Math.max(0, state.ticksLeft - n);
+  let expired = false;
+  if (state.ticksLeft === 0 && state.power !== 0) {
+    state.power = 0; expired = true;
+  }
+  return { expired, blockUpdate: expired,
+    ...targetView(state) };
+}
+export function targetBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...targetView(state) };
+  const tool = String(opts.tool ?? 'hand');
+  state.power = 0; state.ticksLeft = 0; state.broken = true;
+  return { drops: [{ id: TARGET_ID, count: 1 }], tool,
+    fastestTool: 'hoe', ...targetView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

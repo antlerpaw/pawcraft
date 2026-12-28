@@ -19,6 +19,31 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.45.0, target block use.
+  targetHit plus createTarget, tickTarget, targetUse,
+  targetBreak, targetSignal, targetPowerForOffset,
+  TARGET_PROJECTILES and the TARGET constants (wiki Target
+  page, Java model): crafted from 4 redstone dust in a plus
+  around a hay bale, hardness and blast resistance 0.5,
+  flammable, a hoe is fastest but hand or any tool drops
+  it. A projectile hit emits a temporary redstone signal
+  from 1 to 15, stronger the closer to the centre of the
+  face, edge weakest; arrows and tridents hold it 20 game
+  ticks (1 second), most other projectiles (egg, snowball,
+  splash and lingering potion, fire charge, firework
+  rocket, experience bottle, ender pearl, shulker bullet,
+  llama spit) 8 ticks (0.4 seconds). A fresh hit replaces
+  the power and restarts the timer. Non-projectiles are
+  refused and right-click does nothing, consuming nothing.
+  The power change is a block update an observer can
+  detect, adjacent redstone dust redirects toward the
+  target and the block is conductive. Live demo on the
+  PawCraft page. Tests 167/167. Honest gaps: projectile
+  flight and hit detection, observer and dust wiring in a
+  world not wired, games do not place targets yet, vendored
+  copies in Bedwars and Skyblock still need the sync, full
+  1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.44.0, smoker use.
   smokerUse plus createSmoker, tickSmoker, smokerClaim,
   smokerBreak, smokerTakeOutput, smokerRecipeFor, smokerLight,
