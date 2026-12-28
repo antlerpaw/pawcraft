@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.34.0');
+  assert.equal(PAWCRAFT_VERSION, '0.35.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.34.0');
+  assert.equal(PAWCRAFT_VERSION, '0.35.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3241,4 +3241,53 @@ test('0.34.0 cauldron: wash dye and banner top, lava, collect, douse', () => {
   assert.equal(cauldronLightLevel(l), 0);
   assert.deepEqual(cauldronBreak(l).drops,
     [{ id: 'cauldron', count: 1 }]);
+});
+
+import { createBarrel, barrelUse, barrelClose, barrelSignal,
+  barrelBreak, BARREL_SIZE, BARREL_FACINGS } from './pawcraft.js';
+
+test('0.35.0 barrel: 27 slots, opens under a block, signal', () => {
+  const b = createBarrel({ facing: 'north', name: 'Ryby' });
+  assert.equal(BARREL_SIZE, 27);
+  assert.equal(b.slots.length, 27); assert.equal(b.size, 27);
+  assert.equal(b.facing, 'north'); assert.equal(b.open, false);
+  assert.equal(createBarrel({ facing: 'sideways' }).facing, 'up');
+  assert.deepEqual(BARREL_FACINGS,
+    ['down', 'up', 'north', 'south', 'east', 'west']);
+  assert.equal(barrelSignal(b), 0);
+  // Container helpers work directly on barrel state.
+  assert.equal(containerAdd(b, 'cod', 64), 0);
+  assert.equal(containerCount(b, 'cod'), 64);
+  // One full slot of 27: 1 + floor(14 / 27) = 1.
+  assert.equal(barrelSignal(b), 1);
+  // Solid block and cat above never block the lid.
+  let r = barrelUse(b, { solidAbove: true, catAbove: true });
+  assert.equal(r.ok, true); assert.equal(r.open, true);
+  assert.equal(r.viewers, 1); assert.equal(r.blockedAbove, true);
+  assert.equal(barrelUse(b).viewers, 2);
+  assert.equal(barrelClose(b).open, true);
+  r = barrelClose(b);
+  assert.equal(r.open, false); assert.equal(r.viewers, 0);
+  assert.equal(barrelClose(b).viewers, 0);
+  assert.equal(barrelUse(null).reason, 'no-barrel');
+  // Half full everywhere: 1 + floor(14 * 0.5) = 8.
+  const half = createBarrel();
+  half.slots.fill(null);
+  for (let i = 0; i < 27; i++) half.slots[i] = stack('cod', 32);
+  assert.equal(barrelSignal(half), 8);
+  // Completely full reads 15, unstackables count as full slots.
+  const full = createBarrel();
+  for (let i = 0; i < 27; i++) full.slots[i] = stack('cod', 64);
+  assert.equal(barrelSignal(full), 15);
+  full.slots[0] = stack('diamond_sword', 1);
+  assert.equal(barrelSignal(full), 15);
+  // Overflow stays leftover, no double barrel pairing.
+  assert.equal(containerAdd(full, 'cod', 10), 10);
+  // Breaking spills contents plus the named barrel, then empties.
+  barrelUse(b);
+  const drops = barrelBreak(b).drops;
+  assert.deepEqual(drops, [{ id: 'cod', count: 64 },
+    { id: 'barrel', count: 1, name: 'Ryby' }]);
+  assert.equal(containerCount(b, 'cod'), 0);
+  assert.equal(b.open, false); assert.equal(barrelSignal(b), 0);
 });

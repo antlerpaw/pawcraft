@@ -23,6 +23,24 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.35.0, użycie beczki (barrel).
+  barrelUse oraz createBarrel, barrelClose, barrelSignal,
+  barrelBreak, BARREL_SIZE i BARREL_FACINGS (wiki Barrel, model
+  Java; stanowisko rybaka): kontener 27 slotów jak pojedyncza
+  skrzynia, nigdy nie łączy się w podwójny i otwiera się nawet
+  pod pełnym blokiem albo z kotem na górze, gdzie wieko skrzyni
+  jest zablokowane. Wieko w 6 kierunkach, waterlogging zapisany,
+  otwieranie liczy widzów i stan wieka. Stan ma kształt
+  kontenera, więc containerAdd, containerRemove, transfery
+  i hoppery działają wprost. Komparator czyta zapełnienie:
+  pusta 0, inaczej 1 plus floor(14 razy średnie zapełnienie
+  slotów), pełna 15. Rozbicie wysypuje każdy stack i beczkę,
+  z zachowaniem własnej nazwy na upuszczonej beczce. Demo na
+  stronie PawCraft. Testy 147/147. Uczciwe braki: brak ekranu
+  beczki w PawCraft UI, animacja wieka i dźwięki niemodelowane,
+  gry nie wpinają jeszcze beczki w mapy, kopie vendored
+  w Bedwars i Skyblock czekają na sync, pełne 1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.34.0, uzycie cauldron.
   cauldronUse plus createCauldron, cauldronCollect, cauldronDouse,
   cauldronBreak, cauldronSignal, cauldronLightLevel i

@@ -1,4 +1,4 @@
-// PawCraft 0.34.0
+// PawCraft 0.35.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.34.0';
+export const PAWCRAFT_VERSION = '0.35.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2794,6 +2794,74 @@ export function cauldronDouse(state) {
 export function cauldronBreak(state) {
   if (state) { state.contents = null; state.level = 0; }
   return { drops: [{ id: 'cauldron', count: 1 }] };
+}
+
+
+// Barrel use (wiki Barrel page, Java model; fisherman job site):
+// a 27 slot container like a single chest, but it never pairs into
+// a double container and it opens even with a solid block or a cat
+// sitting on top, where a chest lid is blocked. The lid side faces
+// any of the 6 directions on placement and the barrel can be
+// waterlogged. State is container shaped (slots plus size), so
+// containerAdd, containerRemove and the transfer helpers and
+// hoppers work on it directly. Opening tracks viewers and the open
+// lid state. A comparator reads container fullness: empty is 0,
+// otherwise 1 plus floor(14 times the average slot fullness),
+// fullness per slot being count over that item max stack. Breaking
+// spills every stack plus the barrel itself, keeping a custom name
+// on the dropped barrel, unlike a shulker box.
+export const BARREL_SIZE = 27;
+export const BARREL_FACINGS = ['down', 'up', 'north', 'south',
+  'east', 'west'];
+export function createBarrel(opts = {}) {
+  const facing = BARREL_FACINGS.includes(opts.facing)
+    ? opts.facing : 'up';
+  return { slots: new Array(BARREL_SIZE).fill(null),
+    size: BARREL_SIZE, facing, open: false, viewers: 0,
+    waterlogged: !!opts.waterlogged,
+    name: opts.name ? String(opts.name) : null };
+}
+export function barrelUse(state, opts = {}) {
+  if (!state) return { ok: false, reason: 'no-barrel', open: false,
+    viewers: 0, signal: 0 };
+  // Solid block above or a cat on top never blocks a barrel lid.
+  state.viewers = Math.max(0, state.viewers | 0) + 1;
+  state.open = true;
+  return { ok: true, open: true, viewers: state.viewers,
+    facing: state.facing, signal: barrelSignal(state),
+    blockedAbove: !!(opts.solidAbove || opts.catAbove) };
+}
+export function barrelClose(state) {
+  if (!state) return { ok: false, reason: 'no-barrel', open: false,
+    viewers: 0 };
+  state.viewers = Math.max(0, (state.viewers | 0) - 1);
+  state.open = state.viewers > 0;
+  return { ok: true, open: state.open, viewers: state.viewers,
+    signal: barrelSignal(state) };
+}
+export function barrelSignal(state, defs) {
+  const slots = state?.slots ?? [];
+  if (!slots.length) return 0;
+  let fullness = 0, any = false;
+  for (const s of slots) {
+    if (!s || !(s.count > 0)) continue;
+    any = true;
+    fullness += Math.min(1, s.count / maxStack(s.id, defs));
+  }
+  if (!any) return 0;
+  return 1 + Math.floor(14 * (fullness / slots.length));
+}
+export function barrelBreak(state) {
+  const drops = (state?.slots ?? []).filter(Boolean)
+    .map((s) => ({ ...s }));
+  const barrel = { id: 'barrel', count: 1 };
+  if (state?.name) barrel.name = state.name;
+  drops.push(barrel);
+  if (state) {
+    state.slots = new Array(BARREL_SIZE).fill(null);
+    state.open = false; state.viewers = 0;
+  }
+  return { drops };
 }
 
 // Armor: points and toughness, Java reduction formula.

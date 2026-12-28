@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.35.0, barrel use.
+  barrelUse plus createBarrel, barrelClose, barrelSignal,
+  barrelBreak, BARREL_SIZE and BARREL_FACINGS (wiki Barrel page,
+  Java model; fisherman job site): a 27 slot container like a
+  single chest that never pairs into a double container and opens
+  even with a solid block or a cat on top, where a chest lid is
+  blocked. Lid faces any of 6 directions, waterlogging is stored,
+  opening tracks viewers and the open lid. State is container
+  shaped, so containerAdd, containerRemove, transfers and hoppers
+  work directly. Comparator reads fullness: empty 0, otherwise
+  1 plus floor(14 times average slot fullness), full is 15.
+  Breaking spills every stack plus the barrel, keeping a custom
+  name on the dropped barrel. Live demo on the PawCraft page.
+  Tests 147/147. Honest gaps: no barrel screen in PawCraft UI yet,
+  lid animation and sounds not modelled, games do not wire a
+  barrel into their maps yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.34.0, cauldron use.
   cauldronUse plus createCauldron, cauldronCollect, cauldronDouse,
   cauldronBreak, cauldronSignal, cauldronLightLevel and

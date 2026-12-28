@@ -34,3 +34,4 @@ c:PC 0.31.0 K=loom-use+banner+dye+pattern42-32dye-10item-kept+max6layer+cost0+co
 c:PC 0.32.0 K=composter-use+5tier30-50-65-85-100+first-always+consume-even-miss+level7-wait20t-ready8+collect-bone_meal1+signal-level0-8+demo,composter-UI-0,hopper-0,vendor-sync-0,1:1-NIE
 c:PC 0.33.0 K=campfire-cooking+4slot-naraz+600t-30s+paliwo0+9food+popoff-xp0.35-kelp0.1+unlit-progress-2/t+light15-soul10+dym10-signal24+demo,campfire-UI-0,vendor-sync-0,1:1-NIE
 c:PC 0.34.0 K=cauldron-use+water-lava-powder_snow+3poziom+wiadra-tylko-pelne+butelka1poziom+pranie-dye-banner-top-1poziom+lava-swiatlo15+signal-poziom+deszcz-snieg-dripstone+gaszenie-1poziom+demo,cauldron-UI-0,vendor-sync-0,1:1-NIE
+c:PC 0.35.0 K=barrel-use+27slot+pod-blokiem-kotem-otwiera+double0+wieko6kier+waterlogged+widzowie+containerAdd-hopper+signal-pusta0-pelna15-1+floor14srednia+break-wysyp-nazwa-stay+demo,barrel-UI-0,vendor-sync-0,1:1-NIE
