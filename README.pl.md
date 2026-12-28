@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.39.0, użycie kotwicy odrodzenia
+  (respawn anchor). respawnAnchorUse oraz
+  createRespawnAnchor, respawnAnchorRespawn,
+  respawnAnchorLight, respawnAnchorSignal i
+  respawnAnchorBreak (wiki Respawn Anchor, model Java):
+  świeżo zrobiona jest pusta, blok glowstone (nie pył) dodaje
+  jeden ładunek do 4 w każdym wymiarze. Światło i sygnał
+  komparatora czyta 0, 3, 7, 11, 15 dla 0 do 4 ładunków.
+  Użycie naładowanej kotwicy w Netherze ustawia punkt
+  odrodzenia i nic wtedy nie zużywa; każde prawdziwe
+  odrodzenie zużywa jeden ładunek, zablokowana albo pusta
+  odpada. Użycie naładowanej kotwicy poza Netherem niszczy ją
+  wybuchem o mocy 5, który podpala; pusta kotwica nic nie
+  robi nigdzie, a pełna użyta z glowstone przechodzi do
+  zwykłego użycia. Wykopanie upuszcza kotwicę z ładunkami
+  zresetowanymi. Demo na stronie PawCraft. Testy 155/155.
+  Uczciwe braki: brak szukania bezpiecznego miejsca wokół
+  kotwicy, brak ładowania dispenserem, gry nie wpinają
+  jeszcze kotwicy w mapy, kopie vendored w Bedwars i
+  Skyblock czekają na sync, pełne 1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.38.0, użycie szafy grającej (jukebox).
   jukeboxUse oraz createJukebox, tickJukebox, jukeboxSignal,
   jukeboxBreak, jukeboxDiscInfo i JUKEBOX_DISCS (wiki Jukebox,

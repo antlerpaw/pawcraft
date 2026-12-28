@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.38.0';
+export const PAWCRAFT_VERSION = '0.39.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3140,6 +3140,86 @@ export function jukeboxBreak(state) {
   if (state) { state.disc = null; state.playing = false;
     state.ticksPlayed = 0; }
   return { drops };
+}
+
+// Respawn anchor use (wiki Respawn Anchor page, Java model):
+// crafted empty, a glowstone block (not dust) adds one charge up
+// to 4, in any dimension. Light and comparator signal both read
+// 0, 3, 7, 11, 15 for 0 to 4 charges. Using a charged anchor in
+// the Nether sets the respawn point (no charge spent then); each
+// actual respawn spends one charge. Using a charged anchor
+// outside the Nether destroys it in a power 5 explosion that
+// sets fire; an empty anchor does nothing anywhere. A full
+// anchor used with glowstone falls through to the plain use, so
+// it sets spawn (or explodes) instead of eating the glowstone.
+// Mining drops the anchor with charges reset to 0.
+export const RESPAWN_ANCHOR_MAX_CHARGES = 4;
+export const RESPAWN_ANCHOR_EXPLOSION_POWER = 5;
+const anchorCharges = (state) => Math.min(
+  RESPAWN_ANCHOR_MAX_CHARGES,
+  Math.max(0, state?.charges | 0));
+export function createRespawnAnchor(opts = {}) {
+  return { charges: anchorCharges(opts), destroyed: false,
+    sets: 0, respawns: 0 };
+}
+export function respawnAnchorLight(state) {
+  const c = state?.destroyed ? 0 : anchorCharges(state);
+  return c ? 4 * c - 1 : 0;
+}
+export function respawnAnchorSignal(state) {
+  return respawnAnchorLight(state);
+}
+const anchorView = (state) => ({
+  charges: state?.destroyed ? 0 : anchorCharges(state),
+  destroyed: !!state?.destroyed,
+  light: respawnAnchorLight(state),
+  signal: respawnAnchorSignal(state),
+  sets: state?.sets ?? 0, respawns: state?.respawns ?? 0 });
+export function respawnAnchorUse(state, item = null, opts = {}) {
+  if (!state || state.destroyed) return { ok: false,
+    reason: 'no-respawn-anchor', consumed: 0, explodes: false,
+    spawnSet: false, ...anchorView(state) };
+  state.charges = anchorCharges(state);
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (id === 'glowstone'
+      && state.charges < RESPAWN_ANCHOR_MAX_CHARGES) {
+    state.charges += 1;
+    return { ok: true, charged: true, consumed: 1,
+      explodes: false, spawnSet: false, ...anchorView(state) };
+  }
+  if (!state.charges) return { ok: false, reason: 'no-charge',
+    consumed: 0, explodes: false, spawnSet: false,
+    ...anchorView(state) };
+  const dim = String(opts.dimension ?? 'nether').toLowerCase();
+  if (dim !== 'nether' && dim !== 'the_nether') {
+    state.destroyed = true; state.charges = 0;
+    return { ok: false, reason: 'wrong-dimension', consumed: 0,
+      explodes: true, power: RESPAWN_ANCHOR_EXPLOSION_POWER,
+      setsFire: true, spawnSet: false, ...anchorView(state) };
+  }
+  state.sets = (state.sets ?? 0) + 1;
+  if (opts.player && opts.pos)
+    opts.player.spawn = { ...opts.pos, dimension: 'nether',
+      anchor: true };
+  return { ok: true, charged: false, consumed: 0,
+    explodes: false, spawnSet: true, ...anchorView(state) };
+}
+export function respawnAnchorRespawn(state, opts = {}) {
+  if (!state || state.destroyed) return { ok: false,
+    reason: 'no-respawn-anchor', ...anchorView(state) };
+  state.charges = anchorCharges(state);
+  if (!state.charges) return { ok: false, reason: 'no-charge',
+    ...anchorView(state) };
+  if (opts.obstructed) return { ok: false,
+    reason: 'obstructed', ...anchorView(state) };
+  state.charges -= 1;
+  state.respawns = (state.respawns ?? 0) + 1;
+  return { ok: true, ...anchorView(state) };
+}
+export function respawnAnchorBreak(state) {
+  if (!state || state.destroyed) return { drops: [] };
+  state.charges = 0;
+  return { drops: [{ id: 'respawn_anchor', count: 1 }] };
 }
 
 // Armor: points and toughness, Java reduction formula.

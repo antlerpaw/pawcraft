@@ -19,6 +19,26 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.39.0, respawn anchor use.
+  respawnAnchorUse plus createRespawnAnchor,
+  respawnAnchorRespawn, respawnAnchorLight,
+  respawnAnchorSignal and respawnAnchorBreak (wiki Respawn
+  Anchor page, Java model): crafted empty, a glowstone block
+  (not dust) adds one charge up to 4 in any dimension. Light
+  and comparator signal both read 0, 3, 7, 11, 15 for 0 to 4
+  charges. Using a charged anchor in the Nether sets the
+  respawn point and spends nothing then; each actual respawn
+  spends one charge, obstructed or empty falls back. Using a
+  charged anchor outside the Nether destroys it in a power 5
+  explosion that sets fire; an empty anchor does nothing
+  anywhere, and a full anchor used with glowstone falls
+  through to the plain use. Mining drops the anchor with
+  charges reset. Live demo on the PawCraft page. Tests
+  155/155. Honest gaps: no safe-spawn search around the
+  anchor, no dispenser charging, games do not wire an anchor
+  into their maps yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.38.0, jukebox use.
   jukeboxUse plus createJukebox, tickJukebox, jukeboxSignal,
   jukeboxBreak, jukeboxDiscInfo and JUKEBOX_DISCS (wiki Jukebox

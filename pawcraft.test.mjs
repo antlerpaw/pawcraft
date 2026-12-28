@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.38.0');
+  assert.equal(PAWCRAFT_VERSION, '0.39.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.38.0');
+  assert.equal(PAWCRAFT_VERSION, '0.39.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3472,4 +3472,69 @@ test('0.38.0 jukebox: playback ticks, end stops, break drops', () => {
   assert.deepEqual(jukeboxBreak(createJukebox()).drops,
     [{ id: 'jukebox', count: 1 }]);
   assert.equal(tickJukebox(null).reason, 'no-jukebox');
+});
+
+import { createRespawnAnchor, respawnAnchorUse,
+  respawnAnchorRespawn, respawnAnchorLight, respawnAnchorSignal,
+  respawnAnchorBreak, RESPAWN_ANCHOR_MAX_CHARGES,
+  RESPAWN_ANCHOR_EXPLOSION_POWER } from './pawcraft.js';
+test('0.39.0 respawn anchor: charge, light, signal, set spawn', () => {
+  const a = createRespawnAnchor();
+  assert.equal(RESPAWN_ANCHOR_MAX_CHARGES, 4);
+  assert.equal(respawnAnchorLight(a), 0);
+  assert.equal(respawnAnchorSignal(a), 0);
+  // Empty anchor does nothing, dust does not charge.
+  let r = respawnAnchorUse(a);
+  assert.equal(r.ok, false); assert.equal(r.reason, 'no-charge');
+  r = respawnAnchorUse(a, { id: 'glowstone_dust', count: 1 });
+  assert.equal(r.ok, false); assert.equal(a.charges, 0);
+  // Glowstone charges in any dimension, 1 per block.
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    r = respawnAnchorUse(a, { id: 'glowstone', count: 1 },
+      { dimension: 'overworld' });
+    assert.equal(r.ok, true); assert.equal(r.charged, true);
+    assert.equal(r.consumed, 1); assert.equal(r.explodes, false);
+    seen.push([r.light, r.signal]);
+  }
+  assert.deepEqual(seen, [[3, 3], [7, 7], [11, 11], [15, 15]]);
+  // Full anchor with glowstone falls through to plain use.
+  const player = {};
+  r = respawnAnchorUse(a, 'glowstone',
+    { dimension: 'nether', player, pos: { x: 1, y: 64, z: -2 } });
+  assert.equal(r.ok, true); assert.equal(r.spawnSet, true);
+  assert.equal(r.consumed, 0); assert.equal(r.charges, 4);
+  assert.deepEqual(player.spawn,
+    { x: 1, y: 64, z: -2, dimension: 'nether', anchor: true });
+  assert.equal(respawnAnchorUse(null).reason, 'no-respawn-anchor');
+});
+test('0.39.0 respawn anchor: respawn spends, wrong dim explodes', () => {
+  const a = createRespawnAnchor({ charges: 2 });
+  let r = respawnAnchorRespawn(a, { obstructed: true });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'obstructed');
+  assert.equal(a.charges, 2);
+  r = respawnAnchorRespawn(a);
+  assert.equal(r.ok, true); assert.equal(r.charges, 1);
+  assert.equal(a.respawns, 1);
+  r = respawnAnchorRespawn(a);
+  assert.equal(r.charges, 0);
+  r = respawnAnchorRespawn(a);
+  assert.equal(r.ok, false); assert.equal(r.reason, 'no-charge');
+  // Empty anchor is safe outside the Nether, charged explodes.
+  const b = createRespawnAnchor();
+  r = respawnAnchorUse(b, null, { dimension: 'overworld' });
+  assert.equal(r.explodes, false); assert.equal(b.destroyed, false);
+  respawnAnchorUse(b, 'glowstone', { dimension: 'overworld' });
+  r = respawnAnchorUse(b, null, { dimension: 'the_end' });
+  assert.equal(r.ok, false); assert.equal(r.explodes, true);
+  assert.equal(r.power, RESPAWN_ANCHOR_EXPLOSION_POWER);
+  assert.equal(r.power, 5); assert.equal(r.setsFire, true);
+  assert.equal(b.destroyed, true); assert.equal(r.charges, 0);
+  assert.deepEqual(respawnAnchorBreak(b).drops, []);
+  // Mining a live anchor drops it with charges reset.
+  const c = createRespawnAnchor({ charges: 9 });
+  assert.equal(c.charges, 4);
+  assert.deepEqual(respawnAnchorBreak(c).drops,
+    [{ id: 'respawn_anchor', count: 1 }]);
+  assert.equal(c.charges, 0);
 });
