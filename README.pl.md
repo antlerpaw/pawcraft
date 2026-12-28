@@ -23,6 +23,30 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.42.0, użycie stołu płatnerskiego
+  (fletching table). fletchingTableUse oraz
+  createFletchingTable, fletchingTableClaim,
+  fletchingTableBreak i stałe FLETCHING (wiki Fletching
+  Table, model Java; miejsce pracy fletchera): craftowany z 2
+  flint nad 2x2 dowolnych planks, hardness i blast resistance
+  2.5, siekiera najszybsza, ale dropi siebie zniszczony ręką
+  i każdym narzędziem. Uczciwie nie ma jeszcze GUI gracza ani
+  funkcji prawego kliku, więc użycie dowolnym itemem nic nie
+  zużywa i nic nie otwiera; strzały nadal robi się na
+  crafting table. Jako paliwo pieca pali się 15 sekund,
+  przetapiając 1.5 itema. Niezajęty stół zamienia pobliskiego
+  bezrobotnego dorosłego villagera z ważną ścieżką we
+  fletchera z ofertami fletchera; dzieci, nitwici, zatrudnieni
+  i handlujący villagerzy nigdy go nie przejmują, drugi
+  villager nie weźmie zajętego stołu. Zniszczenie dropi stół i
+  odclaimowuje: fletcher bez handlu traci profesję i oferty,
+  handlujący trzyma zablokowaną profesję i traci tylko
+  miejsce pracy. Demo na stronie PawCraft. Testy 161/161.
+  Szczere braki: pathfinding villagerów i timing claimu nie
+  podpięte, gry nie stawiają jeszcze stołów płatnerskich,
+  kopie vendored w Bedwars i Skyblock czekają na sync, pełne
+  1:1 nieogłoszone.
+
 - 2026-12-28: PawCraft 0.41.0, użycie ula i gniazda pszczół
   (beehive, bee nest). beehiveUse oraz createBeehive,
   beehiveSignal, beehiveAddHoney, beehiveAddBee, beehiveBreak

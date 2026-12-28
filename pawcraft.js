@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.41.0';
+export const PAWCRAFT_VERSION = '0.42.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -1204,6 +1204,7 @@ export const FUEL_SECONDS = {
   planks: 15,
   stick: 5,
   lava_bucket: 1000,
+  fletching_table: 15, // smelts 1.5 items, wiki Fletching Table
 };
 
 export function smeltRecipeFor(id, recipes = SMELT_RECIPES) {
@@ -3484,6 +3485,94 @@ export function beehiveBreak(state, opts = {}) {
   if (!silk) { state.bees = 0; state.honey = 0; }
   return { drops, silkTouch: silk, beesInside, ...anger,
     ...beehiveView(state) };
+}
+
+// Fletching table use (wiki Fletching Table page, Java model):
+// the fletcher job site block. It honestly has no player GUI
+// and no right-click function yet, so using it with any item
+// consumes nothing and opens nothing; arrows still come from
+// a crafting table. Crafted from 2 flint over a 2x2 of any
+// planks, hardness and blast resistance 2.5, an axe is fastest
+// but it drops itself broken by hand or any tool. As furnace
+// fuel it burns 15 seconds, smelting 1.5 items (in
+// FUEL_SECONDS). An unclaimed table turns a nearby unemployed
+// adult villager with a valid path into a fletcher; babies,
+// nitwits and already employed or traded villagers never
+// claim it. Breaking it drops the table and unclaims: an
+// untraded fletcher loses the profession and offers, a traded
+// one keeps the locked profession and only loses the site.
+export const FLETCHING_TABLE_ID = 'fletching_table';
+export const FLETCHING_PROFESSION = 'fletcher';
+export const FLETCHING_HARDNESS = 2.5;
+export const FLETCHING_BLAST_RESISTANCE = 2.5;
+export const FLETCHING_FUEL_SECONDS = 15;
+export const FLETCHING_RECIPE = { flint: 2, planks: 4 };
+export function createFletchingTable(opts = {}) {
+  return { id: FLETCHING_TABLE_ID, claimedBy: null,
+    villager: null, broken: false, uses: 0,
+    facing: 'fixed' }; // target faces west/east regardless
+}
+const fletchingView = (state) => ({
+  claimedBy: state?.claimedBy ?? null,
+  claimed: !!(state && state.claimedBy != null),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+export function fletchingTableUse(state, item = null) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-table', gui: null, consumed: 0, output: null,
+    ...fletchingView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'no-function', gui: null,
+    consumed: 0, output: null,
+    item: String(item?.id ?? item ?? '') || null,
+    ...fletchingView(state) };
+}
+export function fletchingTableClaim(state, villager, opts = {}) {
+  const base = { ok: false, profession: null,
+    ...fletchingView(state) };
+  if (!state || state.broken) return { ...base,
+    reason: 'no-table' };
+  if (!villager) return { ...base, reason: 'no-villager' };
+  if (state.claimedBy != null
+      && state.claimedBy !== (villager.id ?? villager))
+    return { ...base, reason: 'claimed' };
+  if (villager.baby) return { ...base, reason: 'baby' };
+  if (villager.profession === 'nitwit')
+    return { ...base, reason: 'nitwit' };
+  if (villager.traded) return { ...base, reason: 'traded' };
+  if (villager.profession && villager.profession !== 'none'
+      && villager.profession !== FLETCHING_PROFESSION)
+    return { ...base, reason: 'employed' };
+  if (opts.path === false) return { ...base, reason: 'no-path' };
+  villager.profession = FLETCHING_PROFESSION;
+  villager.workstation = FLETCHING_TABLE_ID;
+  if (typeof VILLAGER_OFFERS !== 'undefined'
+      && Array.isArray(VILLAGER_OFFERS[FLETCHING_PROFESSION]))
+    villager.offers = VILLAGER_OFFERS[FLETCHING_PROFESSION]
+      .map((o) => ({ uses: 0, demand: 0, ...o }));
+  state.claimedBy = villager.id ?? villager;
+  state.villager = villager;
+  return { ok: true, reason: 'claimed',
+    profession: FLETCHING_PROFESSION, ...fletchingView(state) };
+}
+export function fletchingTableBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    unclaimed: false, lostProfession: false,
+    ...fletchingView(state) };
+  const v = opts.villager ?? state.villager;
+  let lostProfession = false;
+  if (v && v.workstation === FLETCHING_TABLE_ID) {
+    v.workstation = null;
+    if (!v.traded && v.profession === FLETCHING_PROFESSION) {
+      v.profession = 'none'; v.offers = [];
+      lostProfession = true;
+    }
+  }
+  const wasClaimed = state.claimedBy != null;
+  state.claimedBy = null; state.villager = null;
+  state.broken = true;
+  return { drops: [{ id: FLETCHING_TABLE_ID, count: 1 }],
+    tool: opts.tool ?? 'hand', unclaimed: wasClaimed,
+    lostProfession, ...fletchingView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

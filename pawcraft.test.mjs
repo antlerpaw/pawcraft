@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.41.0');
+  assert.equal(PAWCRAFT_VERSION, '0.42.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.41.0');
+  assert.equal(PAWCRAFT_VERSION, '0.42.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3741,4 +3741,72 @@ test('0.41.0 beehive: break, silk touch, bee cap', () => {
   assert.equal(silk.bees, 3); assert.equal(silk.honey, 4);
   assert.equal(beehiveAddHoney(null).reason, 'no-hive');
   assert.equal(beehiveAddBee(null).reason, 'no-hive');
+});
+
+import { createFletchingTable, fletchingTableUse,
+  fletchingTableClaim, fletchingTableBreak,
+  FLETCHING_RECIPE, FLETCHING_FUEL_SECONDS,
+  FLETCHING_HARDNESS } from './pawcraft.js';
+test('0.42.0 fletching table: no GUI, fletcher job site', () => {
+  const t = createFletchingTable();
+  assert.equal(FLETCHING_HARDNESS, 2.5);
+  assert.deepEqual(FLETCHING_RECIPE, { flint: 2, planks: 4 });
+  // Right-click honestly does nothing, any item, none consumed.
+  let r = fletchingTableUse(t, { id: 'arrow', count: 64 });
+  assert.equal(r.ok, true); assert.equal(r.reason, 'no-function');
+  assert.equal(r.gui, null); assert.equal(r.consumed, 0);
+  assert.equal(r.output, null);
+  r = fletchingTableUse(t);
+  assert.equal(r.uses, 2); assert.equal(r.item, null);
+  // Unemployed adult with a path becomes a fletcher with offers.
+  const v = createVillager({ profession: 'none' });
+  r = fletchingTableClaim(t, v, { path: true });
+  assert.equal(r.ok, true); assert.equal(r.profession, 'fletcher');
+  assert.equal(v.profession, 'fletcher');
+  assert.equal(v.workstation, 'fletching_table');
+  assert.ok(v.offers.length > 0);
+  assert.equal(r.claimedBy, v.id);
+  // A second villager cannot take a claimed table.
+  const w = createVillager({ profession: 'none' });
+  assert.equal(fletchingTableClaim(t, w).reason, 'claimed');
+  assert.equal(w.profession, 'none');
+  // Fuel: 15 s, smelts 1.5 items.
+  assert.equal(FLETCHING_FUEL_SECONDS, 15);
+  assert.equal(fuelSeconds('fletching_table'), 15);
+});
+test('0.42.0 fletching table: claim refusals and break', () => {
+  const t = createFletchingTable();
+  const baby = createVillager({ profession: 'none', baby: true });
+  assert.equal(fletchingTableClaim(t, baby).reason, 'baby');
+  const nitwit = createVillager({ profession: 'nitwit' });
+  assert.equal(fletchingTableClaim(t, nitwit).reason, 'nitwit');
+  const farmer = createVillager({ profession: 'farmer' });
+  assert.equal(fletchingTableClaim(t, farmer).reason, 'employed');
+  const lost = createVillager({ profession: 'none' });
+  assert.equal(fletchingTableClaim(t, lost,
+    { path: false }).reason, 'no-path');
+  assert.equal(lost.profession, 'none');
+  assert.equal(fletchingTableClaim(t, null).reason, 'no-villager');
+  assert.equal(fletchingTableClaim(null, lost).reason, 'no-table');
+  // Break by hand drops itself; untraded fletcher loses the job.
+  const v = createVillager({ profession: 'none' });
+  fletchingTableClaim(t, v);
+  let r = fletchingTableBreak(t, { tool: 'hand' });
+  assert.deepEqual(r.drops, [{ id: 'fletching_table', count: 1 }]);
+  assert.equal(r.unclaimed, true);
+  assert.equal(r.lostProfession, true);
+  assert.equal(v.profession, 'none'); assert.equal(v.workstation, null);
+  assert.deepEqual(v.offers, []);
+  assert.equal(fletchingTableUse(t, 'flint').reason, 'no-table');
+  assert.deepEqual(fletchingTableBreak(t).drops, []);
+  // Traded fletcher keeps the locked profession, loses the site.
+  const t2 = createFletchingTable();
+  const pro = createVillager({ profession: 'none' });
+  fletchingTableClaim(t2, pro); pro.traded = true;
+  r = fletchingTableBreak(t2, { tool: 'iron_axe' });
+  assert.equal(r.lostProfession, false);
+  assert.equal(pro.profession, 'fletcher');
+  assert.equal(pro.workstation, null);
+  assert.equal(fletchingTableClaim(createFletchingTable(), pro)
+    .reason, 'traded');
 });

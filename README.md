@@ -19,6 +19,29 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.42.0, fletching table use.
+  fletchingTableUse plus createFletchingTable,
+  fletchingTableClaim, fletchingTableBreak and the FLETCHING
+  constants (wiki Fletching Table page, Java model; fletcher
+  job site): crafted from 2 flint over a 2x2 of any planks,
+  hardness and blast resistance 2.5, axe fastest but it drops
+  itself broken by hand or any tool. It honestly has no
+  player GUI and no right-click function yet, so using it with
+  any item consumes nothing and opens nothing; arrows still
+  come from a crafting table. As furnace fuel it burns 15
+  seconds, smelting 1.5 items. An unclaimed table turns a
+  nearby unemployed adult villager with a valid path into a
+  fletcher with fletcher offers; babies, nitwits, employed and
+  traded villagers never claim it, nor does a second villager
+  take a claimed table. Breaking it drops the table and
+  unclaims: an untraded fletcher loses profession and offers,
+  a traded one keeps the locked profession and loses only the
+  site. Live demo on the PawCraft page. Tests 161/161. Honest
+  gaps: villager pathfinding and claim timing not wired, games
+  do not place fletching tables yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1 not
+  claimed.
+
 - 2026-12-28: PawCraft 0.41.0, beehive and bee nest use.
   beehiveUse plus createBeehive, beehiveSignal,
   beehiveAddHoney, beehiveAddBee, beehiveBreak and the
