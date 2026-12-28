@@ -23,6 +23,35 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.44.0, użycie wędzarni (smoker).
+  smokerUse oraz createSmoker, tickSmoker, smokerClaim,
+  smokerBreak, smokerTakeOutput, smokerRecipeFor,
+  smokerLight, SMOKER_RECIPES i stałe SMOKER (wiki Smoker,
+  model Java; miejsce pracy butchera): craftowana z 4 logów
+  dowolnego rodzaju wokół furnace, hardness i blast
+  resistance 3.5, pickaxe wymagany żeby wypadła, zniszczenie
+  ręką wysypuje tylko zawartość. Gotuje tylko 9 potraw (raw
+  beef, chicken, rabbit, porkchop, mutton, cod, salmon,
+  potato, kelp), dwa razy szybciej niż furnace, 5 sekund na
+  item, ale paliwo też pali się dwa razy szybciej, więc
+  jeden coal nadal gotuje 8 itemów, w 40 sekund zamiast 80.
+  Rudy, sand, cobblestone, logi i stone są odrzucane przy
+  wkładaniu i nigdy jej nie zapalają. Zapalona daje światło
+  13. XP z receptury jest magazynowane i wypłacane
+  zaokrąglone w dół przy zabraniu outputu, ułamek zostaje.
+  Niezajęta wędzarnia zamienia pobliskiego bezrobotnego
+  dorosłego villagera z ważną ścieżką w butchera z ofertami
+  butchera; dzieci, nitwici, zatrudnieni i handlujący
+  villagerzy nigdy jej nie przejmują, drugi villager nie
+  weźmie zajętej wędzarni. Zniszczenie wysypuje input,
+  paliwo i output oraz odclaimowuje: butcher bez handlu
+  traci profesję i oferty, handlujący trzyma zablokowaną
+  profesję i traci tylko miejsce pracy. Demo na stronie
+  PawCraft. Testy 165/165. Szczere braki: hoppery, sygnał
+  comparatora i pathfinding villagerów nie podpięte, gry nie
+  stawiają jeszcze smokerów, kopie vendored w Bedwars i
+  Skyblock czekają na sync, pełne 1:1 nieogłoszone.
+
 - 2026-12-28: PawCraft 0.43.0, użycie wielkiego pieca
   (blast furnace). blastFurnaceUse oraz createBlastFurnace,
   tickBlastFurnace, blastFurnaceClaim, blastFurnaceBreak,

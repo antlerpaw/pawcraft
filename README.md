@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.44.0, smoker use.
+  smokerUse plus createSmoker, tickSmoker, smokerClaim,
+  smokerBreak, smokerTakeOutput, smokerRecipeFor, smokerLight,
+  SMOKER_RECIPES and the SMOKER constants (wiki Smoker page,
+  Java model; butcher job site): crafted from 4 logs of any
+  kind around a furnace, hardness and blast resistance 3.5,
+  a pickaxe is required to drop it, hand break spills only
+  the contents. It cooks only the 9 foods (raw beef, chicken,
+  rabbit, porkchop, mutton, cod, salmon, potato, kelp), twice
+  as fast as a furnace at 5 seconds per item, but fuel burns
+  twice as fast too, so one coal still cooks 8 items, in 40
+  seconds instead of 80. Ores, sand, cobblestone, logs and
+  stone are refused when slotted and never light it. Lit it
+  emits light level 13. Recipe XP is stored and paid floored
+  when the output is taken, the fraction stays stored. An
+  unclaimed smoker turns a nearby unemployed adult villager
+  with a valid path into a butcher with butcher offers;
+  babies, nitwits, employed and traded villagers never claim
+  it, nor does a second villager take a claimed smoker.
+  Breaking spills input, fuel and output and unclaims: an
+  untraded butcher loses profession and offers, a traded one
+  keeps the locked profession and loses only the site. Live
+  demo on the PawCraft page. Tests 165/165. Honest gaps:
+  hopper feeding, comparator signal and villager pathfinding
+  not wired, games do not place smokers yet, vendored copies
+  in Bedwars and Skyblock still need the sync, full 1:1 not
+  claimed.
+
 - 2026-12-28: PawCraft 0.43.0, blast furnace use.
   blastFurnaceUse plus createBlastFurnace, tickBlastFurnace,
   blastFurnaceClaim, blastFurnaceBreak,

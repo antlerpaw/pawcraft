@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.43.0';
+export const PAWCRAFT_VERSION = '0.44.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3764,6 +3764,163 @@ export function blastFurnaceBreak(state, opts = {}) {
   state.burnLeft = 0; state.broken = true;
   return { drops, tool, unclaimed: wasClaimed,
     lostProfession, ...blastView(state) };
+}
+
+
+// Smoker use (wiki Smoker page, Java model; butcher job site):
+// crafted from 4 logs of any kind around a furnace, hardness
+// and blast resistance 3.5, a pickaxe is required to drop it.
+// It cooks only food, twice as fast as a furnace (100 ticks,
+// 5 seconds per item), but fuel burns twice as fast too, so
+// one coal still cooks 8 items, just in 40 seconds instead of
+// 80. Ores, sand, cobblestone, logs and stone are refused and
+// never light it. Lit it emits light level 13. Cooking stores
+// recipe XP, paid out floored when the output is taken, the
+// fraction stays stored. An unclaimed smoker turns a nearby
+// unemployed adult villager with a valid path into a butcher;
+// babies, nitwits and already employed or traded villagers
+// never claim it. Breaking spills input, fuel and output and
+// unclaims: an untraded butcher loses the profession and
+// offers, a traded one keeps the locked profession.
+export const SMOKER_ID = 'smoker';
+export const SMOKER_PROFESSION = 'butcher';
+export const SMOKER_HARDNESS = 3.5;
+export const SMOKER_BLAST_RESISTANCE = 3.5;
+export const SMOKER_COOK_SECONDS = 5;
+export const SMOKER_COOK_TICKS = 100;
+export const SMOKER_LIGHT_LIT = 13;
+export const SMOKER_RECIPE = { log: 4, furnace: 1 };
+export const SMOKER_RECIPES = Object.entries(CAMPFIRE_RECIPES)
+  .map(([input, r]) => ({ input,
+    output: { id: r.output, count: 1 }, xp: r.xp }));
+export function smokerRecipeFor(id) {
+  return SMOKER_RECIPES.find((r) => r.input === id) || null;
+}
+export function createSmoker(opts = {}) {
+  return { ...createFurnace(), id: SMOKER_ID,
+    cookTotal: SMOKER_COOK_SECONDS, claimedBy: null,
+    villager: null, broken: false, uses: 0, storedXp: 0 };
+}
+const smokerView = (state) => ({
+  claimedBy: state?.claimedBy ?? null,
+  claimed: !!(state && state.claimedBy != null),
+  broken: !!state?.broken, uses: state?.uses ?? 0,
+  lit: !!(state && state.burnLeft > 0),
+  light: state && state.burnLeft > 0 ? SMOKER_LIGHT_LIT : 0,
+  input: state?.input ?? null, fuel: state?.fuel ?? null,
+  output: state?.output ?? null,
+  storedXp: state?.storedXp ?? 0 });
+export function smokerLight(state) {
+  return smokerView(state).light;
+}
+// Use opens the GUI; with an item it slots it: food goes to
+// input, fuels to fuel, anything else is refused and nothing
+// is consumed. Returns how many were taken.
+export function smokerUse(state, item = null, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-smoker', gui: null, consumed: 0,
+    ...smokerView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  const id = String(item?.id ?? item ?? '') || null;
+  if (!id) return { ok: true, reason: 'opened',
+    gui: SMOKER_ID, consumed: 0, ...smokerView(state) };
+  const count = Math.max(1, Math.floor(item?.count ?? 1));
+  const slot = smokerRecipeFor(id) ? 'input'
+    : fuelSeconds(id, opts.fuels) > 0 ? 'fuel' : null;
+  if (!slot) return { ok: false, reason: 'not-food',
+    gui: SMOKER_ID, consumed: 0, item: id,
+    ...smokerView(state) };
+  const cur = state[slot];
+  if (cur && cur.id !== id) return { ok: false,
+    reason: 'slot-occupied', gui: SMOKER_ID,
+    consumed: 0, item: id, slot, ...smokerView(state) };
+  const room = maxStack(id, opts.defs) - (cur?.count ?? 0);
+  const taken = Math.min(room, count);
+  if (taken <= 0) return { ok: false, reason: 'slot-full',
+    gui: SMOKER_ID, consumed: 0, item: id, slot,
+    ...smokerView(state) };
+  if (cur) cur.count += taken;
+  else state[slot] = makeStack(id, taken);
+  return { ok: true, reason: 'slotted', gui: SMOKER_ID,
+    consumed: taken, item: id, slot, ...smokerView(state) };
+}
+// Advance dt seconds: cookTotal 5 plus halved fuel burn times
+// give 2x speed at the same items per fuel as a furnace.
+export function tickSmoker(state, dt, opts = {}) {
+  if (!state || state.broken) return { smelted: 0, lit: false,
+    burning: false, xp: 0, ...smokerView(state) };
+  const recipe = state.input
+    ? smokerRecipeFor(state.input.id) : null;
+  const src = opts.fuels || FUEL_SECONDS;
+  const fuels = {};
+  for (const k of Object.keys(src)) fuels[k] = src[k] / 2;
+  const r = tickFurnace(state, dt,
+    { ...opts, recipes: SMOKER_RECIPES, fuels });
+  const xp = recipe ? r.smelted * recipe.xp : 0;
+  state.storedXp = (state.storedXp ?? 0) + xp;
+  return { ...r, xp, ...smokerView(state) };
+}
+export function smokerTakeOutput(state) {
+  if (!state || state.broken || !state.output)
+    return { output: null, xp: 0, ...smokerView(state) };
+  const output = state.output; state.output = null;
+  const xp = Math.floor(state.storedXp ?? 0);
+  state.storedXp = (state.storedXp ?? 0) - xp;
+  return { ...smokerView(state), output, xp };
+}
+export function smokerClaim(state, villager, opts = {}) {
+  const base = { ok: false, profession: null,
+    ...smokerView(state) };
+  if (!state || state.broken) return { ...base,
+    reason: 'no-smoker' };
+  if (!villager) return { ...base, reason: 'no-villager' };
+  if (state.claimedBy != null
+      && state.claimedBy !== (villager.id ?? villager))
+    return { ...base, reason: 'claimed' };
+  if (villager.baby) return { ...base, reason: 'baby' };
+  if (villager.profession === 'nitwit')
+    return { ...base, reason: 'nitwit' };
+  if (villager.traded) return { ...base, reason: 'traded' };
+  if (villager.profession && villager.profession !== 'none'
+      && villager.profession !== SMOKER_PROFESSION)
+    return { ...base, reason: 'employed' };
+  if (opts.path === false) return { ...base, reason: 'no-path' };
+  villager.profession = SMOKER_PROFESSION;
+  villager.workstation = SMOKER_ID;
+  if (typeof VILLAGER_OFFERS !== 'undefined'
+      && Array.isArray(VILLAGER_OFFERS[SMOKER_PROFESSION]))
+    villager.offers = VILLAGER_OFFERS[SMOKER_PROFESSION]
+      .map((o) => ({ uses: 0, demand: 0, ...o }));
+  state.claimedBy = villager.id ?? villager;
+  state.villager = villager;
+  return { ok: true, reason: 'claimed',
+    profession: SMOKER_PROFESSION, ...smokerView(state) };
+}
+export function smokerBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    unclaimed: false, lostProfession: false,
+    ...smokerView(state) };
+  const v = opts.villager ?? state.villager;
+  let lostProfession = false;
+  if (v && v.workstation === SMOKER_ID) {
+    v.workstation = null;
+    if (!v.traded && v.profession === SMOKER_PROFESSION) {
+      v.profession = 'none'; v.offers = [];
+      lostProfession = true;
+    }
+  }
+  const tool = String(opts.tool ?? 'hand');
+  const drops = [];
+  if (/(^|_)pickaxe$/.test(tool))
+    drops.push({ id: SMOKER_ID, count: 1 });
+  for (const slot of ['input', 'fuel', 'output'])
+    if (state[slot]) drops.push({ ...state[slot] });
+  const wasClaimed = state.claimedBy != null;
+  state.claimedBy = null; state.villager = null;
+  state.input = null; state.fuel = null; state.output = null;
+  state.burnLeft = 0; state.broken = true;
+  return { drops, tool, unclaimed: wasClaimed,
+    lostProfession, ...smokerView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

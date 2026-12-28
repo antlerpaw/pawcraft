@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.43.0');
+  assert.equal(PAWCRAFT_VERSION, '0.44.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.43.0');
+  assert.equal(PAWCRAFT_VERSION, '0.44.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3894,5 +3894,89 @@ test('0.43.0 blast furnace: claim refusals and break', () => {
   assert.equal(pro.profession, 'armorer');
   assert.equal(pro.workstation, null);
   assert.equal(blastFurnaceClaim(createBlastFurnace(), pro)
+    .reason, 'traded');
+});
+
+import { createSmoker, smokerUse, tickSmoker,
+  smokerClaim, smokerBreak, smokerTakeOutput,
+  smokerRecipeFor, smokerLight, SMOKER_RECIPES,
+  SMOKER_RECIPE, SMOKER_COOK_SECONDS, SMOKER_HARDNESS }
+  from './pawcraft.js';
+test('0.44.0 smoker: 2x food only, same fuel per item', () => {
+  const s = createSmoker();
+  assert.equal(SMOKER_HARDNESS, 3.5);
+  assert.equal(SMOKER_COOK_SECONDS, 5);
+  assert.deepEqual(SMOKER_RECIPE, { log: 4, furnace: 1 });
+  assert.equal(SMOKER_RECIPES.length, 9);
+  assert.equal(smokerRecipeFor('beef').output.id, 'cooked_beef');
+  assert.equal(smokerRecipeFor('kelp').output.id, 'dried_kelp');
+  assert.equal(smokerRecipeFor('kelp').xp, 0.1);
+  assert.equal(smokerRecipeFor('raw_iron'), null);
+  // Use slots input and fuel, refuses ore and sand untouched.
+  let r = smokerUse(s, { id: 'beef', count: 8 });
+  assert.equal(r.slot, 'input'); assert.equal(r.consumed, 8);
+  r = smokerUse(s, { id: 'coal', count: 1 });
+  assert.equal(r.slot, 'fuel'); assert.equal(r.consumed, 1);
+  r = smokerUse(s, { id: 'raw_iron', count: 1 });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'not-food');
+  assert.equal(r.consumed, 0);
+  assert.equal(smokerUse(s, 'sand').reason, 'not-food');
+  assert.equal(smokerUse(s).gui, 'smoker');
+  // One coal: 8 items in 40 s, lit light 13 while burning.
+  r = tickSmoker(s, 5);
+  assert.equal(r.smelted, 1); assert.equal(r.burning, true);
+  assert.equal(smokerLight(s), 13);
+  assert.deepEqual(s.output, { id: 'cooked_beef', count: 1 });
+  r = tickSmoker(s, 35);
+  assert.equal(r.smelted, 7); assert.equal(r.burning, false);
+  assert.equal(s.output.count, 8); assert.equal(s.input, null);
+  assert.equal(smokerLight(s), 0);
+  // Stored XP 8 x 0.35 = 2.8, floored on take, fraction stays.
+  const take = smokerTakeOutput(s);
+  assert.deepEqual(take.output, { id: 'cooked_beef', count: 8 });
+  assert.equal(take.xp, 2);
+  assert.ok(Math.abs(s.storedXp - 0.8) < 1e-9);
+});
+test('0.44.0 smoker: claim refusals and break', () => {
+  const s = createSmoker();
+  const baby = createVillager({ profession: 'none', baby: true });
+  assert.equal(smokerClaim(s, baby).reason, 'baby');
+  const nitwit = createVillager({ profession: 'nitwit' });
+  assert.equal(smokerClaim(s, nitwit).reason, 'nitwit');
+  const farmer = createVillager({ profession: 'farmer' });
+  assert.equal(smokerClaim(s, farmer).reason, 'employed');
+  const lost = createVillager({ profession: 'none' });
+  assert.equal(smokerClaim(s, lost,
+    { path: false }).reason, 'no-path');
+  assert.equal(smokerClaim(s, null).reason, 'no-villager');
+  assert.equal(smokerClaim(null, lost).reason, 'no-smoker');
+  const v = createVillager({ profession: 'none' });
+  const r = smokerClaim(s, v, { path: true });
+  assert.equal(r.ok, true); assert.equal(r.profession, 'butcher');
+  assert.equal(v.workstation, 'smoker');
+  assert.ok(v.offers.length > 0);
+  const w = createVillager({ profession: 'none' });
+  assert.equal(smokerClaim(s, w).reason, 'claimed');
+  // Hand break: no block drop, contents spill, job lost.
+  smokerUse(s, { id: 'porkchop', count: 2 });
+  smokerUse(s, { id: 'coal', count: 1 });
+  let br = smokerBreak(s, { tool: 'hand' });
+  assert.deepEqual(br.drops, [{ id: 'porkchop', count: 2 },
+    { id: 'coal', count: 1 }]);
+  assert.equal(br.unclaimed, true);
+  assert.equal(br.lostProfession, true);
+  assert.equal(v.profession, 'none'); assert.equal(v.workstation, null);
+  assert.equal(smokerUse(s, 'beef').reason, 'no-smoker');
+  assert.deepEqual(smokerBreak(s).drops, []);
+  // Pickaxe break drops itself; traded butcher keeps profession.
+  const s2 = createSmoker();
+  const pro = createVillager({ profession: 'none' });
+  smokerClaim(s2, pro); pro.traded = true;
+  br = smokerBreak(s2, { tool: 'stone_pickaxe' });
+  assert.deepEqual(br.drops, [{ id: 'smoker', count: 1 }]);
+  assert.equal(br.lostProfession, false);
+  assert.equal(pro.profession, 'butcher');
+  assert.equal(pro.workstation, null);
+  assert.equal(smokerClaim(createSmoker(), pro)
     .reason, 'traded');
 });
