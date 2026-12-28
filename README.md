@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.46.0, sponge use.
+  spongeAbsorb plus createSponge, spongeDry, spongeUse,
+  spongeBreak and the SPONGE constants (wiki Sponge page,
+  Java model): not craftable, wet sponges come from ocean
+  monuments and elder guardians, hardness and blast
+  resistance 0.6, a hoe is fastest but hand or any tool
+  drops it, wet drops wet_sponge. A dry sponge next to
+  water instantly absorbs connected source and flowing
+  water out to taxicab distance 7, at most 65 blocks,
+  nearest first, then turns wet, drips and absorbs no
+  more. Lava and waterlogged blocks are not absorbed and
+  water behind other blocks is unreachable; kelp and lily
+  pads in absorbed water drop as items, seagrass is
+  destroyed with no drop. Drying: smelt in a furnace
+  (200 ticks, 0.15 XP, a bucket in the fuel slot fills
+  with water, otherwise it evaporates) or place it in the
+  Nether, where it dries instantly; Overworld placement
+  stays wet. Right-click does nothing. Live demo on the
+  PawCraft page. Tests 169/169. Honest gaps: no world
+  water simulation wiring, ocean monument generation and
+  elder guardians not modelled, games do not place
+  sponges yet, vendored copies in Bedwars and Skyblock
+  still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.45.0, target block use.
   targetHit plus createTarget, tickTarget, targetUse,
   targetBreak, targetSignal, targetPowerForOffset,

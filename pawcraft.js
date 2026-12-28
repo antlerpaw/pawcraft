@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.45.0';
+export const PAWCRAFT_VERSION = '0.46.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4026,6 +4026,144 @@ export function targetBreak(state, opts = {}) {
   state.power = 0; state.ticksLeft = 0; state.broken = true;
   return { drops: [{ id: TARGET_ID, count: 1 }], tool,
     fastestTool: 'hoe', ...targetView(state) };
+}
+
+// Sponge use (wiki Sponge page, Java model): not craftable,
+// wet sponges come from ocean monuments and elder guardians.
+// Hardness and blast resistance 0.6, hoe fastest but hand or
+// any tool drops it (wet drops wet_sponge). Placed next to or
+// touched by water, a dry sponge instantly absorbs connected
+// source and flowing water out to taxicab distance 7, at
+// most 65 blocks, nearest first, then turns wet and absorbs
+// no more. It does not absorb lava or waterlogged blocks,
+// and water behind other blocks is unreachable. Kelp and
+// lily pads in absorbed water drop as items, seagrass is
+// destroyed with no drop. A wet sponge drips. Drying: smelt
+// in a furnace (200 ticks, 0.15 XP; a bucket in the fuel
+// slot fills with water, else it evaporates) or place it in
+// the Nether, where it dries instantly. Right-click use does
+// nothing and consumes nothing.
+export const SPONGE_ID = 'sponge';
+export const WET_SPONGE_ID = 'wet_sponge';
+export const SPONGE_HARDNESS = 0.6;
+export const SPONGE_BLAST_RESISTANCE = 0.6;
+export const SPONGE_RANGE = 7;
+export const SPONGE_MAX_ABSORB = 65;
+export const SPONGE_DRY_TICKS = 200;
+export const SPONGE_DRY_XP = 0.15;
+export const SPONGE_CRAFTABLE = false;
+const SPONGE_WATER = new Set(['water', 'flowing_water']);
+const SPONGE_PLANT_DROPS = { kelp: 'kelp',
+  lily_pad: 'lily_pad', seagrass: null };
+export function createSponge(opts = {}) {
+  const wet = !!opts.wet;
+  return { id: wet ? WET_SPONGE_ID : SPONGE_ID, wet,
+    broken: false, absorbedTotal: 0, uses: 0, drips: wet };
+}
+const spongeView = (state) => ({
+  id: state?.broken ? null
+    : (state?.wet ? WET_SPONGE_ID : SPONGE_ID),
+  wet: !!state?.wet, drips: !!state?.wet && !state?.broken,
+  broken: !!state?.broken,
+  absorbedTotal: state?.absorbedTotal ?? 0,
+  uses: state?.uses ?? 0 });
+export function spongeUse(state, item = null) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-sponge', gui: null, consumed: 0,
+    ...spongeView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  return { ok: true, reason: 'no-function', gui: null,
+    consumed: 0, ...spongeView(state) };
+}
+// Cells are { x, y, z, type, plant? } relative to the
+// sponge at 0,0,0. Breadth-first through connected water
+// only, so nearest water goes first and walls block it.
+export function spongeAbsorb(state, cells = []) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-sponge', absorbed: [], drops: [],
+    ...spongeView(state) };
+  if (state.wet) return { ok: false, reason: 'already-wet',
+    absorbed: [], drops: [], ...spongeView(state) };
+  const byKey = new Map();
+  for (const c of cells ?? []) {
+    if (!c) continue;
+    const x = Math.trunc(Number(c.x) || 0);
+    const y = Math.trunc(Number(c.y) || 0);
+    const z = Math.trunc(Number(c.z) || 0);
+    if (x === 0 && y === 0 && z === 0) continue;
+    byKey.set(x + ',' + y + ',' + z,
+      { x, y, z, type: String(c.type ?? 'water'),
+        plant: c.plant ?? null });
+  }
+  const absorbed = [], drops = [], seen = new Set();
+  let frontier = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],
+    [0,0,1],[0,0,-1]];
+  while (frontier.length
+      && absorbed.length < SPONGE_MAX_ABSORB) {
+    const next = [];
+    for (const [x, y, z] of frontier) {
+      if (absorbed.length >= SPONGE_MAX_ABSORB) break;
+      const key = x + ',' + y + ',' + z;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const cell = byKey.get(key);
+      if (!cell || !SPONGE_WATER.has(cell.type)) continue;
+      if (Math.abs(x) + Math.abs(y) + Math.abs(z)
+          > SPONGE_RANGE) continue;
+      absorbed.push(cell);
+      if (cell.plant in SPONGE_PLANT_DROPS
+          && SPONGE_PLANT_DROPS[cell.plant])
+        drops.push({ id: SPONGE_PLANT_DROPS[cell.plant],
+          count: 1 });
+      next.push([x+1,y,z],[x-1,y,z],[x,y+1,z],[x,y-1,z],
+        [x,y,z+1],[x,y,z-1]);
+    }
+    frontier = next;
+  }
+  if (!absorbed.length) return { ok: false,
+    reason: 'no-water', absorbed: [], drops: [],
+    ...spongeView(state) };
+  state.wet = true; state.id = WET_SPONGE_ID;
+  state.drips = true;
+  state.absorbedTotal = (state.absorbedTotal ?? 0)
+    + absorbed.length;
+  return { ok: true, reason: 'absorbed', absorbed, drops,
+    absorbedCount: absorbed.length, ...spongeView(state) };
+}
+// Dry a wet sponge: place it in the Nether (instant) or
+// smelt it (furnace; bucket in the fuel slot catches the
+// water). Placing it in the Overworld keeps it wet in Java.
+export function spongeDry(state, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-sponge', ...spongeView(state) };
+  if (!state.wet) return { ok: false, reason: 'already-dry',
+    ...spongeView(state) };
+  const via = String(opts.via ?? 'place');
+  if (via === 'furnace') {
+    state.wet = false; state.id = SPONGE_ID;
+    state.drips = false;
+    return { ok: true, reason: 'smelted',
+      output: { id: SPONGE_ID, count: 1 },
+      ticks: SPONGE_DRY_TICKS, xp: SPONGE_DRY_XP,
+      fuelSlotOutput: opts.fuelSlot === 'bucket'
+        ? { id: 'water_bucket', count: 1 } : null,
+      ...spongeView(state) };
+  }
+  if (String(opts.dimension ?? 'overworld') !== 'nether')
+    return { ok: false, reason: 'stays-wet',
+      ...spongeView(state) };
+  state.wet = false; state.id = SPONGE_ID; state.drips = false;
+  return { ok: true, reason: 'nether-dried', ticks: 0,
+    steam: true, ...spongeView(state) };
+}
+export function spongeBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...spongeView(state) };
+  const tool = String(opts.tool ?? 'hand');
+  const dropId = state.wet ? WET_SPONGE_ID : SPONGE_ID;
+  state.broken = true; state.drips = false;
+  return { drops: [{ id: dropId, count: 1 }], tool,
+    fastestTool: 'hoe', ...spongeView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

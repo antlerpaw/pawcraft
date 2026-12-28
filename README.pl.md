@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.46.0, użycie gąbki (sponge).
+  spongeAbsorb oraz createSponge, spongeDry, spongeUse,
+  spongeBreak i stałe SPONGE (wiki Sponge, model Java):
+  niecraftowalna, mokre gąbki z ocean monument i elder
+  guardian, hardness i blast resistance 0.6, motyka
+  najszybsza, ale ręka też dropi, mokra dropi wet_sponge.
+  Sucha gąbka przy wodzie od razu wchłania połączoną wodę
+  source i flowing do taxicab 7, max 65 bloków, najpierw
+  najbliższe, potem robi się mokra, kapie i więcej nie
+  wchłania. Lawa i waterlogged nie są wchłaniane, woda za
+  innymi blokami nieosiągalna; kelp i lily pad dropią,
+  seagrass znika bez dropu. Suszenie: przetopienie w
+  furnace (200 ticków, 0.15 XP, wiadro w fuel slot
+  napełnia się wodą, inaczej paruje) albo postawienie w
+  Netherze, gdzie schnie od razu; w Overworld zostaje
+  mokra. Prawy klik nic nie robi. Demo na żywo na stronie
+  PawCraft. Testy 169/169. Uczciwe braki: brak wpięcia w
+  symulację wody świata, ocean monument i elder guardian
+  niemodelowane, gry jeszcze nie stawiają gąbek, kopie w
+  Bedwars i Skyblock czekają na sync, pełne 1:1
+  nieclaimowane.
+
 - 2026-12-28: PawCraft 0.45.0, użycie tarczy (target).
   targetHit oraz createTarget, tickTarget, targetUse,
   targetBreak, targetSignal, targetPowerForOffset,

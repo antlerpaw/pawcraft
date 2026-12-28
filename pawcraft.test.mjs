@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.45.0');
+  assert.equal(PAWCRAFT_VERSION, '0.46.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.45.0');
+  assert.equal(PAWCRAFT_VERSION, '0.46.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4041,4 +4041,84 @@ test('0.45.0 target: snowball 8 ticks, rehit restarts, break', () => {
   assert.equal(targetUse(t).reason, 'no-target');
   assert.deepEqual(targetBreak(t).drops, []);
   assert.equal(targetSignal(null), 0);
+});
+
+import { createSponge, spongeAbsorb, spongeDry, spongeUse,
+  spongeBreak, SPONGE_HARDNESS, SPONGE_RANGE,
+  SPONGE_MAX_ABSORB, SPONGE_DRY_XP, SPONGE_CRAFTABLE }
+  from './pawcraft.js';
+const waterLine = (n) => Array.from({ length: n },
+  (_, i) => ({ x: i + 1, y: 0, z: 0, type: 'water' }));
+test('0.46.0 sponge: absorbs connected water to taxicab 7', () => {
+  const s = createSponge();
+  assert.equal(SPONGE_HARDNESS, 0.6);
+  assert.equal(SPONGE_RANGE, 7);
+  assert.equal(SPONGE_MAX_ABSORB, 65);
+  assert.equal(SPONGE_CRAFTABLE, false);
+  assert.equal(spongeUse(s, 'bucket').reason, 'no-function');
+  assert.equal(spongeUse(s).consumed, 0);
+  // No touching water: stays dry. Lava is not absorbed.
+  let r = spongeAbsorb(s, [{ x: 3, y: 0, z: 0 }]);
+  assert.equal(r.reason, 'no-water'); assert.equal(s.wet, false);
+  r = spongeAbsorb(s, [{ x: 1, y: 0, z: 0, type: 'lava' }]);
+  assert.equal(r.reason, 'no-water'); assert.equal(s.wet, false);
+  // Line of 10: only taxicab distance 7 and under goes.
+  r = spongeAbsorb(s, waterLine(10));
+  assert.equal(r.ok, true); assert.equal(r.absorbedCount, 7);
+  assert.equal(s.wet, true); assert.equal(r.id, 'wet_sponge');
+  assert.equal(r.drips, true);
+  // Wet absorbs no more.
+  r = spongeAbsorb(s, waterLine(3));
+  assert.equal(r.reason, 'already-wet');
+  assert.equal(r.absorbed.length, 0);
+});
+test('0.46.0 sponge: 65 cap, plants, drying, break', () => {
+  // Big connected pool: capped at 65, nearest first.
+  const pool = [];
+  for (let x = -7; x <= 7; x++)
+    for (let y = -7; y <= 7; y++)
+      for (let z = -7; z <= 7; z++)
+        if (x || y || z) pool.push({ x, y, z, type: 'water' });
+  const s = createSponge();
+  let r = spongeAbsorb(s, pool);
+  assert.equal(r.absorbedCount, 65);
+  assert.ok(r.absorbed.every((c) =>
+    Math.abs(c.x) + Math.abs(c.y) + Math.abs(c.z) <= 7));
+  // Overworld placement stays wet; Nether dries instantly.
+  assert.equal(spongeDry(s, { dimension: 'overworld' })
+    .reason, 'stays-wet');
+  r = spongeDry(s, { dimension: 'nether' });
+  assert.equal(r.ok, true); assert.equal(r.ticks, 0);
+  assert.equal(s.wet, false);
+  assert.equal(spongeDry(s, { dimension: 'nether' })
+    .reason, 'already-dry');
+  // Kelp and lily pad drop, seagrass does not; flowing
+  // water counts, waterlogged blocks block the chain.
+  const s2 = createSponge({ wet: true });
+  assert.equal(s2.id, 'wet_sponge');
+  r = spongeDry(s2, { via: 'furnace', fuelSlot: 'bucket' });
+  assert.equal(r.xp, SPONGE_DRY_XP);
+  assert.deepEqual(r.fuelSlotOutput,
+    { id: 'water_bucket', count: 1 });
+  assert.deepEqual(r.output, { id: 'sponge', count: 1 });
+  r = spongeAbsorb(s2, [
+    { x: 1, y: 0, z: 0, type: 'flowing_water', plant: 'kelp' },
+    { x: 2, y: 0, z: 0, type: 'water', plant: 'seagrass' },
+    { x: 3, y: 0, z: 0, type: 'water', plant: 'lily_pad' },
+    { x: 0, y: 1, z: 0, type: 'waterlogged_slab' },
+    { x: 0, y: 2, z: 0, type: 'water' }]);
+  assert.equal(r.absorbedCount, 3);
+  assert.deepEqual(r.drops.map((d) => d.id),
+    ['kelp', 'lily_pad']);
+  // Wet break drops wet_sponge; hoe fastest, hand works.
+  const br = spongeBreak(s2, { tool: 'hand' });
+  assert.deepEqual(br.drops, [{ id: 'wet_sponge', count: 1 }]);
+  assert.equal(br.fastestTool, 'hoe');
+  assert.equal(spongeAbsorb(s2, waterLine(1)).reason,
+    'no-sponge');
+  assert.deepEqual(spongeBreak(s2).drops, []);
+  // Furnace without a bucket: water evaporates.
+  const s3 = createSponge({ wet: true });
+  assert.equal(spongeDry(s3, { via: 'furnace' })
+    .fuelSlotOutput, null);
 });
