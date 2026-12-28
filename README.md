@@ -19,6 +19,32 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.50.0, cake use.
+  cakeUse plus createCake, cakeBreak, cakeSignal,
+  cakeBlockId, isCandle, CANDLES and the CAKE constants
+  (wiki Cake page, Java model): crafted from 3 milk
+  buckets, 2 sugar, 1 egg and 3 wheat, hardness and
+  blast resistance 0.5, any tool or hand, Java stack 1,
+  7/8 wide and 1/2 high, placed on a solid block. Seven
+  slices, each use eats one from the west with no
+  animation, one per tick, restoring 2 hunger and 0.4
+  saturation, 14 and 2.8 for the whole cake, saturation
+  capped by the hunger bar; full hunger refuses unless
+  creative. A comparator reads 14 whole, minus 2 per
+  slice. Once placed it cannot be recollected, even
+  with Silk Touch: breaking, a piston or losing support
+  drops nothing. A candle of any of the 17 kinds on an
+  uneaten cake makes a candle cake; flint and steel, a
+  fire charge or a flaming projectile lights it at light
+  3, using the lit candle itself puts it out, eating a
+  slice drops the candle, and candle cakes always drop
+  their candle when broken. It destroys falling blocks
+  like a torch. Live demo on the PawCraft page. Tests
+  177/177. Honest gaps: world placement, piston, support
+  and falling block wiring not wired, games do not place
+  cakes yet, vendored copies in Bedwars and Skyblock
+  still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.49.0, flower pot use.
   flowerPotUse plus createFlowerPot, flowerPotBreak,
   flowerPotTick, flowerPotBlockId, isPottablePlant,

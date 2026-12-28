@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.49.0');
+  assert.equal(PAWCRAFT_VERSION, '0.50.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.49.0');
+  assert.equal(PAWCRAFT_VERSION, '0.50.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4385,4 +4385,95 @@ test('0.49.0 flower pot: eyeblossom, hoglin, break drops', () => {
   assert.deepEqual(r.drops, []); assert.equal(r.destroyed, true);
   assert.equal(flowerPotUse(p3, 'poppy').reason, 'no-pot');
   assert.deepEqual(flowerPotBreak(p3).drops, []);
+});
+
+import { createCake, cakeUse, cakeBreak, cakeSignal,
+  cakeBlockId, isCandle, CANDLES, CAKE_HARDNESS,
+  CAKE_BLAST_RESISTANCE, CAKE_SLICES, CAKE_STACK,
+  CAKE_HEIGHT, CAKE_LIT_LIGHT } from './pawcraft.js';
+test('0.50.0 cake: slices, hunger, comparator', () => {
+  assert.equal(CAKE_HARDNESS, 0.5);
+  assert.equal(CAKE_BLAST_RESISTANCE, 0.5);
+  assert.equal(CAKE_SLICES, 7); assert.equal(CAKE_STACK, 1);
+  assert.equal(CAKE_HEIGHT, 1 / 2);
+  const cake = createCake();
+  assert.equal(cakeSignal(cake), 14);
+  // Full hunger refuses, creative still eats.
+  let r = cakeUse(cake, null, { hunger: 20 });
+  assert.equal(r.ok, false); assert.equal(r.reason,
+    'full-hunger'); assert.equal(cake.bites, 0);
+  r = cakeUse(cake, null,
+    { hunger: 10, saturation: 1 });
+  assert.equal(r.reason, 'slice-eaten');
+  assert.equal(r.hunger, 12);
+  assert.equal(r.saturation, 1.4);
+  assert.equal(r.hungerRestored, 2);
+  assert.equal(r.saturationRestored, 0.4);
+  assert.equal(r.animationTicks, 0);
+  assert.equal(r.slicesLeft, 6); assert.equal(r.width, 6 / 8);
+  assert.equal(cakeSignal(cake), 12);
+  // Saturation never passes the hunger bar.
+  r = cakeUse(cake, null, { hunger: 19, saturation: 19 });
+  assert.equal(r.hunger, 20); assert.equal(r.saturation, 19.4);
+  // Eat the rest: signal 2 on the last slice, then gone.
+  const rest = createCake({ bites: 6 });
+  assert.equal(cakeSignal(rest), 2);
+  r = cakeUse(rest, null, { hunger: 0 });
+  assert.equal(r.slicesLeft, 0); assert.equal(r.signal, 0);
+  assert.equal(rest.broken, true);
+  assert.equal(cakeUse(rest).reason, 'no-cake');
+  const creative = createCake();
+  assert.equal(cakeUse(creative, null,
+    { hunger: 20, creative: true }).ok, true);
+});
+test('0.50.0 cake: candle, light, break drops', () => {
+  assert.equal(CANDLES.length, 17);
+  assert.equal(isCandle('red_candle'), true);
+  assert.equal(isCandle('torch'), false);
+  // Candle only on an uneaten cake.
+  const bitten = createCake({ bites: 1, candle: 'candle' });
+  assert.equal(bitten.candle, null);
+  assert.equal(cakeUse(bitten, 'candle').reason,
+    'candle-needs-uneaten');
+  const cake = createCake();
+  assert.equal(cakeUse(cake, 'flint_and_steel').reason,
+    'no-candle');
+  let r = cakeUse(cake, { id: 'red_candle', count: 3 });
+  assert.equal(r.reason, 'candle-added');
+  assert.equal(r.consumed, 1);
+  assert.equal(cakeBlockId(cake), 'red_candle_cake');
+  assert.equal(cakeUse(cake, 'candle').reason,
+    'already-candle');
+  r = cakeUse(cake, 'flint_and_steel');
+  assert.equal(r.reason, 'lit');
+  assert.equal(r.light, CAKE_LIT_LIGHT);
+  assert.equal(cakeUse(cake, 'fire_charge').reason,
+    'already-lit');
+  // Using the lit candle itself puts it out, no slice.
+  r = cakeUse(cake, null, { target: 'candle' });
+  assert.equal(r.reason, 'extinguished');
+  assert.equal(r.light, 0); assert.equal(cake.bites, 0);
+  cakeUse(cake, null, { flamingProjectile: true });
+  assert.equal(cake.lit, true);
+  // Eating drops the candle and takes a slice.
+  r = cakeUse(cake, null, { hunger: 5 });
+  assert.deepEqual(r.drops, [{ id: 'red_candle', count: 1 }]);
+  assert.equal(cake.candle, null); assert.equal(cake.bites, 1);
+  // Break, piston, support loss, Silk Touch: no cake back.
+  for (const opts of [{ tool: 'hand' }, { piston: true },
+      { supportLost: true }, { silkTouch: true }]) {
+    const c2 = createCake({ candle: 'candle' });
+    r = cakeBreak(c2, opts);
+    assert.deepEqual(r.drops, [{ id: 'candle', count: 1 }]);
+    assert.equal(r.recollected, false);
+    assert.equal(cakeBlockId(c2), null);
+  }
+  const plain = createCake();
+  assert.deepEqual(cakeBreak(plain, { piston: true }).drops,
+    []);
+  // Falling block breaks on it, cake stays.
+  const c3 = createCake();
+  r = cakeBreak(c3, { fallingBlock: 'sand' });
+  assert.deepEqual(r.drops, [{ id: 'sand', count: 1 }]);
+  assert.equal(c3.broken, false);
 });

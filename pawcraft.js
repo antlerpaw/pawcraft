@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.49.0';
+export const PAWCRAFT_VERSION = '0.50.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4587,6 +4587,157 @@ export function flowerPotBreak(state, opts = {}) {
     cause: opts.lava ? 'lava' : opts.piston ? 'piston'
       : opts.water ? 'water' : 'break',
     instantMine: true, ...flowerPotView(state) };
+}
+
+
+// Cake use (wiki Cake page, Java model): crafted from
+// 3 milk buckets, 2 sugar, 1 egg and 3 wheat, hardness
+// and blast resistance 0.5, any tool or hand, Java stack
+// 1, 7/8 wide and 1/2 high, placed on a solid block.
+// Seven slices, each use eats one from the west with no
+// animation (one per tick), restoring 2 hunger and 0.4
+// saturation, 14 and 2.8 for the whole cake; a full
+// hunger bar refuses unless creative. A comparator reads
+// 14 whole, minus 2 per slice. Once placed it cannot be
+// recollected, even with Silk Touch: breaking, a piston
+// or losing support drops nothing. A candle of any of
+// the 17 kinds on an uneaten cake makes a candle cake;
+// flint and steel, a fire charge or a flaming projectile
+// lights it (light 3), using the lit candle itself, not
+// the cake, puts it out. Eating a slice drops the candle
+// and candle cakes always drop their candle when broken.
+// It destroys falling blocks like a torch.
+export const CAKE_ID = 'cake';
+export const CAKE_HARDNESS = 0.5;
+export const CAKE_BLAST_RESISTANCE = 0.5;
+export const CAKE_SLICES = 7;
+export const CAKE_HUNGER_PER_SLICE = 2;
+export const CAKE_SATURATION_PER_SLICE = 0.4;
+export const CAKE_STACK = 1;
+export const CAKE_HEIGHT = 1 / 2;
+export const CAKE_LIT_LIGHT = 3;
+export const CANDLES = ['candle', 'white_candle',
+  'orange_candle', 'magenta_candle', 'light_blue_candle',
+  'yellow_candle', 'lime_candle', 'pink_candle',
+  'gray_candle', 'light_gray_candle', 'cyan_candle',
+  'purple_candle', 'blue_candle', 'brown_candle',
+  'green_candle', 'red_candle', 'black_candle'];
+export function isCandle(id) {
+  return CANDLES.includes(String(id?.id ?? id ?? '')
+    .toLowerCase());
+}
+const cakeCandle = (b) => {
+  const id = String(b?.id ?? b ?? '').toLowerCase();
+  return isCandle(id) ? id : null;
+};
+export function createCake(opts = {}) {
+  const bites = Math.max(0, Math.min(CAKE_SLICES - 1,
+    Math.floor(opts.bites ?? 0) || 0));
+  const candle = bites === 0 ? cakeCandle(opts.candle)
+    : null;
+  return { id: CAKE_ID, bites, candle,
+    lit: !!candle && !!opts.lit, broken: false, uses: 0 };
+}
+export function cakeBlockId(state) {
+  if (!state || state.broken) return null;
+  if (!state.candle) return CAKE_ID;
+  return state.candle === 'candle' ? 'candle_cake'
+    : state.candle.replace(/_candle$/, '_candle_cake');
+}
+export function cakeSignal(state) {
+  if (!state || state.broken) return 0;
+  return (CAKE_SLICES - state.bites) * 2;
+}
+const cakeView = (state) => ({
+  id: state?.broken ? null : CAKE_ID,
+  blockId: cakeBlockId(state),
+  bites: state?.bites ?? 0,
+  slicesLeft: state?.broken ? 0
+    : CAKE_SLICES - (state?.bites ?? 0),
+  width: state?.broken ? 0
+    : (CAKE_SLICES - (state?.bites ?? 0)) / 8,
+  candle: state?.candle ?? null, lit: !!state?.lit,
+  light: state?.lit ? CAKE_LIT_LIGHT : 0,
+  signal: cakeSignal(state),
+  broken: !!state?.broken, uses: state?.uses ?? 0 });
+// Right-click: candle on uneaten adds it, flint and
+// steel or fire charge lights it, use on the lit candle
+// extinguishes, otherwise eat one slice if hungry.
+export function cakeUse(state, item = null, opts = {}) {
+  const base = { gui: null, consumed: 0, drops: [] };
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-cake', ...base, ...cakeView(state) };
+  const held = String(item?.id ?? item ?? '').toLowerCase();
+  if (isCandle(held)) {
+    if (state.candle) return { ok: false,
+      reason: 'already-candle', ...base,
+      ...cakeView(state) };
+    if (state.bites > 0) return { ok: false,
+      reason: 'candle-needs-uneaten', ...base,
+      ...cakeView(state) };
+    state.candle = held; state.lit = false;
+    state.uses = (state.uses ?? 0) + 1;
+    return { ok: true, reason: 'candle-added', ...base,
+      consumed: 1, ...cakeView(state) };
+  }
+  if (held === 'flint_and_steel' || held === 'fire_charge'
+      || opts.flamingProjectile) {
+    if (!state.candle) return { ok: false,
+      reason: 'no-candle', ...base, ...cakeView(state) };
+    if (state.lit) return { ok: false,
+      reason: 'already-lit', ...base, ...cakeView(state) };
+    state.lit = true;
+    state.uses = (state.uses ?? 0) + 1;
+    return { ok: true, reason: 'lit', ...base,
+      ...cakeView(state) };
+  }
+  if (opts.target === 'candle') {
+    if (!state.candle || !state.lit) return { ok: false,
+      reason: 'not-lit', ...base, ...cakeView(state) };
+    state.lit = false;
+    state.uses = (state.uses ?? 0) + 1;
+    return { ok: true, reason: 'extinguished', ...base,
+      ...cakeView(state) };
+  }
+  const hunger = opts.hunger ?? 19;
+  if (hunger >= 20 && !opts.creative) return { ok: false,
+    reason: 'full-hunger', hungerRestored: 0,
+    saturationRestored: 0, ...base, ...cakeView(state) };
+  const drops = state.candle
+    ? [{ id: state.candle, count: 1 }] : [];
+  state.candle = null; state.lit = false;
+  state.bites += 1;
+  state.uses = (state.uses ?? 0) + 1;
+  const newHunger = Math.min(20,
+    hunger + CAKE_HUNGER_PER_SLICE);
+  const saturation = Math.min(newHunger,
+    (opts.saturation ?? 0) + CAKE_SATURATION_PER_SLICE);
+  if (state.bites >= CAKE_SLICES) state.broken = true;
+  return { ok: true, reason: 'slice-eaten',
+    hunger: newHunger, saturation,
+    hungerRestored: CAKE_HUNGER_PER_SLICE,
+    saturationRestored: CAKE_SATURATION_PER_SLICE,
+    animationTicks: 0, ...base, drops,
+    ...cakeView(state) };
+}
+// Break, piston and support loss drop only the candle,
+// never the cake, Silk Touch included. A falling block
+// landing on it breaks into a drop and the cake stays.
+export function cakeBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...cakeView(state) };
+  if (opts.fallingBlock) return { drops:
+    [{ id: String(opts.fallingBlock).toLowerCase(),
+      count: 1 }], fallingBlockBroke: true,
+    ...cakeView(state) };
+  const drops = state.candle
+    ? [{ id: state.candle, count: 1 }] : [];
+  state.broken = true; state.candle = null;
+  state.lit = false;
+  return { drops, recollected: false,
+    cause: opts.piston ? 'piston'
+      : opts.supportLost ? 'support-lost' : 'break',
+    ...cakeView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -23,6 +23,32 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.50.0, użycie cake.
+  cakeUse oraz createCake, cakeBreak, cakeSignal,
+  cakeBlockId, isCandle, CANDLES i stałe CAKE (wiki
+  Cake, model Java): craftowane z 3 milk bucket, 2
+  sugar, 1 egg i 3 wheat, hardness i blast resistance
+  0.5, każde narzędzie i ręka, w Javie stack 1, szerokie
+  na 7/8 i wysokie na 1/2 bloku, stawiane na solidnym
+  bloku. Siedem kawałków, każde użycie zjada jeden od
+  zachodu bez animacji, jeden na tick, przywraca 2
+  hunger i 0.4 saturation, całe 14 i 2.8, saturation nie
+  przekracza paska hunger; pełny hunger odmawia poza
+  creative. Comparator czyta 14 za całe, minus 2 za
+  kawałek. Po postawieniu nie da się go odzyskać, nawet
+  Silk Touch: rozbicie, piston i utrata podpory nie
+  dropią nic. Świeca każdego z 17 rodzajów na
+  nietkniętym cake robi candle cake; flint and steel,
+  fire charge i płonący pocisk zapalają ją na światło
+  3, użycie zapalonej świecy gasi ją, zjedzenie kawałka
+  dropi świecę, a candle cake zawsze dropi świecę przy
+  rozbiciu. Niszczy spadające bloki jak torch. Demo na
+  żywo na stronie PawCraft. Testy 177/177. Uczciwe
+  braki: stawianie w świecie, piston, podpora i
+  spadające bloki niewpięte, gry jeszcze nie stawiają
+  cake, kopie w Bedwars i Skyblock czekają na sync,
+  pełne 1:1 nieclaimowane.
+
 - 2026-12-28: PawCraft 0.49.0, użycie flower pot.
   flowerPotUse oraz createFlowerPot, flowerPotBreak,
   flowerPotTick, flowerPotBlockId, isPottablePlant,
