@@ -23,6 +23,34 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.52.0, użycie lodestone.
+  lodestoneUse oraz createLodestone, lodestoneBreak,
+  lodestoneSignal, lodestoneCompassPoint i stałe
+  LODESTONE (wiki Lodestone, model Java 1.21):
+  craftowany z 8 chiseled stone bricks wokół 1
+  netherite ingot (iron ingot dopiero od 1.21.5, nie w
+  tym modelu), hardness i blast resistance 3.5,
+  pickaxe wymagany do kopania i wtedy dropi siebie,
+  bez pickaxe nie dropi nic, stack 64, piston go nie
+  pcha ani nie ciągnie. Użycie zwykłego compass na nim
+  zmienia ten jeden compass w lodestone compass z
+  enchantment glint, wskazujący ten lodestone zamiast
+  world spawn, tak samo w Overworld, Nether i End;
+  już połączony lodestone compass przepina się na nowy
+  lodestone, recovery compass i każdy inny item
+  odmawiają bez zużycia, a dowolna liczba compass może
+  łączyć się z jednym lodestone. Igła działa tylko w
+  poziomie: gdy lodestone jest rozbity albo compass
+  jest w innym wymiarze niż jego lodestone, igła
+  kręci się losowo zamiast wskazywać. Brak sygnału
+  comparator, comparator czyta 0. Demo na żywo na
+  stronie PawCraft. Testy 181/181. Uczciwe braki:
+  pozycja i wymiar są danymi od wywołującego, brak
+  wpięcia w świat i piston, gry jeszcze nie stawiają
+  lodestone, kopie vendored w Bedwars i Skyblock
+  dalej czekają na sync, pełne 1:1 nie jest
+  deklarowane.
+
 - 2026-12-28: PawCraft 0.51.0, użycie daylight detector.
   daylightDetectorUse oraz createDaylightDetector,
   tickDaylightDetector, daylightDetectorBreak,

@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.52.0, lodestone use.
+  lodestoneUse plus createLodestone, lodestoneBreak,
+  lodestoneSignal, lodestoneCompassPoint and the
+  LODESTONE constants (wiki Lodestone page, Java 1.21
+  model): crafted from 8 chiseled stone bricks around 1
+  netherite ingot (iron ingot only from 1.21.5, not this
+  model), hardness and blast resistance 3.5, a pickaxe
+  is required to mine it and then it drops itself,
+  mined without a pickaxe it drops nothing, stacks to
+  64, pistons cannot push or pull it. Using a regular
+  compass on it turns that one compass into a lodestone
+  compass with an enchantment glint, pointing at this
+  lodestone instead of world spawn, in the Overworld,
+  the Nether and the End alike; an already linked
+  lodestone compass relinks to the new lodestone, a
+  recovery compass and every other item refuse with
+  nothing consumed, and any number of compasses can
+  link to one lodestone. The needle is horizontal only:
+  if the lodestone is broken, or the compass is in a
+  different dimension than its lodestone, it spins
+  randomly instead of pointing. No comparator output,
+  a comparator reads 0. Live demo on the PawCraft page.
+  Tests 181/181. Honest gaps: position and dimension
+  are caller inputs, no world or piston wiring, games
+  do not place lodestones yet, vendored copies in
+  Bedwars and Skyblock still need the sync, full 1:1
+  not claimed.
+
 - 2026-12-28: PawCraft 0.51.0, daylight detector use.
   daylightDetectorUse plus createDaylightDetector,
   tickDaylightDetector, daylightDetectorBreak,

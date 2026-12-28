@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.51.0';
+export const PAWCRAFT_VERSION = '0.52.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -4883,6 +4883,120 @@ export function daylightDetectorBreak(state, opts = {}) {
   state.broken = true; state.power = 0;
   return { drops: [{ id: DAYLIGHT_DETECTOR_ID, count: 1 }],
     cause: 'break', ...daylightDetectorView(state) };
+}
+
+// Lodestone use (wiki Lodestone page, Java 1.21 model):
+// crafted from 8 chiseled stone bricks around 1 netherite
+// ingot (iron ingot only from 1.21.5, not this model),
+// hardness and blast resistance 3.5, a pickaxe is required
+// to mine it and then it drops itself, mined without a
+// pickaxe it is slower and drops nothing, stacks to 64,
+// pistons cannot push it or pull it with sticky pistons.
+// Using a regular compass on it turns that one compass
+// into a lodestone compass with an enchantment glint,
+// pointing at this lodestone instead of world spawn, in
+// the Overworld, the Nether and the End alike; using an
+// already linked lodestone compass on another lodestone
+// relinks it. A recovery compass and every other item
+// refuse and nothing is consumed. Any number of compasses
+// can link to one lodestone. The needle is horizontal
+// only. If the lodestone is broken, or the compass is in
+// a different dimension than its lodestone, the needle
+// spins randomly instead of pointing. No comparator
+// output: a comparator reads 0.
+export const LODESTONE_ID = 'lodestone';
+export const LODESTONE_HARDNESS = 3.5;
+export const LODESTONE_BLAST_RESISTANCE = 3.5;
+export const LODESTONE_STACK = 64;
+export const LODESTONE_DIMENSIONS = ['overworld', 'nether',
+  'the_end'];
+const lodestoneDim = (d) => {
+  const s = String(d ?? 'overworld').toLowerCase();
+  if (s === 'the_nether') return 'nether';
+  if (s === 'end') return 'the_end';
+  return LODESTONE_DIMENSIONS.includes(s) ? s : 'overworld';
+};
+const lodestonePos = (o = {}) => ({
+  x: Math.floor(o.x ?? 0) || 0,
+  y: Math.floor(o.y ?? 64) || 0,
+  z: Math.floor(o.z ?? 0) || 0,
+  dimension: lodestoneDim(o.dimension) });
+export function createLodestone(opts = {}) {
+  return { id: LODESTONE_ID, ...lodestonePos(opts),
+    broken: false, uses: 0, linked: 0 };
+}
+export function lodestoneSignal(state) { return 0; }
+const lodestoneView = (state) => ({
+  id: state?.broken ? null : LODESTONE_ID,
+  x: state?.x ?? null, y: state?.y ?? null,
+  z: state?.z ?? null,
+  dimension: state?.dimension ?? null,
+  signal: lodestoneSignal(state),
+  broken: !!state?.broken, uses: state?.uses ?? 0,
+  linked: state?.linked ?? 0 });
+// Right-click with a compass: one compass links, rest stays.
+export function lodestoneUse(state, item = null) {
+  const fail = (reason) => ({ ok: false, reason,
+    consumed: { item: 0 }, output: null,
+    ...lodestoneView(state) });
+  if (!state || state.broken) return fail('no-lodestone');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-compass');
+  if ((item?.count ?? 1) < 1) return fail('empty-slot');
+  if (id === 'recovery_compass')
+    return fail('recovery-compass');
+  if (id !== 'compass' && id !== 'lodestone_compass')
+    return fail('not-compass');
+  state.uses = (state.uses ?? 0) + 1;
+  state.linked = (state.linked ?? 0) + 1;
+  const output = { id: 'lodestone_compass', count: 1,
+    glint: true, lodestone: lodestonePos(state) };
+  return { ok: true,
+    reason: id === 'compass' ? 'linked' : 'relinked',
+    consumed: { item: 1 },
+    remaining: Math.max(0, (item?.count ?? 1) - 1),
+    output, ...lodestoneView(state) };
+}
+// Where a lodestone compass needle goes for a holder.
+// opts: holder pos plus dimension, and lodestone state or
+// exists flag; a broken or absent lodestone spins.
+export function lodestoneCompassPoint(compass, opts = {}) {
+  const target = compass?.lodestone
+    ?? compass?.output?.lodestone ?? null;
+  if (!target) return { pointing: false, spinning: false,
+    reason: 'not-linked', target: null, angle: null };
+  const dim = lodestoneDim(opts.dimension);
+  if (dim !== lodestoneDim(target.dimension))
+    return { pointing: false, spinning: true,
+      reason: 'different-dimension',
+      target: lodestonePos(target), angle: null };
+  const exists = opts.state ? !opts.state.broken
+    : opts.exists !== false;
+  if (!exists) return { pointing: false, spinning: true,
+    reason: 'lodestone-broken',
+    target: lodestonePos(target), angle: null };
+  const dx = target.x - (opts.x ?? 0);
+  const dz = target.z - (opts.z ?? 0);
+  return { pointing: true, spinning: false,
+    reason: 'pointing', target: lodestonePos(target),
+    distance: Math.hypot(dx, dz),
+    angle: Math.atan2(dz, dx) };
+}
+// Break: pickaxe drops it, anything else drops nothing,
+// piston cannot move it at all.
+export function lodestoneBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...lodestoneView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...lodestoneView(state) };
+  const tool = String(opts.tool ?? '').toLowerCase();
+  const pickaxe = tool === 'pickaxe'
+    || tool.endsWith('_pickaxe');
+  state.broken = true;
+  return { drops: pickaxe
+      ? [{ id: LODESTONE_ID, count: 1 }] : [],
+    cause: pickaxe ? 'break' : 'no-pickaxe',
+    ...lodestoneView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

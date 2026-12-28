@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.51.0');
+  assert.equal(PAWCRAFT_VERSION, '0.52.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.51.0');
+  assert.equal(PAWCRAFT_VERSION, '0.52.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -4555,4 +4555,82 @@ test('0.51.0 daylight detector: inverted, tick, break', () => {
     [{ id: 'daylight_detector', count: 1 }]);
   assert.equal(daylightDetectorUse(d).reason, 'no-detector');
   assert.deepEqual(daylightDetectorBreak(d).drops, []);
+});
+
+import { createLodestone, lodestoneUse, lodestoneBreak,
+  lodestoneSignal, lodestoneCompassPoint, LODESTONE_HARDNESS,
+  LODESTONE_BLAST_RESISTANCE, LODESTONE_STACK }
+  from './pawcraft.js';
+test('0.52.0 lodestone: compass link and relink', () => {
+  assert.equal(LODESTONE_HARDNESS, 3.5);
+  assert.equal(LODESTONE_BLAST_RESISTANCE, 3.5);
+  assert.equal(LODESTONE_STACK, 64);
+  const l = createLodestone({ x: 10, y: 70, z: -4,
+    dimension: 'nether' });
+  assert.equal(lodestoneSignal(l), 0);
+  // One compass of a stack links, the rest stays.
+  let r = lodestoneUse(l, { id: 'compass', count: 3 });
+  assert.equal(r.ok, true); assert.equal(r.reason, 'linked');
+  assert.deepEqual(r.consumed, { item: 1 });
+  assert.equal(r.remaining, 2);
+  assert.equal(r.output.id, 'lodestone_compass');
+  assert.equal(r.output.glint, true);
+  assert.deepEqual(r.output.lodestone,
+    { x: 10, y: 70, z: -4, dimension: 'nether' });
+  // Any number of compasses link to one lodestone.
+  assert.equal(lodestoneUse(l, 'compass').ok, true);
+  assert.equal(l.linked, 2);
+  // Relink an already linked compass to another lodestone.
+  const l2 = createLodestone({ x: 0, y: 64, z: 0 });
+  r = lodestoneUse(l2, r.output);
+  assert.equal(r.reason, 'relinked');
+  assert.deepEqual(r.output.lodestone,
+    { x: 0, y: 64, z: 0, dimension: 'overworld' });
+  // Recovery compass, other items and empty hand refuse.
+  for (const [item, reason] of [
+      ['recovery_compass', 'recovery-compass'],
+      ['stick', 'not-compass'], [null, 'no-compass'],
+      [{ id: 'compass', count: 0 }, 'empty-slot']]) {
+    const f = lodestoneUse(l, item);
+    assert.equal(f.ok, false); assert.equal(f.reason, reason);
+    assert.deepEqual(f.consumed, { item: 0 });
+  }
+  assert.equal(lodestoneUse(null, 'compass').reason,
+    'no-lodestone');
+});
+test('0.52.0 lodestone: needle spin, break rules', () => {
+  const l = createLodestone({ x: 3, y: 64, z: 4,
+    dimension: 'the_end' });
+  const c = lodestoneUse(l, 'compass').output;
+  // Same dimension points, horizontal distance and angle.
+  let p = lodestoneCompassPoint(c,
+    { x: 0, z: 0, dimension: 'end', state: l });
+  assert.equal(p.pointing, true); assert.equal(p.spinning,
+    false); assert.equal(p.distance, 5);
+  assert.ok(Math.abs(p.angle - Math.atan2(4, 3)) < 1e-9);
+  // Different dimension spins, broken lodestone spins.
+  p = lodestoneCompassPoint(c,
+    { x: 0, z: 0, dimension: 'overworld', state: l });
+  assert.equal(p.spinning, true);
+  assert.equal(p.reason, 'different-dimension');
+  // Piston cannot move it, hand break drops nothing.
+  let r = lodestoneBreak(l, { piston: true });
+  assert.deepEqual(r.drops, []); assert.equal(l.broken, false);
+  r = lodestoneBreak(l, { tool: 'hand' });
+  assert.deepEqual(r.drops, []); assert.equal(r.cause,
+    'no-pickaxe'); assert.equal(l.broken, true);
+  p = lodestoneCompassPoint(c,
+    { x: 0, z: 0, dimension: 'the_end', state: l });
+  assert.equal(p.spinning, true);
+  assert.equal(p.reason, 'lodestone-broken');
+  assert.equal(lodestoneUse(l, 'compass').reason,
+    'no-lodestone');
+  assert.deepEqual(lodestoneBreak(l).drops, []);
+  // Pickaxe drops the lodestone itself.
+  const l2 = createLodestone();
+  r = lodestoneBreak(l2, { tool: 'wooden_pickaxe' });
+  assert.deepEqual(r.drops, [{ id: 'lodestone', count: 1 }]);
+  // Plain compass has no lodestone target.
+  assert.equal(lodestoneCompassPoint({ id: 'compass' })
+    .reason, 'not-linked');
 });
