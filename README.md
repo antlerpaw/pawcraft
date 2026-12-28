@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.64.0, redstone comparator use.
+  comparatorPower plus createComparator,
+  tickComparator, comparatorBreak, comparatorUse,
+  comparatorSignal, comparatorOutputFor and the
+  COMPARATOR constants (wiki Redstone Comparator
+  page, Java model): crafted from 3 redstone
+  torches, 1 nether quartz and 3 stone, hardness 0,
+  blast resistance 0, a pickaxe mines it and it
+  drops itself, stacks to 64, faces one of
+  4 horizontal directions and needs a solid block
+  below for support. Caller-input model: the rear
+  signal (or a container signal from behind) and
+  the side signals, the stronger side wins.
+  Compare mode emits the rear strength when rear is
+  at least the side, else 0; subtract mode emits
+  rear minus side floored at 0; right-click toggles
+  the mode. Only the front emits and strength is
+  preserved, never refreshed to 15. Output changes
+  wait 1 redstone tick (2 game ticks). Fragile:
+  a piston push or pull drops it instead of moving
+  it, and losing the support below drops it too,
+  breaking drops itself. Live demo on the PawCraft
+  page. Tests 195/195. Honest gaps: redstone
+  wiring, world placement, reading a container
+  itself and games placing comparators are not
+  modeled here, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not
+  claimed.
 - 2026-12-28: PawCraft 0.63.0, redstone repeater use.
   repeaterPower plus createRepeater, tickRepeater,
   repeaterBreak, repeaterUse, repeaterSignal and

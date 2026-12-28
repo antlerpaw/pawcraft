@@ -23,6 +23,34 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.64.0, użycie redstone comparator.
+  comparatorPower oraz createComparator,
+  tickComparator, comparatorBreak, comparatorUse,
+  comparatorSignal, comparatorOutputFor i stałe
+  COMPARATOR (wiki Redstone Comparator, model
+  Java): craftowany z 3 redstone torch, 1 nether
+  quartz i 3 stone, hardness 0, blast resistance 0,
+  pickaxe kopie go i dropi siebie, stack 64,
+  patrzy w jeden z 4 poziomych kierunków i
+  potrzebuje solidnego bloku pod sobą jako
+  supportu. Model z wejściem wywołującego: sygnał
+  z tyłu (albo sygnał kontenera z tyłu) i sygnały
+  z boków, silniejszy bok wygrywa. Tryb compare
+  emituje siłę tyłu gdy tył jest co najmniej jak
+  bok, inaczej 0; tryb subtract emituje tył minus
+  bok z podłogą 0; prawy klik przełącza tryb.
+  Emituje tylko przód, a siła jest zachowana,
+  nigdy odświeżana do 15. Zmiany wyjścia czekają
+  1 redstone tick (2 game ticki). Kruchy: piston
+  push albo pull dropi go zamiast ruszać, a utrata
+  supportu pod spodem też go dropi, zniszczenie
+  dropi siebie. Demo na stronie PawCraft. Testy
+  195/195. Uczciwe braki: okablowanie redstone,
+  stawianie w świecie, samo czytanie kontenera i
+  gry stawiające comparatory nie są tu modelowane,
+  vendored kopie w Bedwars i Skyblock nadal
+  wymagają synchronizacji, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-28: PawCraft 0.63.0, użycie redstone repeater.
   repeaterPower oraz createRepeater, tickRepeater,
   repeaterBreak, repeaterUse, repeaterSignal i stałe

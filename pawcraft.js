@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.63.0';
+export const PAWCRAFT_VERSION = '0.64.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -6946,6 +6946,192 @@ export function repeaterBreak(state, opts = {}) {
     return repeaterDrop(state, 'support-loss');
   }
   return repeaterDrop(state, 'break');
+}
+
+
+// Redstone comparator use (wiki Redstone Comparator
+// page, Java model): crafted from 3 redstone torches,
+// 1 nether quartz and 3 stone, hardness 0, blast
+// resistance 0, a pickaxe mines it and it drops itself,
+// stack 64, faces one of 4 horizontal directions and
+// needs a solid block below for support. Caller-input
+// model like the repeater: the caller reports the rear
+// signal (opts.signal / rearSignal, or containerSignal
+// for a container behind it, read with the container
+// comparator values above) and the side signals
+// (opts.sideSignal, or leftSignal / rightSignal, the
+// stronger side wins). Compare mode (front torch off,
+// the default): the front emits the rear strength when
+// rear >= side, else 0. Subtract mode (front torch on,
+// right-click comparatorUse toggles): the front emits
+// rear - side, floored at 0. Only the front ever emits,
+// strength is preserved, never refreshed to 15. Output
+// changes wait 1 redstone tick (2 game ticks). Fragile:
+// a piston push or pull drops it instead of moving it,
+// and losing the support below drops it too. Not
+// modeled: redstone wiring, world placement, reading a
+// container itself and games placing comparators are
+// caller inputs.
+export const COMPARATOR_ID = 'comparator';
+export const COMPARATOR_HARDNESS = 0;
+export const COMPARATOR_BLAST_RESISTANCE = 0;
+export const COMPARATOR_STACK = 64;
+export const COMPARATOR_DELAY_TICKS = 2;
+export const COMPARATOR_MODES = ['compare', 'subtract'];
+export const COMPARATOR_FACINGS = ['north', 'south',
+  'east', 'west'];
+const comparatorClamp = (v) => Math.max(0, Math.min(15,
+  Math.floor(v ?? 0) || 0));
+export function comparatorOutputFor(rear, side, mode) {
+  const r = comparatorClamp(rear);
+  const s = comparatorClamp(side);
+  return mode === 'subtract'
+    ? Math.max(0, r - s) : (r >= s ? r : 0);
+}
+export function createComparator(opts = {}) {
+  const rear = comparatorClamp(opts.rearSignal
+    ?? opts.containerSignal ?? opts.signal ?? 0);
+  const left = comparatorClamp(opts.leftSignal
+    ?? opts.sideSignal ?? 0);
+  const right = comparatorClamp(opts.rightSignal
+    ?? opts.sideSignal ?? 0);
+  const mode = COMPARATOR_MODES.includes(opts.mode)
+    ? opts.mode : 'compare';
+  const output = comparatorClamp(opts.output ?? 0);
+  const state = { id: COMPARATOR_ID,
+    facing: COMPARATOR_FACINGS.includes(opts.facing)
+      ? opts.facing : 'east',
+    mode, rear, left, right, output,
+    support: opts.support !== false,
+    broken: false, ticks: 0, pending: [] };
+  const target = comparatorOutputFor(rear,
+    Math.max(left, right), mode);
+  if (target !== output)
+    state.pending.push({ to: target,
+      at: COMPARATOR_DELAY_TICKS });
+  return state;
+}
+export function comparatorSignal(state, opts = {}) {
+  if (!state || state.broken) return 0;
+  const dir = opts.direction || opts.facing
+    || opts.side;
+  if (dir && dir !== state.facing) return 0;
+  return comparatorClamp(state.output);
+}
+const comparatorView = (state) => ({
+  id: state?.broken ? null : COMPARATOR_ID,
+  facing: state?.facing || 'east',
+  mode: state?.mode || 'compare',
+  rear: state?.broken ? 0 : comparatorClamp(state?.rear),
+  side: state?.broken ? 0 : Math.max(
+    comparatorClamp(state?.left),
+    comparatorClamp(state?.right)),
+  output: comparatorSignal(state),
+  powered: comparatorSignal(state) > 0,
+  pending: (state?.pending || []).length,
+  nextIn: state?.pending?.length
+    ? Math.min(...state.pending.map((e) => e.at))
+      - (state.ticks || 0) : null,
+  support: state?.support !== false,
+  broken: !!state?.broken });
+function comparatorDrop(state, cause) {
+  state.broken = true;
+  state.output = 0;
+  state.pending = [];
+  return { drops: [{ id: COMPARATOR_ID, count: 1 }],
+    cause, ...comparatorView(state) };
+}
+function comparatorSchedule(state) {
+  const target = comparatorOutputFor(state.rear,
+    Math.max(state.left, state.right), state.mode);
+  state.pending = target === state.output ? []
+    : [{ to: target,
+        at: state.ticks + COMPARATOR_DELAY_TICKS }];
+  return target;
+}
+// Report rear and side signals (0 to 15 each, clamped).
+// Unreported inputs keep their last value, so a caller
+// can update one side at a time. opts.support false
+// drops the comparator.
+export function comparatorPower(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...comparatorView(state) });
+  if (!state || state.broken)
+    return fail('no-comparator');
+  if (opts.support === false) {
+    state.support = false;
+    return { ok: false, reason: 'support-loss',
+      observerUpdate: true,
+      ...comparatorDrop(state, 'support-loss') };
+  }
+  if ('signal' in opts || 'rearSignal' in opts
+      || 'containerSignal' in opts)
+    state.rear = comparatorClamp(opts.rearSignal
+      ?? opts.containerSignal ?? opts.signal);
+  if ('sideSignal' in opts) {
+    state.left = comparatorClamp(opts.sideSignal);
+    state.right = comparatorClamp(opts.sideSignal);
+  }
+  if ('leftSignal' in opts)
+    state.left = comparatorClamp(opts.leftSignal);
+  if ('rightSignal' in opts)
+    state.right = comparatorClamp(opts.rightSignal);
+  const target = comparatorSchedule(state);
+  return { ok: true,
+    reason: state.pending.length ? 'pending'
+      : state.output > 0 ? 'on' : 'off',
+    target, observerUpdate: false,
+    ...comparatorView(state) };
+}
+// Right-click: toggle compare / subtract mode. The new
+// output still waits the 1 redstone tick delay.
+export function comparatorUse(state) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-comparator',
+      observerUpdate: false, ...comparatorView(state) };
+  state.mode = state.mode === 'compare'
+    ? 'subtract' : 'compare';
+  const target = comparatorSchedule(state);
+  return { ok: true, reason: state.mode, target,
+    observerUpdate: true, ...comparatorView(state) };
+}
+// Advance game ticks, applying the scheduled output
+// change once the 2 tick delay has passed.
+export function tickComparator(state, ticks = 1) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-comparator',
+      observerUpdate: false, ...comparatorView(state) };
+  let left = Math.max(0, Math.floor(ticks));
+  let observerUpdate = false;
+  while (left-- > 0) {
+    state.ticks = (state.ticks || 0) + 1;
+    const due = state.pending
+      .filter((e) => e.at <= state.ticks);
+    state.pending = state.pending
+      .filter((e) => e.at > state.ticks);
+    for (const e of due) {
+      if (e.to !== state.output) {
+        state.output = e.to;
+        observerUpdate = true;
+      }
+    }
+  }
+  return { ok: true,
+    reason: state.pending.length ? 'pending'
+      : state.output > 0 ? 'on' : 'off',
+    ticks: state.ticks, observerUpdate,
+    ...comparatorView(state) };
+}
+export function comparatorBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...comparatorView(state) };
+  if (opts.piston)
+    return comparatorDrop(state, 'piston-drop');
+  if (opts.support === false || opts.supportLoss) {
+    state.support = false;
+    return comparatorDrop(state, 'support-loss');
+  }
+  return comparatorDrop(state, 'break');
 }
 
 

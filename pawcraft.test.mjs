@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.63.0');
+  assert.equal(PAWCRAFT_VERSION, '0.64.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.63.0');
+  assert.equal(PAWCRAFT_VERSION, '0.64.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5612,4 +5612,96 @@ test('repeater use: delay, diode, lock, pulse', () => {
   assert.equal(r.cause, 'break');
   assert.equal(r.drops[0].id, 'repeater');
   assert.equal(r.drops[0].count, 1);
+});
+
+import { createComparator, comparatorPower,
+  tickComparator, comparatorBreak, comparatorUse,
+  comparatorSignal, comparatorOutputFor,
+  COMPARATOR_HARDNESS, COMPARATOR_BLAST_RESISTANCE,
+  COMPARATOR_STACK, COMPARATOR_DELAY_TICKS,
+  COMPARATOR_MODES, COMPARATOR_FACINGS }
+  from './pawcraft.js';
+test('comparator use: compare, subtract, delay', () => {
+  assert.equal(COMPARATOR_HARDNESS, 0);
+  assert.equal(COMPARATOR_BLAST_RESISTANCE, 0);
+  assert.equal(COMPARATOR_STACK, 64);
+  assert.equal(COMPARATOR_DELAY_TICKS, 2);
+  assert.deepEqual(COMPARATOR_MODES,
+    ['compare', 'subtract']);
+  assert.equal(COMPARATOR_FACINGS.length, 4);
+  assert.equal(comparatorOutputFor(12, 5, 'compare'), 12);
+  assert.equal(comparatorOutputFor(12, 12, 'compare'), 12);
+  assert.equal(comparatorOutputFor(5, 12, 'compare'), 0);
+  assert.equal(comparatorOutputFor(12, 5, 'subtract'), 7);
+  assert.equal(comparatorOutputFor(5, 12, 'subtract'), 0);
+  assert.equal(comparatorOutputFor(99, -3, 'compare'), 15);
+  // Compare: rear passes at full rear strength, but
+  // only after the 2 game tick delay, front only.
+  let a = createComparator({ facing: 'east' });
+  let r = comparatorPower(a,
+    { signal: 12, sideSignal: 5 });
+  assert.equal(r.target, 12);
+  assert.equal(r.output, 0);
+  r = tickComparator(a, 1);
+  assert.equal(r.output, 0);
+  r = tickComparator(a, 1);
+  assert.equal(r.output, 12);
+  assert.equal(r.powered, true);
+  assert.equal(comparatorSignal(a,
+    { direction: 'east' }), 12);
+  assert.equal(comparatorSignal(a,
+    { direction: 'west' }), 0);
+  assert.equal(comparatorSignal(a,
+    { direction: 'north' }), 0);
+  // Stronger side wins and blocks compare output.
+  r = comparatorPower(a, { leftSignal: 3,
+    rightSignal: 13 });
+  assert.equal(r.side, 13);
+  assert.equal(r.target, 0);
+  r = tickComparator(a, 2);
+  assert.equal(r.output, 0);
+  // Right-click toggles to subtract: 12 - 13 floors
+  // at 0, weaker side gives 12 - 5 = 7.
+  r = comparatorUse(a);
+  assert.equal(r.mode, 'subtract');
+  assert.equal(r.target, 0);
+  comparatorPower(a, { sideSignal: 5 });
+  r = tickComparator(a, 2);
+  assert.equal(r.output, 7);
+  // Toggle back to compare: rear 12 >= side 5.
+  r = comparatorUse(a);
+  assert.equal(r.mode, 'compare');
+  assert.equal(r.target, 12);
+  r = tickComparator(a, 2);
+  assert.equal(r.output, 12);
+  // Container behind: caller signal passes through.
+  let b = createComparator(
+    { containerSignal: 9, mode: 'subtract' });
+  comparatorPower(b, { sideSignal: 4 });
+  r = tickComparator(b, 2);
+  assert.equal(r.output, 5);
+  // Clamping and unreported inputs keep last values.
+  r = comparatorPower(b, { signal: 99 });
+  assert.equal(r.rear, 15);
+  assert.equal(r.side, 4);
+  assert.equal(r.target, 11);
+  // Fragile: piston and support loss drop it,
+  // breaking drops itself, broken emits nothing.
+  let c = createComparator({ signal: 15 });
+  tickComparator(c, 2);
+  r = comparatorBreak(c, { piston: true });
+  assert.deepEqual(r.drops,
+    [{ id: 'comparator', count: 1 }]);
+  assert.equal(r.cause, 'piston-drop');
+  assert.equal(comparatorSignal(c), 0);
+  let d = createComparator({ signal: 15 });
+  r = comparatorPower(d, { support: false });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'support-loss');
+  assert.equal(r.drops.length, 1);
+  let e = createComparator({});
+  r = comparatorBreak(e);
+  assert.deepEqual(r.drops,
+    [{ id: 'comparator', count: 1 }]);
+  assert.equal(comparatorUse(e).ok, false);
 });
