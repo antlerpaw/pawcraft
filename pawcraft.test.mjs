@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.57.0');
+  assert.equal(PAWCRAFT_VERSION, '0.58.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.57.0');
+  assert.equal(PAWCRAFT_VERSION, '0.58.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5091,4 +5091,55 @@ test('dispenser use: delay, random slot, behaviors', () => {
   assert.equal(dispenserSignal(d), 0);
   assert.equal(dispenserPulse(d,
     { powered: true }).reason, 'no-dispenser');
+});
+
+import { createDropper, dropperInsert, dropperPulse,
+  tickDropper, dropperFire, dropperBreak,
+  dropperSignal } from './pawcraft.js';
+test('dropper use: delay, random slot, plain drop only', () => {
+  const a = createDropper();
+  assert.equal(dropperSignal(a), 0);
+  assert.equal(dropperPulse(a).reason, 'no-signal');
+  let r = dropperPulse(a, { powered: true });
+  assert.equal(r.reason, 'scheduled');
+  assert.equal(r.pending, 4);
+  assert.equal(dropperPulse(a,
+    { powered: true }).reason, 'held-signal');
+  r = tickDropper(a, 3);
+  assert.equal(r.fired, false);
+  r = tickDropper(a, 1);
+  assert.equal(r.fired, true);
+  assert.equal(r.reason, 'empty-click');
+  dropperPulse(a, { powered: false });
+  dropperInsert(a, { id: 'arrow', count: 10 });
+  dropperInsert(a, { id: 'tnt', count: 3 });
+  assert.ok(dropperSignal(a) > 0);
+  dropperPulse(a, { powered: true });
+  r = tickDropper(a, 4, { rng: () => 0 });
+  assert.equal(r.ok, true);
+  assert.equal(r.item.id, 'arrow');
+  assert.equal(r.behavior, 'drop');
+  assert.equal(r.destination, 'front');
+  assert.equal(r.slots[0].count, 9);
+  dropperPulse(a, { powered: false });
+  dropperPulse(a, { powered: true });
+  r = tickDropper(a, 4,
+    { rng: () => 0.99, frontContainer: true });
+  assert.equal(r.item.id, 'tnt');
+  assert.equal(r.behavior, 'drop');
+  assert.equal(r.destination, 'container');
+  const d = createDropper();
+  r = dropperInsert(d, { id: 'stone', count: 9 * 64 + 5 });
+  assert.equal(r.inserted, 9 * 64);
+  assert.equal(r.remaining, 5);
+  assert.equal(dropperSignal(d), 15);
+  r = dropperBreak(d, { piston: true });
+  assert.equal(r.cause, 'piston-immovable');
+  r = dropperBreak(d);
+  assert.equal(r.drops[0].id, 'dropper');
+  assert.equal(r.drops.length, 10);
+  assert.equal(dropperSignal(d), 0);
+  assert.equal(dropperPulse(d,
+    { powered: true }).reason, 'no-dropper');
+  assert.equal(dropperFire(d).reason, 'no-dropper');
 });

@@ -19,6 +19,24 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.58.0, dropper use.
+  dropperPulse plus createDropper, dropperInsert,
+  tickDropper, dropperFire, dropperBreak,
+  dropperSignal and the DROPPER constants (wiki
+  Dropper page, Java model): crafted from 7
+  cobblestone and 1 redstone dust, no bow unlike the
+  dispenser, hardness 3.5, blast resistance 3.5,
+  pickaxe fastest, stacks to 64, pistons cannot push
+  or pull it. Nine slots; a redstone rising edge
+  schedules one activation after a 4 game tick delay,
+  a held signal never repeats, one random non-empty
+  slot is chosen and exactly one item leaves it with
+  no special behaviours: arrows, TNT, buckets, armor
+  and spawn eggs are simply dropped in front or
+  inserted into a facing container, facing up it
+  feeds item elevators, empty only clicks. Hoppers
+  insert and take, comparator reads fullness like a
+  chest. Breaking drops it and spills contents.
 - 2026-12-28: PawCraft 0.57.0, dispenser use.
   dispenserPulse plus createDispenser, dispenserInsert,
   tickDispenser, dispenserFire, dispenserBreak,

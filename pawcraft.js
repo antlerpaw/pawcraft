@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.57.0';
+export const PAWCRAFT_VERSION = '0.58.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -5896,6 +5896,161 @@ export function dispenserBreak(state, opts = {}) {
   state.pending = 0;
   return { drops, cause: 'break',
     ...dispenserView(state) };
+}
+
+// Dropper use (wiki Dropper page, Java model): crafted
+// from 7 cobblestone and 1 redstone dust (no bow, unlike
+// the dispenser), hardness 3.5, blast resistance 3.5,
+// pickaxe fastest, stack 64, pistons cannot push or pull
+// it. Nine slots. A redstone rising edge schedules one
+// activation after a 4 game tick delay; a held signal
+// never repeats. On activation one random non-empty slot
+// is chosen and exactly one item leaves it, with no
+// special behaviours at all: arrows, TNT, buckets, armor
+// and spawn eggs are simply dropped as an item entity in
+// front, or inserted into a container facing the front
+// (chest, hopper, another dropper or dispenser, crafter
+// and the like). Facing up it drops upward for item
+// elevators. An empty dropper only clicks. Hoppers
+// insert and take like a chest. A comparator reads
+// fullness like a chest: 0 when empty, else 1 plus
+// floor(14 times filled fraction). Breaking drops the
+// dropper and spills its contents.
+export const DROPPER_ID = 'dropper';
+export const DROPPER_HARDNESS = 3.5;
+export const DROPPER_BLAST_RESISTANCE = 3.5;
+export const DROPPER_STACK = 64;
+export const DROPPER_SLOTS = 9;
+export const DROPPER_DELAY_TICKS = 4;
+const dropperSlots = (slots) => Array.from(
+  { length: DROPPER_SLOTS }, (_, i) => {
+    const t = Array.isArray(slots) ? slots[i] : null;
+    return t && t.id && t.count > 0
+      ? { id: String(t.id).toLowerCase(),
+          count: Math.floor(t.count) } : null;
+  });
+export function createDropper(opts = {}) {
+  return { id: DROPPER_ID,
+    slots: dropperSlots(opts.slots),
+    facing: opts.facing || 'north',
+    powered: false, pending: 0, activations: 0,
+    broken: false };
+}
+export function dropperSignal(state, defs) {
+  if (!state || state.broken) return 0;
+  let filled = 0, any = false;
+  for (const t of dropperSlots(state.slots)) {
+    if (!t) continue;
+    any = true;
+    filled += t.count / maxStack(t.id, defs);
+  }
+  if (!any) return 0;
+  return Math.min(15,
+    1 + Math.floor(14 * filled / DROPPER_SLOTS));
+}
+const dropperView = (state) => ({
+  id: state?.broken ? null : DROPPER_ID,
+  slotCount: DROPPER_SLOTS,
+  slots: dropperSlots(state?.slots),
+  facing: state?.facing || 'north',
+  signal: dropperSignal(state),
+  powered: !!state?.powered,
+  pending: state?.pending ?? 0,
+  activations: state?.activations ?? 0,
+  broken: !!state?.broken });
+// Hopper insert: merge into matching stacks first, then
+// empty slots, like a chest.
+export function dropperInsert(state, item, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...dropperView(state) });
+  if (!state || state.broken) return fail('no-dropper');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  for (let pass = 0; pass < 2 && left > 0; pass++)
+    for (let i = 0; i < DROPPER_SLOTS && left > 0; i++) {
+      const cur = state.slots[i];
+      if (pass === 0 && (!cur || cur.id !== id
+        || cur.count >= cap)) continue;
+      if (pass === 1 && cur) continue;
+      const put = Math.min(left, cap - (cur?.count ?? 0));
+      state.slots[i] = { id,
+        count: (cur?.count ?? 0) + put };
+      left -= put;
+    }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left, ...dropperView(state) };
+}
+// Fire one activation now: random non-empty slot, one
+// item dropped front or into a facing container. No
+// item gets dispenser behaviour here, ever.
+export function dropperFire(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    item: null, behavior: null, ...dropperView(state) });
+  if (!state || state.broken) return fail('no-dropper');
+  const occupied = [];
+  for (let i = 0; i < DROPPER_SLOTS; i++)
+    if (state.slots[i]) occupied.push(i);
+  if (!occupied.length) return fail('empty-click');
+  const rng = opts.rng || Math.random;
+  const slot = occupied[Math.min(occupied.length - 1,
+    Math.floor(rng() * occupied.length))];
+  const cur = state.slots[slot];
+  state.slots[slot] = cur.count > 1
+    ? { id: cur.id, count: cur.count - 1 } : null;
+  state.activations = (state.activations ?? 0) + 1;
+  return { ok: true, reason: 'activated', slot,
+    item: { id: cur.id, count: 1 }, behavior: 'drop',
+    destination: opts.frontContainer
+      ? 'container' : 'front',
+    ...dropperView(state) };
+}
+// Redstone input: rising edge schedules activation after
+// the 4 tick delay; tickDropper counts it down and
+// fires, returning the fire result on that tick.
+export function dropperPulse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    ...dropperView(state) });
+  if (!state || state.broken) return fail('no-dropper');
+  if (!opts.powered) {
+    state.powered = false;
+    return fail('no-signal');
+  }
+  if (state.powered) return fail('held-signal');
+  state.powered = true;
+  state.pending = DROPPER_DELAY_TICKS;
+  return { ok: true, reason: 'scheduled',
+    ...dropperView(state) };
+}
+export function tickDropper(state, ticks = 1,
+  opts = {}) {
+  if (!state || state.broken || !(state.pending > 0))
+    return { fired: false, ...dropperView(state) };
+  state.pending -= Math.max(0, ticks);
+  if (state.pending > 0)
+    return { fired: false, ...dropperView(state) };
+  state.pending = 0;
+  return { fired: true, ...dropperFire(state, opts) };
+}
+export function dropperBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...dropperView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...dropperView(state) };
+  const drops = [{ id: DROPPER_ID, count: 1 },
+    ...dropperSlots(state.slots).filter(Boolean)];
+  state.broken = true;
+  state.slots = dropperSlots(null);
+  state.pending = 0;
+  return { drops, cause: 'break',
+    ...dropperView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -23,6 +23,23 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.58.0, użycie dropper.
+  dropperPulse oraz createDropper, dropperInsert,
+  tickDropper, dropperFire, dropperBreak,
+  dropperSignal i stałe DROPPER (wiki Dropper, model
+  Java): craftowany z 7 cobblestone i 1 redstone
+  dust, bez bow inaczej niż dispenser, hardness 3.5,
+  blast resistance 3.5, pickaxe najszybszy, stack 64,
+  piston nie pcha i nie ciągnie. Dziewięć slotów;
+  rosnące zbocze redstone planuje jedną aktywację po
+  4 tickach gry, trzymany sygnał nie powtarza, losowy
+  niepusty slot i dokładnie jeden item wychodzi bez
+  zachowań specjalnych: strzały, TNT, wiadra, armor
+  i spawn egg po prostu wypadają z przodu albo idą
+  do kontenera z przodu, skierowany w górę zasila
+  windy itemów, pusty tylko klika. Hopper wkłada i
+  wyjmuje, comparator czyta zapełnienie jak chest.
+  Zniszczenie dropi go i wysypuje zawartość.
 - 2026-12-28: PawCraft 0.57.0, użycie dispenser.
   dispenserPulse oraz createDispenser, dispenserInsert,
   tickDispenser, dispenserFire, dispenserBreak,
