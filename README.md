@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.57.0, dispenser use.
+  dispenserPulse plus createDispenser, dispenserInsert,
+  tickDispenser, dispenserFire, dispenserBreak,
+  dispenserSignal, dispenserBehavior and the DISPENSER
+  constants (wiki Dispenser page, Java model): crafted
+  from 7 cobblestone, 1 bow and 1 redstone dust,
+  hardness 3.5, blast resistance 3.5, pickaxe fastest,
+  stacks to 64, pistons cannot push or pull it. Nine
+  slots; a redstone rising edge schedules one activation
+  after a 4 game tick delay, a held signal never
+  repeats, one random non-empty slot is chosen and one
+  item used: arrows, fire charges and wind charges
+  shot, snowballs, eggs, splash and lingering potions
+  and experience bottles thrown, TNT primed, fluid
+  buckets placed leaving an empty bucket, empty bucket
+  collects fluid in front, bone meal fertilizes, flint
+  and steel ignites and shears shear while staying
+  inside, armor and heads equip, boats and minecarts
+  placed as entities, shulker boxes placed as blocks,
+  spawn eggs spawn, anything else drops in front or
+  into a facing container, empty only clicks. Hoppers
+  insert and take like a chest, comparator reads
+  fullness like a chest. Breaking drops it and spills
+  contents. Demo on the page, tests 188/188.
 - 2026-12-28: PawCraft 0.56.0, crafter use.
   crafterPulse plus createCrafter, crafterToggleSlot,
   crafterInsert, tickCrafter, crafterBreak,

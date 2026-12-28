@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.56.0');
+  assert.equal(PAWCRAFT_VERSION, '0.57.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.56.0');
+  assert.equal(PAWCRAFT_VERSION, '0.57.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -5005,4 +5005,90 @@ test('crafter use: disabled slots, rising edge, signal 0-9', () => {
   assert.equal(crafterSignal(d), 0);
   assert.equal(crafterPulse(d, RECIPES,
     { powered: true }).reason, 'no-crafter');
+});
+
+import { createDispenser, dispenserInsert,
+  dispenserPulse, tickDispenser, dispenserFire,
+  dispenserBreak, dispenserSignal, dispenserBehavior,
+  DISPENSER_HARDNESS, DISPENSER_BLAST_RESISTANCE,
+  DISPENSER_DELAY_TICKS } from './pawcraft.js';
+
+test('dispenser use: delay, random slot, behaviors', () => {
+  assert.equal(DISPENSER_HARDNESS, 3.5);
+  assert.equal(DISPENSER_BLAST_RESISTANCE, 3.5);
+  assert.equal(DISPENSER_DELAY_TICKS, 4);
+  assert.equal(dispenserBehavior('arrow'), 'shoot-arrow');
+  assert.equal(dispenserBehavior('tnt'), 'prime-tnt');
+  assert.equal(dispenserBehavior('water_bucket'),
+    'place-fluid');
+  assert.equal(dispenserBehavior('iron_helmet'), 'equip');
+  assert.equal(dispenserBehavior('oak_boat'),
+    'place-entity');
+  assert.equal(dispenserBehavior('stone'), 'drop');
+  const a = createDispenser();
+  assert.equal(dispenserSignal(a), 0);
+  // Empty: rising edge schedules, fires as a click.
+  assert.equal(dispenserPulse(a).reason, 'no-signal');
+  let r = dispenserPulse(a, { powered: true });
+  assert.equal(r.reason, 'scheduled');
+  assert.equal(r.pending, 4);
+  assert.equal(dispenserPulse(a,
+    { powered: true }).reason, 'held-signal');
+  r = tickDispenser(a, 3);
+  assert.equal(r.fired, false); assert.equal(r.pending, 1);
+  r = tickDispenser(a, 1);
+  assert.equal(r.fired, true);
+  assert.equal(r.reason, 'empty-click');
+  dispenserPulse(a, { powered: false });
+  // Loaded: arrows shot, one per activation, rng picks.
+  dispenserInsert(a, { id: 'arrow', count: 10 });
+  dispenserInsert(a, { id: 'stone', count: 64 });
+  assert.equal(a.slots[0].count, 10);
+  assert.equal(a.slots[1].count, 64);
+  assert.ok(dispenserSignal(a) > 0);
+  dispenserPulse(a, { powered: true });
+  r = tickDispenser(a, 4, { rng: () => 0 });
+  assert.equal(r.ok, true);
+  assert.equal(r.behavior, 'shoot-arrow');
+  assert.equal(a.slots[0].count, 9);
+  dispenserPulse(a, { powered: false });
+  dispenserPulse(a, { powered: true });
+  r = tickDispenser(a, 4,
+    { rng: () => 0.99, frontContainer: true });
+  assert.equal(r.behavior, 'drop');
+  assert.equal(r.destination, 'container');
+  assert.equal(a.slots[1].count, 63);
+  // Bucket swap and tool stays.
+  const b = createDispenser({
+    slots: [{ id: 'water_bucket', count: 1 }] });
+  r = dispenserFire(b);
+  assert.equal(r.behavior, 'place-fluid');
+  assert.deepEqual(b.slots[0], { id: 'bucket', count: 1 });
+  r = dispenserFire(b, { frontFluid: 'lava' });
+  assert.equal(r.behavior, 'collect-fluid');
+  assert.deepEqual(b.slots[0],
+    { id: 'lava_bucket', count: 1 });
+  const c = createDispenser({
+    slots: [{ id: 'flint_and_steel', count: 1 }] });
+  r = dispenserFire(c);
+  assert.equal(r.behavior, 'ignite');
+  assert.equal(r.destination, 'stays');
+  assert.equal(c.slots[0].count, 1);
+  // Full signal and insert overflow.
+  const d = createDispenser();
+  r = dispenserInsert(d, { id: 'stone', count: 9 * 64 + 5 });
+  assert.equal(r.inserted, 9 * 64);
+  assert.equal(r.remaining, 5); assert.equal(r.reason, 'partial');
+  assert.equal(dispenserSignal(d), 15);
+  // Break spills, piston cannot move it.
+  r = dispenserBreak(d, { piston: true });
+  assert.deepEqual(r.drops, []);
+  assert.equal(r.cause, 'piston-immovable');
+  r = dispenserBreak(d);
+  assert.equal(r.cause, 'break');
+  assert.equal(r.drops[0].id, 'dispenser');
+  assert.equal(r.drops.length, 10);
+  assert.equal(dispenserSignal(d), 0);
+  assert.equal(dispenserPulse(d,
+    { powered: true }).reason, 'no-dispenser');
 });

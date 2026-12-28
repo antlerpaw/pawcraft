@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.56.0';
+export const PAWCRAFT_VERSION = '0.57.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -5690,6 +5690,212 @@ export function crafterBreak(state, opts = {}) {
   state.broken = true;
   state.slots = crafterSlots(null);
   return { drops, cause: 'break', ...crafterView(state) };
+}
+
+// Dispenser use (wiki Dispenser page, Java model):
+// crafted from 7 cobblestone, 1 bow and 1 redstone dust,
+// hardness 3.5, blast resistance 3.5, pickaxe fastest,
+// stack 64, pistons cannot push or pull it. Nine slots.
+// A redstone rising edge schedules one activation after
+// a 4 game tick delay (2 redstone ticks); a held signal
+// never repeats. On activation one random non-empty slot
+// is chosen and one item is used from it, with a special
+// behaviour per item: arrows, fire charges and wind
+// charges are shot, snowballs, eggs, splash and lingering
+// potions and experience bottles are thrown, TNT is
+// primed, water, lava and powder snow buckets place their
+// contents and leave an empty bucket behind, an empty
+// bucket collects a fluid in front, bone meal fertilizes,
+// flint and steel ignites and shears shear while staying
+// inside (durability, not the item, is spent), armor,
+// carved pumpkins and heads equip an entity in front,
+// boats and minecarts are placed as entities, shulker
+// boxes are placed as blocks, spawn eggs spawn. Anything
+// else drops as an item entity in front, or goes into a
+// container facing the front. An empty dispenser only
+// clicks. Hoppers insert and take like a chest. A
+// comparator reads fullness like a chest: 0 when empty,
+// else 1 plus floor(14 times filled fraction). Breaking
+// drops the dispenser and spills its contents.
+export const DISPENSER_ID = 'dispenser';
+export const DISPENSER_HARDNESS = 3.5;
+export const DISPENSER_BLAST_RESISTANCE = 3.5;
+export const DISPENSER_STACK = 64;
+export const DISPENSER_SLOTS = 9;
+export const DISPENSER_DELAY_TICKS = 4;
+const dispenserSlots = (slots) => Array.from(
+  { length: DISPENSER_SLOTS }, (_, i) => {
+    const s = Array.isArray(slots) ? slots[i] : null;
+    return s && s.id && s.count > 0
+      ? { id: String(s.id).toLowerCase(),
+          count: Math.floor(s.count) } : null;
+  });
+export function createDispenser(opts = {}) {
+  return { id: DISPENSER_ID,
+    slots: dispenserSlots(opts.slots),
+    facing: opts.facing || 'north',
+    powered: false, pending: 0, activations: 0,
+    broken: false };
+}
+export function dispenserSignal(state, defs) {
+  if (!state || state.broken) return 0;
+  let filled = 0, any = false;
+  for (const s of dispenserSlots(state.slots)) {
+    if (!s) continue;
+    any = true;
+    filled += s.count / maxStack(s.id, defs);
+  }
+  if (!any) return 0;
+  return Math.min(15,
+    1 + Math.floor(14 * filled / DISPENSER_SLOTS));
+}
+const dispenserView = (state) => ({
+  id: state?.broken ? null : DISPENSER_ID,
+  slotCount: DISPENSER_SLOTS,
+  slots: dispenserSlots(state?.slots),
+  facing: state?.facing || 'north',
+  signal: dispenserSignal(state),
+  powered: !!state?.powered,
+  pending: state?.pending ?? 0,
+  activations: state?.activations ?? 0,
+  broken: !!state?.broken });
+export function dispenserBehavior(id) {
+  const i = String(id ?? '').toLowerCase();
+  if (['arrow', 'spectral_arrow', 'tipped_arrow']
+    .includes(i)) return 'shoot-arrow';
+  if (i === 'fire_charge') return 'shoot-fireball';
+  if (i === 'wind_charge') return 'shoot-wind';
+  if (['snowball', 'egg', 'blue_egg', 'brown_egg']
+    .includes(i)) return 'throw';
+  if (['splash_potion', 'lingering_potion']
+    .includes(i)) return 'throw-potion';
+  if (i === 'experience_bottle') return 'throw-xp';
+  if (i === 'tnt') return 'prime-tnt';
+  if (['water_bucket', 'lava_bucket',
+    'powder_snow_bucket'].includes(i))
+    return 'place-fluid';
+  if (i === 'bucket') return 'collect-fluid';
+  if (i === 'bone_meal') return 'fertilize';
+  if (i === 'flint_and_steel') return 'ignite';
+  if (i === 'shears') return 'shear';
+  if (i.endsWith('_helmet') || i.endsWith('_chestplate')
+    || i.endsWith('_leggings') || i.endsWith('_boots')
+    || i === 'carved_pumpkin' || i.endsWith('_head')
+    || i.endsWith('_skull')) return 'equip';
+  if (i.endsWith('_boat') || i.endsWith('_raft')
+    || i === 'minecart' || i.endsWith('_minecart'))
+    return 'place-entity';
+  if (i === 'shulker_box' || i.endsWith('_shulker_box'))
+    return 'place-block';
+  if (i.endsWith('_spawn_egg')) return 'spawn';
+  return 'drop';
+}
+// Hopper insert: merge into matching stacks first, then
+// empty slots, like a chest.
+export function dispenserInsert(state, item, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    inserted: 0,
+    remaining: Math.max(0, item?.count ?? 0),
+    ...dispenserView(state) });
+  if (!state || state.broken) return fail('no-dispenser');
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return fail('no-item');
+  let left = Math.floor(item?.count ?? 1);
+  if (!(left > 0)) return fail('empty-slot');
+  const cap = maxStack(id, opts.defs);
+  for (let pass = 0; pass < 2 && left > 0; pass++)
+    for (let i = 0; i < DISPENSER_SLOTS && left > 0; i++) {
+      const cur = state.slots[i];
+      if (pass === 0 && (!cur || cur.id !== id
+        || cur.count >= cap)) continue;
+      if (pass === 1 && cur) continue;
+      const put = Math.min(left, cap - (cur?.count ?? 0));
+      state.slots[i] = { id,
+        count: (cur?.count ?? 0) + put };
+      left -= put;
+    }
+  const inserted = Math.floor(item?.count ?? 1) - left;
+  return { ok: inserted > 0,
+    reason: left === 0 ? 'inserted'
+      : inserted > 0 ? 'partial' : 'full',
+    inserted, remaining: left, ...dispenserView(state) };
+}
+// Fire one activation now: random non-empty slot, one
+// item used. opts: rng, frontContainer, frontFluid.
+export function dispenserFire(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    item: null, behavior: null, ...dispenserView(state) });
+  if (!state || state.broken) return fail('no-dispenser');
+  const occupied = [];
+  for (let i = 0; i < DISPENSER_SLOTS; i++)
+    if (state.slots[i]) occupied.push(i);
+  if (!occupied.length) return fail('empty-click');
+  const rng = opts.rng || Math.random;
+  const slot = occupied[Math.min(occupied.length - 1,
+    Math.floor(rng() * occupied.length))];
+  const cur = state.slots[slot];
+  const behavior = dispenserBehavior(cur.id);
+  let returned = null, destination = 'front';
+  if (behavior === 'ignite' || behavior === 'shear') {
+    destination = 'stays'; // durability spent, item kept
+  } else if (behavior === 'place-fluid') {
+    state.slots[slot] = { id: 'bucket', count: 1 };
+    returned = { id: 'bucket', count: 1 };
+  } else if (behavior === 'collect-fluid'
+    && opts.frontFluid) {
+    const filledId = opts.frontFluid + '_bucket';
+    state.slots[slot] = { id: filledId, count: 1 };
+    returned = { id: filledId, count: 1 };
+  } else {
+    state.slots[slot] = cur.count > 1
+      ? { id: cur.id, count: cur.count - 1 } : null;
+    if (behavior === 'drop' && opts.frontContainer)
+      destination = 'container';
+  }
+  state.activations = (state.activations ?? 0) + 1;
+  return { ok: true, reason: 'activated', slot,
+    item: { id: cur.id, count: 1 }, behavior,
+    destination, returned, ...dispenserView(state) };
+}
+// Redstone input: rising edge schedules activation after
+// the 4 tick delay; tickDispenser counts it down and
+// fires, returning the fire result on that tick.
+export function dispenserPulse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    ...dispenserView(state) });
+  if (!state || state.broken) return fail('no-dispenser');
+  if (!opts.powered) {
+    state.powered = false;
+    return fail('no-signal');
+  }
+  if (state.powered) return fail('held-signal');
+  state.powered = true;
+  state.pending = DISPENSER_DELAY_TICKS;
+  return { ok: true, reason: 'scheduled',
+    ...dispenserView(state) };
+}
+export function tickDispenser(state, ticks = 1,
+  opts = {}) {
+  if (!state || state.broken || !(state.pending > 0))
+    return { fired: false, ...dispenserView(state) };
+  state.pending -= Math.max(0, ticks);
+  if (state.pending > 0)
+    return { fired: false, ...dispenserView(state) };
+  state.pending = 0;
+  return { fired: true, ...dispenserFire(state, opts) };
+}
+export function dispenserBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    ...dispenserView(state) };
+  if (opts.piston) return { drops: [], moved: false,
+    cause: 'piston-immovable', ...dispenserView(state) };
+  const drops = [{ id: DISPENSER_ID, count: 1 },
+    ...dispenserSlots(state.slots).filter(Boolean)];
+  state.broken = true;
+  state.slots = dispenserSlots(null);
+  state.pending = 0;
+  return { drops, cause: 'break',
+    ...dispenserView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

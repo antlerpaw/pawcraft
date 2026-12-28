@@ -23,6 +23,29 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.57.0, użycie dispenser.
+  dispenserPulse oraz createDispenser, dispenserInsert,
+  tickDispenser, dispenserFire, dispenserBreak,
+  dispenserSignal, dispenserBehavior i stałe DISPENSER
+  (wiki Dispenser, model Java): craftowany z 7
+  cobblestone, 1 bow i 1 redstone dust, hardness 3.5,
+  blast resistance 3.5, pickaxe najszybszy, stack 64,
+  piston nie pcha i nie ciągnie. Dziewięć slotów;
+  rosnące zbocze redstone planuje jedną aktywację po
+  4 tickach gry, trzymany sygnał nie powtarza, losowy
+  niepusty slot, jeden item użyty: strzały, fire charge
+  i wind charge strzelane, snowball, egg, splash i
+  lingering potion oraz experience bottle rzucane, TNT
+  podpalane, wiadra płynów stawiają płyn i zostawiają
+  puste wiadro, puste wiadro zbiera płyn z przodu, bone
+  meal nawozi, flint and steel podpala i shears strzyże
+  zostając w środku, armor i głowy zakładane, boat i
+  minecart stawiane jako entity, shulker box jako blok,
+  spawn egg spawnuje, reszta wypada z przodu albo do
+  kontenera z przodu, pusty tylko klika. Hopper wkłada
+  i wyjmuje jak chest, comparator czyta zapełnienie jak
+  chest. Break dropuje i wysypuje zawartość. Demo na
+  stronie, testy 188/188.
 - 2026-12-28: PawCraft 0.56.0, użycie crafter.
   crafterPulse oraz createCrafter, crafterToggleSlot,
   crafterInsert, tickCrafter, crafterBreak,
