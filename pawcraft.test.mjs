@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.35.0');
+  assert.equal(PAWCRAFT_VERSION, '0.36.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.35.0');
+  assert.equal(PAWCRAFT_VERSION, '0.36.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3290,4 +3290,77 @@ test('0.35.0 barrel: 27 slots, opens under a block, signal', () => {
     { id: 'barrel', count: 1, name: 'Ryby' }]);
   assert.equal(containerCount(b, 'cod'), 0);
   assert.equal(b.open, false); assert.equal(barrelSignal(b), 0);
+});
+
+import { createLectern, lecternUse, lecternTurnPage, tickLectern,
+  lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,
+  LECTERN_MAX_PAGES, LECTERN_FACINGS } from './pawcraft.js';
+
+test('0.36.0 lectern: place, read, page pulse, signal, take', () => {
+  const l = createLectern({ facing: 'east' });
+  assert.equal(l.facing, 'east'); assert.equal(lecternSignal(l), 0);
+  assert.equal(createLectern({ facing: 'up' }).facing, 'north');
+  assert.deepEqual(LECTERN_FACINGS, ['north', 'south', 'east', 'west']);
+  assert.deepEqual(LECTERN_BOOKS, ['writable_book', 'written_book']);
+  // Plain and enchanted books are refused, nothing consumed.
+  for (const id of ['book', 'enchanted_book', 'paper'])
+    assert.equal(lecternUse(l, { id, count: 1 }).reason,
+      'cannot-hold');
+  assert.equal(lecternUse(l).reason, 'no-book');
+  assert.equal(lecternTurnPage(l, 2).reason, 'no-book');
+  // A 15 page written book: signal steps exactly 1 per page.
+  const pages = Array.from({ length: 15 }, (_, i) => 'p' + (i + 1));
+  let r = lecternUse(l, { id: 'written_book', count: 1,
+    title: 'Paw', author: 'cwel', pages });
+  assert.equal(r.ok, true); assert.equal(r.placed, true);
+  assert.deepEqual(r.consumed, { item: 1 });
+  assert.equal(r.page, 1); assert.equal(r.signal, 1);
+  // Using an occupied lectern reads the open page.
+  r = lecternUse(l);
+  assert.equal(r.reading, true); assert.equal(r.text, 'p1');
+  // Turning emits a 1 tick full pulse and moves the signal.
+  r = lecternTurnPage(l, { delta: 7 });
+  assert.equal(r.turned, true); assert.equal(r.page, 8);
+  assert.equal(r.signal, 8); assert.equal(r.pulse, 15);
+  assert.equal(l.powered, true);
+  assert.equal(tickLectern(l).powered, false);
+  // Same page: no turn, no pulse. Past the end clamps to last.
+  r = lecternTurnPage(l, 8);
+  assert.equal(r.turned, false); assert.equal(r.pulse, 0);
+  r = lecternTurnPage(l, 99);
+  assert.equal(r.page, 15); assert.equal(r.signal, 15);
+  assert.equal(lecternTurnPage(l, -3).page, 1);
+  assert.equal(lecternSignal(l), 1);
+  // Taking returns the book untouched and empties the lectern.
+  r = lecternTake(l);
+  assert.equal(r.output.title, 'Paw');
+  assert.equal(r.output.pages.length, 15);
+  assert.equal(lecternSignal(l), 0); assert.equal(l.page, 0);
+  assert.equal(lecternTake(l).reason, 'no-book');
+});
+
+test('0.36.0 lectern: one page is 15, page cap, break drops', () => {
+  // One page book reads maximum, two pages read 1 then 15.
+  const one = createLectern({ book: { id: 'writable_book',
+    count: 1, pages: ['hi'] } });
+  assert.equal(lecternSignal(one), 15);
+  const two = createLectern({ book: { id: 'written_book',
+    count: 1, pageCount: 2 } });
+  assert.equal(lecternSignal(two), 1);
+  assert.equal(lecternTurnPage(two, 2).signal, 15);
+  // Java cap: at most 100 pages are kept.
+  assert.equal(LECTERN_MAX_PAGES, 100);
+  const big = createLectern();
+  lecternUse(big, { id: 'written_book', count: 1,
+    pages: Array.from({ length: 140 }, () => 'x') });
+  assert.equal(big.book.pages.length, 100);
+  assert.equal(lecternTurnPage(big, 100).signal, 15);
+  // Breaking drops the book first, then the lectern, then empties.
+  assert.deepEqual(lecternBreak(big).drops.map((d) => d.id),
+    ['written_book', 'lectern']);
+  assert.equal(big.book, null); assert.equal(lecternSignal(big), 0);
+  assert.deepEqual(lecternBreak(createLectern()).drops,
+    [{ id: 'lectern', count: 1 }]);
+  assert.equal(lecternUse(null, { id: 'written_book' }).reason,
+    'no-lectern');
 });

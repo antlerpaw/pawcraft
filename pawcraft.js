@@ -1,4 +1,4 @@
-// PawCraft 0.35.0
+// PawCraft 0.36.0
 // Common Minecraft clone framework for Antler & Paw derived games.
 // Hand coded, no dependencies, no copied Minecraft assets, textures or code.
 // Mechanics follow the public wiki descriptions linked in README.md.
@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.35.0';
+export const PAWCRAFT_VERSION = '0.36.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -2860,6 +2860,116 @@ export function barrelBreak(state) {
   if (state) {
     state.slots = new Array(BARREL_SIZE).fill(null);
     state.open = false; state.viewers = 0;
+  }
+  return { drops };
+}
+
+// Lectern use (wiki Lectern page, Java model; librarian job site):
+// holds a single book and quill (writable_book) or written book
+// that many players can read at once; plain books and enchanted
+// books are refused. Placing consumes one book, using an occupied
+// lectern reads it, taking returns the book untouched. A book has
+// at most 100 pages in Java. Turning a page emits a full strength
+// redstone pulse for one game tick. A comparator reads the open
+// page: no book is 0, a one page book is 15, otherwise
+// floor(1 + 14 * (page - 1) / (pages - 1)), so page 1 is 1, the
+// last page is 15 and a 15 page book steps 1 per page. Facing is
+// one of the 4 horizontal directions. Breaking drops the book
+// first, then the lectern itself.
+export const LECTERN_BOOKS = ['writable_book', 'written_book'];
+export const LECTERN_MAX_PAGES = 100;
+export const LECTERN_FACINGS = ['north', 'south', 'east', 'west'];
+function lecternBook(item) {
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!LECTERN_BOOKS.includes(id)) return null;
+  let pages;
+  if (Array.isArray(item.pages)) pages = item.pages.map(String);
+  else if (Number.isFinite(item.pageCount))
+    pages = Array.from({ length: item.pageCount },
+      (_, i) => 'page ' + (i + 1));
+  else pages = [String(item.text ?? '')];
+  pages = pages.slice(0, LECTERN_MAX_PAGES);
+  if (!pages.length) pages = [''];
+  const book = { ...item, id, count: 1, pages };
+  delete book.pageCount; delete book.text;
+  return book;
+}
+export function createLectern(opts = {}) {
+  const facing = LECTERN_FACINGS.includes(opts.facing)
+    ? opts.facing : 'north';
+  const book = opts.book ? lecternBook(opts.book) : null;
+  return { facing, book, page: book ? 1 : 0,
+    powered: false, pulseTicks: 0 };
+}
+export function lecternSignal(state) {
+  const pages = state?.book?.pages?.length ?? 0;
+  if (!pages) return 0;
+  if (pages === 1) return 15;
+  const page = Math.min(pages, Math.max(1, state.page | 0 || 1));
+  return Math.floor(1 + 14 * (page - 1) / (pages - 1));
+}
+const lecternView = (state) => ({ facing: state?.facing ?? null,
+  hasBook: !!state?.book, page: state?.book ? state.page : 0,
+  pages: state?.book?.pages?.length ?? 0,
+  signal: lecternSignal(state), powered: !!state?.powered });
+export function lecternUse(state, item = null) {
+  if (!state) return { ok: false, reason: 'no-lectern',
+    consumed: { item: 0 }, ...lecternView(state) };
+  if (state.book) return { ok: true, reading: true,
+    consumed: { item: 0 }, book: state.book,
+    text: state.book.pages[state.page - 1] ?? '',
+    ...lecternView(state) };
+  const id = String(item?.id ?? item ?? '').toLowerCase();
+  if (!id) return { ok: false, reason: 'no-book',
+    consumed: { item: 0 }, ...lecternView(state) };
+  if ((item?.count ?? 1) < 1) return { ok: false,
+    reason: 'empty-slot', consumed: { item: 0 },
+    ...lecternView(state) };
+  const book = lecternBook(item);
+  if (!book) return { ok: false, reason: 'cannot-hold',
+    consumed: { item: 0 }, ...lecternView(state) };
+  state.book = book; state.page = 1;
+  state.powered = false; state.pulseTicks = 0;
+  return { ok: true, placed: true, consumed: { item: 1 },
+    book, ...lecternView(state) };
+}
+export function lecternTurnPage(state, target) {
+  if (!state?.book) return { ok: false, reason: 'no-book',
+    turned: false, ...lecternView(state) };
+  const pages = state.book.pages.length;
+  const want = Number.isFinite(target?.page) ? target.page
+    : Number.isFinite(target?.delta) ? state.page + target.delta
+    : target;
+  const page = Math.min(pages, Math.max(1, Math.round(want) || 1));
+  const turned = page !== state.page;
+  state.page = page;
+  if (turned) { state.powered = true; state.pulseTicks = 1; }
+  return { ok: true, turned, pulse: turned ? 15 : 0,
+    text: state.book.pages[page - 1] ?? '', ...lecternView(state) };
+}
+export function tickLectern(state, ticks = 1) {
+  if (!state) return { ok: false, reason: 'no-lectern',
+    ...lecternView(state) };
+  state.pulseTicks = Math.max(0,
+    (state.pulseTicks | 0) - Math.max(0, ticks | 0));
+  state.powered = state.pulseTicks > 0;
+  return { ok: true, ...lecternView(state) };
+}
+export function lecternTake(state) {
+  if (!state?.book) return { ok: false, reason: 'no-book',
+    output: null, ...lecternView(state) };
+  const output = state.book;
+  state.book = null; state.page = 0;
+  state.powered = false; state.pulseTicks = 0;
+  return { ok: true, output, ...lecternView(state) };
+}
+export function lecternBreak(state) {
+  const drops = [];
+  if (state?.book) drops.push(state.book);
+  drops.push({ id: 'lectern', count: 1 });
+  if (state) {
+    state.book = null; state.page = 0;
+    state.powered = false; state.pulseTicks = 0;
   }
   return { drops };
 }

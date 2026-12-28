@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.36.0, lectern use.
+  lecternUse plus createLectern, lecternTurnPage, tickLectern,
+  lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,
+  LECTERN_MAX_PAGES and LECTERN_FACINGS (wiki Lectern page, Java
+  model; librarian job site): holds one book and quill
+  (writable_book) or written book that many players can read at
+  once, plain and enchanted books are refused. Placing consumes
+  one book, using an occupied lectern reads the open page, taking
+  returns the book untouched, books keep at most 100 pages.
+  Turning a page emits a full strength redstone pulse for one
+  game tick. Comparator reads the open page: no book 0, one page
+  book 15, otherwise floor(1 + 14 * (page - 1) / (pages - 1)), so
+  a 15 page book steps 1 per page from 1 to 15. Breaking drops
+  the book first, then the lectern. Live demo on the PawCraft
+  page. Tests 149/149. Honest gaps: no lectern screen in PawCraft
+  UI yet, page turn sound not modelled, games do not wire a
+  lectern into their maps yet, vendored copies in Bedwars and
+  Skyblock still need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.35.0, barrel use.
   barrelUse plus createBarrel, barrelClose, barrelSignal,
   barrelBreak, BARREL_SIZE and BARREL_FACINGS (wiki Barrel page,

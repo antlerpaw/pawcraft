@@ -23,6 +23,26 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.36.0, użycie pulpitu (lectern).
+  lecternUse oraz createLectern, lecternTurnPage, tickLectern,
+  lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,
+  LECTERN_MAX_PAGES i LECTERN_FACINGS (wiki Lectern, model Java;
+  stanowisko bibliotekarza): trzyma jedną książkę z piórem
+  (writable_book) albo napisaną książkę, którą wielu graczy czyta
+  naraz, zwykła i zaklęta książka są odrzucane. Postawienie
+  zużywa jedną książkę, użycie zajętego pulpitu czyta otwartą
+  stronę, zabranie oddaje książkę bez zmian, książka ma najwyżej
+  100 stron. Obrócenie strony wysyła puls redstone pełnej siły
+  na jeden tick gry. Komparator czyta otwartą stronę: brak
+  książki 0, książka jednostronicowa 15, inaczej
+  floor(1 + 14 * (strona - 1) / (strony - 1)), więc książka
+  15 stron idzie co 1 od 1 do 15. Rozbicie upuszcza najpierw
+  książkę, potem pulpit. Demo na stronie PawCraft. Testy
+  149/149. Uczciwe braki: brak ekranu pulpitu w PawCraft UI,
+  dźwięk strony niemodelowany, gry nie wpinają jeszcze pulpitu
+  w mapy, kopie vendored w Bedwars i Skyblock czekają na sync,
+  pełne 1:1 niezgłaszane.
+
 - 2026-12-28: PawCraft 0.35.0, użycie beczki (barrel).
   barrelUse oraz createBarrel, barrelClose, barrelSignal,
   barrelBreak, BARREL_SIZE i BARREL_FACINGS (wiki Barrel, model
