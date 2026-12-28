@@ -23,6 +23,36 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-28: PawCraft 0.43.0, użycie wielkiego pieca
+  (blast furnace). blastFurnaceUse oraz createBlastFurnace,
+  tickBlastFurnace, blastFurnaceClaim, blastFurnaceBreak,
+  blastFurnaceTakeOutput, blastFurnaceRecipeFor,
+  blastFurnaceLight, BLAST_RECIPES i stałe BLAST (wiki Blast
+  Furnace, model Java; miejsce pracy armorera): craftowany z
+  5 iron ingot wokół furnace nad 3 smooth stone, hardness i
+  blast resistance 3.5, pickaxe wymagany żeby wypadł,
+  zniszczenie ręką wysypuje tylko zawartość. Przetapia tylko
+  rudy, surowe metale, ancient debris oraz metalowe narzędzia
+  i zbroje, dwa razy szybciej niż furnace, 5 sekund na item,
+  ale paliwo też pali się dwa razy szybciej, więc jeden coal
+  nadal przetapia 8 itemów, w 40 sekund zamiast 80. Jedzenie,
+  sand, cobblestone, logi i clay są odrzucane przy wkładaniu
+  i nigdy go nie zapalają. Zapalony daje światło 13. XP z
+  receptury jest magazynowane i wypłacane zaokrąglone w dół
+  przy zabraniu outputu, ułamek zostaje. Niezajęty piec
+  zamienia pobliskiego bezrobotnego dorosłego villagera z
+  ważną ścieżką w armorera z ofertami armorera; dzieci,
+  nitwici, zatrudnieni i handlujący villagerzy nigdy go nie
+  przejmują, drugi villager nie weźmie zajętego pieca.
+  Zniszczenie wysypuje input, paliwo i output oraz
+  odclaimowuje: armorer bez handlu traci profesję i oferty,
+  handlujący trzyma zablokowaną profesję i traci tylko
+  miejsce pracy. Demo na stronie PawCraft. Testy 163/163.
+  Szczere braki: hoppery, sygnał comparatora i pathfinding
+  villagerów nie podpięte, gry nie stawiają jeszcze blast
+  furnace, kopie vendored w Bedwars i Skyblock czekają na
+  sync, pełne 1:1 nieogłoszone.
+
 - 2026-12-28: PawCraft 0.42.0, użycie stołu płatnerskiego
   (fletching table). fletchingTableUse oraz
   createFletchingTable, fletchingTableClaim,

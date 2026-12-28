@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.42.0');
+  assert.equal(PAWCRAFT_VERSION, '0.43.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.42.0');
+  assert.equal(PAWCRAFT_VERSION, '0.43.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -3808,5 +3808,91 @@ test('0.42.0 fletching table: claim refusals and break', () => {
   assert.equal(pro.profession, 'fletcher');
   assert.equal(pro.workstation, null);
   assert.equal(fletchingTableClaim(createFletchingTable(), pro)
+    .reason, 'traded');
+});
+
+import { createBlastFurnace, blastFurnaceUse, tickBlastFurnace,
+  blastFurnaceClaim, blastFurnaceBreak, blastFurnaceTakeOutput,
+  blastFurnaceRecipeFor, blastFurnaceLight, BLAST_RECIPES,
+  BLAST_RECIPE, BLAST_COOK_SECONDS, BLAST_HARDNESS }
+  from './pawcraft.js';
+test('0.43.0 blast furnace: 2x metal only, same fuel per item', () => {
+  const b = createBlastFurnace();
+  assert.equal(BLAST_HARDNESS, 3.5);
+  assert.equal(BLAST_COOK_SECONDS, 5);
+  assert.deepEqual(BLAST_RECIPE,
+    { iron_ingot: 5, furnace: 1, smooth_stone: 3 });
+  assert.ok(BLAST_RECIPES.length >= 50);
+  assert.equal(blastFurnaceRecipeFor('ancient_debris')
+    .output.id, 'netherite_scrap');
+  assert.equal(blastFurnaceRecipeFor('iron_chestplate')
+    .output.id, 'iron_nugget');
+  assert.equal(blastFurnaceRecipeFor('beef'), null);
+  // Use slots input and fuel, refuses food and sand untouched.
+  let r = blastFurnaceUse(b, { id: 'raw_iron', count: 8 });
+  assert.equal(r.slot, 'input'); assert.equal(r.consumed, 8);
+  r = blastFurnaceUse(b, { id: 'coal', count: 1 });
+  assert.equal(r.slot, 'fuel'); assert.equal(r.consumed, 1);
+  r = blastFurnaceUse(b, { id: 'beef', count: 1 });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'not-smeltable');
+  assert.equal(r.consumed, 0);
+  assert.equal(blastFurnaceUse(b, 'sand').reason, 'not-smeltable');
+  assert.equal(blastFurnaceUse(b).gui, 'blast_furnace');
+  // One coal: 8 items in 40 s, lit light 13 while burning.
+  r = tickBlastFurnace(b, 5);
+  assert.equal(r.smelted, 1); assert.equal(r.burning, true);
+  assert.equal(blastFurnaceLight(b), 13);
+  assert.deepEqual(b.output, { id: 'iron_ingot', count: 1 });
+  r = tickBlastFurnace(b, 35);
+  assert.equal(r.smelted, 7); assert.equal(r.burning, false);
+  assert.equal(b.output.count, 8); assert.equal(b.input, null);
+  assert.equal(blastFurnaceLight(b), 0);
+  // Stored XP 8 x 0.7 = 5.6, floored on take, fraction stays.
+  const take = blastFurnaceTakeOutput(b);
+  assert.deepEqual(take.output, { id: 'iron_ingot', count: 8 });
+  assert.equal(take.xp, 5);
+  assert.ok(Math.abs(b.storedXp - 0.6) < 1e-9);
+});
+test('0.43.0 blast furnace: claim refusals and break', () => {
+  const b = createBlastFurnace();
+  const baby = createVillager({ profession: 'none', baby: true });
+  assert.equal(blastFurnaceClaim(b, baby).reason, 'baby');
+  const nitwit = createVillager({ profession: 'nitwit' });
+  assert.equal(blastFurnaceClaim(b, nitwit).reason, 'nitwit');
+  const farmer = createVillager({ profession: 'farmer' });
+  assert.equal(blastFurnaceClaim(b, farmer).reason, 'employed');
+  const lost = createVillager({ profession: 'none' });
+  assert.equal(blastFurnaceClaim(b, lost,
+    { path: false }).reason, 'no-path');
+  assert.equal(blastFurnaceClaim(b, null).reason, 'no-villager');
+  assert.equal(blastFurnaceClaim(null, lost).reason, 'no-furnace');
+  const v = createVillager({ profession: 'none' });
+  const r = blastFurnaceClaim(b, v, { path: true });
+  assert.equal(r.ok, true); assert.equal(r.profession, 'armorer');
+  assert.equal(v.workstation, 'blast_furnace');
+  assert.ok(v.offers.length > 0);
+  const w = createVillager({ profession: 'none' });
+  assert.equal(blastFurnaceClaim(b, w).reason, 'claimed');
+  // Hand break: no block drop, contents spill, job lost.
+  blastFurnaceUse(b, { id: 'raw_gold', count: 2 });
+  blastFurnaceUse(b, { id: 'coal', count: 1 });
+  let br = blastFurnaceBreak(b, { tool: 'hand' });
+  assert.deepEqual(br.drops, [{ id: 'raw_gold', count: 2 },
+    { id: 'coal', count: 1 }]);
+  assert.equal(br.unclaimed, true);
+  assert.equal(br.lostProfession, true);
+  assert.equal(v.profession, 'none'); assert.equal(v.workstation, null);
+  assert.equal(blastFurnaceUse(b, 'raw_iron').reason, 'no-furnace');
+  assert.deepEqual(blastFurnaceBreak(b).drops, []);
+  // Pickaxe break drops itself; traded armorer keeps profession.
+  const b2 = createBlastFurnace();
+  const pro = createVillager({ profession: 'none' });
+  blastFurnaceClaim(b2, pro); pro.traded = true;
+  br = blastFurnaceBreak(b2, { tool: 'stone_pickaxe' });
+  assert.deepEqual(br.drops, [{ id: 'blast_furnace', count: 1 }]);
+  assert.equal(br.lostProfession, false);
+  assert.equal(pro.profession, 'armorer');
+  assert.equal(pro.workstation, null);
+  assert.equal(blastFurnaceClaim(createBlastFurnace(), pro)
     .reason, 'traded');
 });

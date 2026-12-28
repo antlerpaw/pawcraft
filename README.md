@@ -19,6 +19,35 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-28: PawCraft 0.43.0, blast furnace use.
+  blastFurnaceUse plus createBlastFurnace, tickBlastFurnace,
+  blastFurnaceClaim, blastFurnaceBreak,
+  blastFurnaceTakeOutput, blastFurnaceRecipeFor,
+  blastFurnaceLight, BLAST_RECIPES and the BLAST constants
+  (wiki Blast Furnace page, Java model; armorer job site):
+  crafted from 5 iron ingots around a furnace over 3 smooth
+  stone, hardness and blast resistance 3.5, a pickaxe is
+  required to drop it, hand break spills only the contents.
+  It smelts only ores, raw metals, ancient debris and metal
+  tools or armor, twice as fast as a furnace at 5 seconds
+  per item, but fuel burns twice as fast too, so one coal
+  still smelts 8 items, in 40 seconds instead of 80. Food,
+  sand, cobblestone, logs and clay are refused when slotted
+  and never light it. Lit it emits light level 13. Recipe XP
+  is stored and paid floored when the output is taken, the
+  fraction stays stored. An unclaimed furnace turns a nearby
+  unemployed adult villager with a valid path into an armorer
+  with armorer offers; babies, nitwits, employed and traded
+  villagers never claim it, nor does a second villager take a
+  claimed furnace. Breaking spills input, fuel and output
+  and unclaims: an untraded armorer loses profession and
+  offers, a traded one keeps the locked profession and loses
+  only the site. Live demo on the PawCraft page. Tests
+  163/163. Honest gaps: hopper feeding, comparator signal and
+  villager pathfinding not wired, games do not place blast
+  furnaces yet, vendored copies in Bedwars and Skyblock still
+  need the sync, full 1:1 not claimed.
+
 - 2026-12-28: PawCraft 0.42.0, fletching table use.
   fletchingTableUse plus createFletchingTable,
   fletchingTableClaim, fletchingTableBreak and the FLETCHING

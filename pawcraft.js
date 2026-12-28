@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.42.0';
+export const PAWCRAFT_VERSION = '0.43.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -3573,6 +3573,197 @@ export function fletchingTableBreak(state, opts = {}) {
   return { drops: [{ id: FLETCHING_TABLE_ID, count: 1 }],
     tool: opts.tool ?? 'hand', unclaimed: wasClaimed,
     lostProfession, ...fletchingView(state) };
+}
+
+// Blast furnace use (wiki Blast Furnace page, Java model): the
+// armorer job site block. Crafted from 5 iron ingots around a
+// furnace over 3 smooth stone, hardness and blast resistance
+// 3.5, a pickaxe is required to drop it. It smelts only ores,
+// raw metals, ancient debris and metal tools or armor, twice
+// as fast as a furnace (100 ticks, 5 seconds per item), but
+// fuel burns twice as fast too, so one coal still smelts 8
+// items, just in 40 seconds instead of 80. Food, sand,
+// cobblestone, logs and clay are refused and never light it.
+// Lit it emits light level 13. Smelting stores recipe XP,
+// paid out floored when the output is taken, the fraction
+// stays stored. An unclaimed blast furnace turns a nearby
+// unemployed adult villager with a valid path into an armorer;
+// babies, nitwits and already employed or traded villagers
+// never claim it. Breaking spills input, fuel and output and
+// unclaims: an untraded armorer loses the profession and
+// offers, a traded one keeps the locked profession.
+export const BLAST_FURNACE_ID = 'blast_furnace';
+export const BLAST_PROFESSION = 'armorer';
+export const BLAST_HARDNESS = 3.5;
+export const BLAST_BLAST_RESISTANCE = 3.5;
+export const BLAST_COOK_SECONDS = 5;
+export const BLAST_COOK_TICKS = 100;
+export const BLAST_LIGHT_LIT = 13;
+export const BLAST_RECIPE = { iron_ingot: 5, furnace: 1,
+  smooth_stone: 3 };
+const blastRecipe = (input, output, xp) =>
+  ({ input, output: { id: output, count: 1 }, xp });
+export const BLAST_RECIPES = [
+  blastRecipe('raw_iron', 'iron_ingot', 0.7),
+  blastRecipe('raw_gold', 'gold_ingot', 1),
+  blastRecipe('raw_copper', 'copper_ingot', 0.7),
+  blastRecipe('iron_ore', 'iron_ingot', 0.7),
+  blastRecipe('deepslate_iron_ore', 'iron_ingot', 0.7),
+  blastRecipe('gold_ore', 'gold_ingot', 1),
+  blastRecipe('deepslate_gold_ore', 'gold_ingot', 1),
+  blastRecipe('copper_ore', 'copper_ingot', 0.7),
+  blastRecipe('deepslate_copper_ore', 'copper_ingot', 0.7),
+  blastRecipe('ancient_debris', 'netherite_scrap', 2),
+  blastRecipe('coal_ore', 'coal', 0.1),
+  blastRecipe('deepslate_coal_ore', 'coal', 0.1),
+  blastRecipe('diamond_ore', 'diamond', 1),
+  blastRecipe('deepslate_diamond_ore', 'diamond', 1),
+  blastRecipe('emerald_ore', 'emerald', 1),
+  blastRecipe('deepslate_emerald_ore', 'emerald', 1),
+  blastRecipe('lapis_ore', 'lapis_lazuli', 0.2),
+  blastRecipe('deepslate_lapis_ore', 'lapis_lazuli', 0.2),
+  blastRecipe('redstone_ore', 'redstone', 0.7),
+  blastRecipe('deepslate_redstone_ore', 'redstone', 0.7),
+  blastRecipe('nether_gold_ore', 'gold_nugget', 0.1),
+  blastRecipe('nether_quartz_ore', 'quartz', 0.2),
+  ...['iron', 'golden', 'copper', 'chainmail'].flatMap((m) =>
+    ['sword', 'pickaxe', 'axe', 'shovel', 'hoe', 'helmet',
+      'chestplate', 'leggings', 'boots']
+      .filter((t) => m !== 'chainmail'
+        || ['helmet', 'chestplate', 'leggings', 'boots']
+          .includes(t))
+      .map((t) => blastRecipe(m + '_' + t,
+        m === 'golden' ? 'gold_nugget'
+          : m === 'copper' ? 'copper_nugget' : 'iron_nugget', 0.1))),
+];
+export function blastFurnaceRecipeFor(id) {
+  return BLAST_RECIPES.find((r) => r.input === id) || null;
+}
+export function createBlastFurnace(opts = {}) {
+  return { ...createFurnace(), id: BLAST_FURNACE_ID,
+    cookTotal: BLAST_COOK_SECONDS, claimedBy: null,
+    villager: null, broken: false, uses: 0, storedXp: 0 };
+}
+const blastView = (state) => ({
+  claimedBy: state?.claimedBy ?? null,
+  claimed: !!(state && state.claimedBy != null),
+  broken: !!state?.broken, uses: state?.uses ?? 0,
+  lit: !!(state && state.burnLeft > 0),
+  light: state && state.burnLeft > 0 ? BLAST_LIGHT_LIT : 0,
+  input: state?.input ?? null, fuel: state?.fuel ?? null,
+  output: state?.output ?? null,
+  storedXp: state?.storedXp ?? 0 });
+export function blastFurnaceLight(state) {
+  return blastView(state).light;
+}
+// Use opens the GUI; with an item it slots it: blast-smeltable
+// items go to input, fuels to fuel, anything else is refused
+// and nothing is consumed. Returns how many were taken.
+export function blastFurnaceUse(state, item = null, opts = {}) {
+  if (!state || state.broken) return { ok: false,
+    reason: 'no-furnace', gui: null, consumed: 0,
+    ...blastView(state) };
+  state.uses = (state.uses ?? 0) + 1;
+  const id = String(item?.id ?? item ?? '') || null;
+  if (!id) return { ok: true, reason: 'opened',
+    gui: BLAST_FURNACE_ID, consumed: 0, ...blastView(state) };
+  const count = Math.max(1, Math.floor(item?.count ?? 1));
+  const slot = blastFurnaceRecipeFor(id) ? 'input'
+    : fuelSeconds(id, opts.fuels) > 0 ? 'fuel' : null;
+  if (!slot) return { ok: false, reason: 'not-smeltable',
+    gui: BLAST_FURNACE_ID, consumed: 0, item: id,
+    ...blastView(state) };
+  const cur = state[slot];
+  if (cur && cur.id !== id) return { ok: false,
+    reason: 'slot-occupied', gui: BLAST_FURNACE_ID,
+    consumed: 0, item: id, slot, ...blastView(state) };
+  const room = maxStack(id, opts.defs) - (cur?.count ?? 0);
+  const taken = Math.min(room, count);
+  if (taken <= 0) return { ok: false, reason: 'slot-full',
+    gui: BLAST_FURNACE_ID, consumed: 0, item: id, slot,
+    ...blastView(state) };
+  if (cur) cur.count += taken;
+  else state[slot] = makeStack(id, taken);
+  return { ok: true, reason: 'slotted', gui: BLAST_FURNACE_ID,
+    consumed: taken, item: id, slot, ...blastView(state) };
+}
+// Advance dt seconds: cookTotal 5 plus halved fuel burn times
+// give 2x speed at the same items per fuel as a furnace.
+export function tickBlastFurnace(state, dt, opts = {}) {
+  if (!state || state.broken) return { smelted: 0, lit: false,
+    burning: false, xp: 0, ...blastView(state) };
+  const recipe = state.input
+    ? blastFurnaceRecipeFor(state.input.id) : null;
+  const src = opts.fuels || FUEL_SECONDS;
+  const fuels = {};
+  for (const k of Object.keys(src)) fuels[k] = src[k] / 2;
+  const r = tickFurnace(state, dt,
+    { ...opts, recipes: BLAST_RECIPES, fuels });
+  const xp = recipe ? r.smelted * recipe.xp : 0;
+  state.storedXp = (state.storedXp ?? 0) + xp;
+  return { ...r, xp, ...blastView(state) };
+}
+export function blastFurnaceTakeOutput(state) {
+  if (!state || state.broken || !state.output)
+    return { output: null, xp: 0, ...blastView(state) };
+  const output = state.output; state.output = null;
+  const xp = Math.floor(state.storedXp ?? 0);
+  state.storedXp = (state.storedXp ?? 0) - xp;
+  return { ...blastView(state), output, xp };
+}
+export function blastFurnaceClaim(state, villager, opts = {}) {
+  const base = { ok: false, profession: null,
+    ...blastView(state) };
+  if (!state || state.broken) return { ...base,
+    reason: 'no-furnace' };
+  if (!villager) return { ...base, reason: 'no-villager' };
+  if (state.claimedBy != null
+      && state.claimedBy !== (villager.id ?? villager))
+    return { ...base, reason: 'claimed' };
+  if (villager.baby) return { ...base, reason: 'baby' };
+  if (villager.profession === 'nitwit')
+    return { ...base, reason: 'nitwit' };
+  if (villager.traded) return { ...base, reason: 'traded' };
+  if (villager.profession && villager.profession !== 'none'
+      && villager.profession !== BLAST_PROFESSION)
+    return { ...base, reason: 'employed' };
+  if (opts.path === false) return { ...base, reason: 'no-path' };
+  villager.profession = BLAST_PROFESSION;
+  villager.workstation = BLAST_FURNACE_ID;
+  if (typeof VILLAGER_OFFERS !== 'undefined'
+      && Array.isArray(VILLAGER_OFFERS[BLAST_PROFESSION]))
+    villager.offers = VILLAGER_OFFERS[BLAST_PROFESSION]
+      .map((o) => ({ uses: 0, demand: 0, ...o }));
+  state.claimedBy = villager.id ?? villager;
+  state.villager = villager;
+  return { ok: true, reason: 'claimed',
+    profession: BLAST_PROFESSION, ...blastView(state) };
+}
+export function blastFurnaceBreak(state, opts = {}) {
+  if (!state || state.broken) return { drops: [],
+    unclaimed: false, lostProfession: false,
+    ...blastView(state) };
+  const v = opts.villager ?? state.villager;
+  let lostProfession = false;
+  if (v && v.workstation === BLAST_FURNACE_ID) {
+    v.workstation = null;
+    if (!v.traded && v.profession === BLAST_PROFESSION) {
+      v.profession = 'none'; v.offers = [];
+      lostProfession = true;
+    }
+  }
+  const tool = String(opts.tool ?? 'hand');
+  const drops = [];
+  if (/(^|_)pickaxe$/.test(tool))
+    drops.push({ id: BLAST_FURNACE_ID, count: 1 });
+  for (const slot of ['input', 'fuel', 'output'])
+    if (state[slot]) drops.push({ ...state[slot] });
+  const wasClaimed = state.claimedBy != null;
+  state.claimedBy = null; state.villager = null;
+  state.input = null; state.fuel = null; state.output = null;
+  state.burnLeft = 0; state.broken = true;
+  return { drops, tool, unclaimed: wasClaimed,
+    lostProfession, ...blastView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.
