@@ -23,6 +23,28 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.76.0, użycie furnace minecart.
+  furnaceMinecartUse plus createFurnaceMinecart,
+  furnaceMinecartBreak i stałe FURNACE_MINECART
+  (wiki Minecart with Furnace, model Java):
+  shapeless furnace plus minecart daje 1,
+  stack 1, szerokość 0.98, wysokość 0.7, 4
+  health, dropi 1 furnace minecart. Stawiany
+  na dowolnym rail, nie da się jechać, brak
+  GUI. Paliwo tylko coal albo charcoal, coal
+  block i blaze rod odrzucane, zużywane od
+  razu, ruch w klikniętym kierunku. Każde
+  paliwo dodaje 3600 ticków (180 sekund),
+  limit 32767 ticków. Prędkość stała 4 bloki
+  na sekundę, 720 bloków na paliwo, nigdy
+  szybciej z górki ani na powered rail,
+  nigdy wolniej pod górkę ani ciągnąc carty;
+  ciągnięcie maks. 4 carty. Demo na stronie
+  PawCraft. Testy 207/207. Luki: fizyka
+  cartów, zbocza, kolizje, łączenie pociągów
+  i gry stawiające carty nie są modelowane,
+  kopie w Bedwars i Skyblock czekają na sync,
+  pełne 1:1 nie jest deklarowane.
 - 2026-12-29: PawCraft 0.75.0, użycie chest minecart.
   chestMinecartUse plus createChestMinecart,
   chestMinecartBreak, chestMinecartSignal i

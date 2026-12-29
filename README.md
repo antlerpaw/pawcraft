@@ -19,6 +19,28 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.76.0, furnace minecart use.
+  furnaceMinecartUse plus createFurnaceMinecart,
+  furnaceMinecartBreak and the FURNACE_MINECART
+  constants (wiki Minecart with Furnace page,
+  Java model): shapeless furnace plus minecart
+  yields 1, stack 1, 0.98 wide, 0.7 high, 4
+  health, drops 1 furnace minecart. Placed on
+  any rail, cannot be ridden, no GUI. Only
+  coal or charcoal fuel it, coal block and
+  blaze rod refused, consumed at once, moving
+  in the clicked direction. Each fuel adds
+  3600 ticks (180 seconds), cap 32767 ticks.
+  Powered speed is a constant 4 blocks a
+  second, 720 blocks per fuel, never faster
+  downhill or on powered rails, never slower
+  uphill or hauling carts; pulling caps at 4
+  carts. Demo on the PawCraft page. Tests
+  207/207. Gaps: cart physics loop, slopes,
+  collisions, train coupling and games placing
+  carts are not modeled, vendored copies in
+  Bedwars and Skyblock still await sync, full
+  1:1 is not claimed.
 - 2026-12-29: PawCraft 0.75.0, chest minecart use.
   chestMinecartUse plus createChestMinecart,
   chestMinecartBreak, chestMinecartSignal and

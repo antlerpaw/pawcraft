@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.75.0';
+export const PAWCRAFT_VERSION = '0.76.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8726,6 +8726,133 @@ export function chestMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...chestCartView(state) };
+}
+
+// Minecart with furnace: wiki Minecart with
+// Furnace page, Java model. Shapeless craft
+// furnace plus minecart yields 1, stack 1,
+// 0.98 wide, 0.7 high, 4 health, drops 1
+// furnace minecart. Placed on any rail,
+// cannot be ridden, no GUI. Only coal or
+// charcoal fuel it (coal block and blaze rod
+// refused), consumed at once, cart moves in
+// the clicked direction. Each fuel adds 3600
+// ticks (180 s), cap 32767 ticks. Powered
+// speed is a constant 4 blocks a second,
+// 720 blocks per fuel, never faster downhill
+// or on powered rails, never slower uphill,
+// on inactive powered rails or pushing and
+// pulling carts; pulling caps at 4 carts.
+// Not modeled: cart physics loop, slopes,
+// collisions, train coupling, games placing
+// carts.
+export const FURNACE_MINECART_ID = 'furnace_minecart';
+export const FURNACE_MINECART_CRAFT = ['furnace', 'minecart'];
+export const FURNACE_MINECART_YIELD = 1;
+export const FURNACE_MINECART_STACK = 1;
+export const FURNACE_MINECART_WIDTH = 0.98;
+export const FURNACE_MINECART_HEIGHT = 0.7;
+export const FURNACE_MINECART_HEALTH = 4;
+export const FURNACE_MINECART_FUELS = ['coal', 'charcoal'];
+export const FURNACE_MINECART_FUEL_TICKS = 3600;
+export const FURNACE_MINECART_FUEL_MAX = 32767;
+export const FURNACE_MINECART_SPEED = 4;
+export const FURNACE_MINECART_RANGE_PER_FUEL = 720;
+export const FURNACE_MINECART_PULL_MAX = 4;
+export function createFurnaceMinecart(opts = {}) {
+  return { id: FURNACE_MINECART_ID, variant: 'furnace',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false,
+    direction: opts.direction || null,
+    distance: 0,
+    fuelTicks: Math.max(0, Math.min(
+      FURNACE_MINECART_FUEL_MAX, opts.fuelTicks || 0)) };
+}
+const furnaceCartView = (state) => ({
+  id: state?.broken ? null : FURNACE_MINECART_ID,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  fuelTicks: state?.fuelTicks || 0,
+  powered: !!state && !state.broken && state.fuelTicks > 0,
+  direction: state?.direction || null,
+  distance: state?.distance || 0,
+  speed: state && !state.broken && state.fuelTicks > 0
+    ? FURNACE_MINECART_SPEED : (state?.speed || 0),
+  broken: !!state?.broken });
+export function furnaceMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...furnaceCartView(state) });
+  if (!state || state.broken) return fail('no-furnace-minecart');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...furnaceCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  if (opts.open) return fail('no-gui');
+  const fuel = opts.fuel || opts.feed;
+  if (fuel !== undefined) {
+    const id = typeof fuel === 'string' ? fuel : fuel.id;
+    const count = typeof fuel === 'string' ? 1
+      : (fuel.count || 1);
+    if (!FURNACE_MINECART_FUELS.includes(id))
+      return fail('invalid-fuel');
+    state.fuelTicks = Math.min(FURNACE_MINECART_FUEL_MAX,
+      state.fuelTicks + FURNACE_MINECART_FUEL_TICKS * count);
+    state.direction = opts.direction || state.direction
+      || 'east';
+    state.speed = FURNACE_MINECART_SPEED;
+    return { ok: true, reason: 'fueled', consumed: count,
+      observerUpdate: true, ...furnaceCartView(state) };
+  }
+  if (opts.tick !== undefined) {
+    const used = Math.min(state.fuelTicks,
+      Math.max(0, opts.tick));
+    state.fuelTicks -= used;
+    state.distance += FURNACE_MINECART_SPEED * used / 20;
+    if (!state.fuelTicks) state.speed = 0;
+    return { ok: true,
+      reason: state.fuelTicks ? 'powered' : 'fuel-empty',
+      observerUpdate: false, ...furnaceCartView(state) };
+  }
+  if (opts.pushCarts !== undefined
+      || opts.pullCarts !== undefined) {
+    if (!state.fuelTicks) return fail('unpowered');
+    const pulled = Math.min(FURNACE_MINECART_PULL_MAX,
+      opts.pullCarts || 0);
+    return { ok: true, reason: 'hauling',
+      pushed: opts.pushCarts || 0, pulled,
+      observerUpdate: false, ...furnaceCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined
+      || opts.terrain !== undefined) {
+    if (state.fuelTicks) {
+      state.speed = FURNACE_MINECART_SPEED;
+      return { ok: true, reason: 'constant-speed',
+        observerUpdate: false, ...furnaceCartView(state) };
+    }
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw));
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...furnaceCartView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...furnaceCartView(state) };
+}
+export function furnaceMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...furnaceCartView(state) };
+  state.broken = true; state.speed = 0; state.fuelTicks = 0;
+  return { drops: opts.creative ? []
+      : [{ id: FURNACE_MINECART_ID, count: 1 }],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...furnaceCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

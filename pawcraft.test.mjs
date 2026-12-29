@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.75.0');
+  assert.equal(PAWCRAFT_VERSION, '0.76.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.75.0');
+  assert.equal(PAWCRAFT_VERSION, '0.76.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6489,4 +6489,53 @@ test('chest minecart: 27 slots, signal, spill', () => {
     [{ id: 'chest_minecart', count: 1 },
      { id: 'cobblestone', count: 63 },
      { id: 'cobblestone', count: 64 }]);
+});
+
+import { createFurnaceMinecart, furnaceMinecartUse,
+  furnaceMinecartBreak, FURNACE_MINECART_ID,
+  FURNACE_MINECART_CRAFT, FURNACE_MINECART_FUEL_TICKS,
+  FURNACE_MINECART_FUEL_MAX, FURNACE_MINECART_SPEED }
+  from './pawcraft.js';
+test('furnace minecart: coal only, 3600 ticks, 4 m/s', () => {
+  assert.equal(FURNACE_MINECART_ID, 'furnace_minecart');
+  assert.deepEqual(FURNACE_MINECART_CRAFT,
+    ['furnace', 'minecart']);
+  assert.equal(FURNACE_MINECART_FUEL_TICKS, 3600);
+  assert.equal(FURNACE_MINECART_SPEED, 4);
+  const a = createFurnaceMinecart({});
+  assert.equal(furnaceMinecartUse(a,
+    { fuel: 'coal' }).reason, 'not-placed');
+  assert.equal(furnaceMinecartUse(a,
+    { place: true }).reason, 'needs-rail');
+  assert.equal(furnaceMinecartUse(a,
+    { place: true, onRail: true }).reason, 'placed');
+  assert.equal(furnaceMinecartUse(a,
+    { ride: 'jan' }).reason, 'not-rideable');
+  assert.equal(furnaceMinecartUse(a,
+    { open: true }).reason, 'no-gui');
+  assert.equal(furnaceMinecartUse(a,
+    { fuel: 'coal_block' }).reason, 'invalid-fuel');
+  assert.equal(furnaceMinecartUse(a,
+    { fuel: 'blaze_rod' }).reason, 'invalid-fuel');
+  let r = furnaceMinecartUse(a,
+    { fuel: 'charcoal', direction: 'west' });
+  assert.equal(r.reason, 'fueled');
+  assert.equal(r.fuelTicks, 3600);
+  assert.equal(r.speed, 4);
+  assert.equal(r.direction, 'west');
+  r = furnaceMinecartUse(a, { speed: 8, terrain: 'downhill' });
+  assert.equal(r.speed, 4);
+  r = furnaceMinecartUse(a, { pullCarts: 9, pushCarts: 2 });
+  assert.equal(r.pulled, 4);
+  assert.equal(r.pushed, 2);
+  r = furnaceMinecartUse(a, { tick: 3600 });
+  assert.equal(r.reason, 'fuel-empty');
+  assert.equal(r.distance, 720);
+  assert.equal(r.speed, 0);
+  const full = createFurnaceMinecart({ onRail: true,
+    fuelTicks: FURNACE_MINECART_FUEL_MAX });
+  assert.equal(furnaceMinecartUse(full,
+    { fuel: 'coal' }).fuelTicks, 32767);
+  assert.deepEqual(furnaceMinecartBreak(a).drops,
+    [{ id: 'furnace_minecart', count: 1 }]);
 });
