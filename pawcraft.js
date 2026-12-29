@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.73.0';
+export const PAWCRAFT_VERSION = '0.74.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8506,6 +8506,93 @@ export function railBreak(state, opts = {}) {
     state.support = false; return railDrop(state, 'support-loss');
   }
   return railDrop(state, 'break');
+}
+
+// Minecart: wiki Minecart page, Java model.
+// Craft 5 iron ingots in a U yields 1, stack 1,
+// size 0.98 wide, 0.7 high, drops 1 minecart.
+// Placed only on a rail, carries one rider,
+// top speed 8 blocks a second per axis. One
+// pickaxe, sword or axe hit drops it, cactus
+// contact and arrows destroy it into a drop.
+// Variants craft from minecart plus chest,
+// furnace, hopper or TNT and cannot be ridden.
+// Not modeled: cart physics loop, slopes,
+// collisions, dispenser placement in world,
+// games placing carts.
+export const MINECART_ID = 'minecart';
+export const MINECART_CRAFT = ['iron_ingot'];
+export const MINECART_CRAFT_COUNTS = { iron_ingot: 5 };
+export const MINECART_YIELD = 1;
+export const MINECART_STACK = 1;
+export const MINECART_WIDTH = 0.98;
+export const MINECART_HEIGHT = 0.7;
+export const MINECART_MAX_SPEED = 8;
+export const MINECART_VARIANTS = { chest: 'chest_minecart',
+  furnace: 'furnace_minecart', hopper: 'hopper_minecart',
+  tnt: 'tnt_minecart' };
+export function createMinecart(opts = {}) {
+  const variant = MINECART_VARIANTS[opts.variant]
+    ? opts.variant : null;
+  return { id: variant ? MINECART_VARIANTS[variant]
+      : MINECART_ID,
+    variant, placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false };
+}
+const minecartView = (state) => ({
+  id: state?.broken ? null : (state?.id || MINECART_ID),
+  variant: state?.variant || null,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  rider: state?.rider || null,
+  speed: state?.speed || 0,
+  broken: !!state?.broken });
+export function minecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...minecartView(state) });
+  if (!state || state.broken) return fail('no-minecart');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...minecartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) {
+    if (state.variant) return fail('variant-not-rideable');
+    if (state.rider) return fail('occupied');
+    state.rider = opts.ride || 'player';
+    return { ok: true, reason: 'riding',
+      observerUpdate: true, ...minecartView(state) };
+  }
+  if (opts.dismount) {
+    const was = state.rider; state.rider = null;
+    return { ok: true, reason: was ? 'dismounted' : 'empty',
+      observerUpdate: !!was, ...minecartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw));
+    if (!state.onRail) state.speed *= RAIL_EMPTY_FRICTION;
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...minecartView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...minecartView(state) };
+}
+export function minecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...minecartView(state) };
+  state.broken = true; state.rider = null; state.speed = 0;
+  const cause = opts.cactus ? 'cactus'
+    : opts.arrow ? 'shot'
+    : opts.creative ? 'creative' : 'break';
+  return { drops: opts.creative ? []
+      : [{ id: state.id, count: 1 }],
+    cause, ...minecartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

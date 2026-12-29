@@ -23,6 +23,24 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.74.0, użycie minecart.
+  minecartUse plus createMinecart,
+  minecartBreak i stałe MINECART (wiki
+  Minecart, model Java): crafting z 5 iron
+  ingot w U, daje 1, stack 1, szerokość
+  0.98, wysokość 0.7, dropi 1 minecart.
+  Stawiany tylko na rail, jeden pasażer,
+  max 8 bloków na sekundę na oś. Jeden hit
+  pickaxe, sword albo axe dropi, cactus i
+  strzały niszczą do dropu. Warianty chest,
+  furnace, hopper i TNT z minecart plus
+  blok, nie da się jechać. Demo na stronie
+  PawCraft. Testy 205/205. Luki: fizyka
+  cartów, zbocza, kolizje, dispenser w
+  świecie i gry stawiające carty nie są
+  modelowane, vendored kopie w Bedwars i
+  Skyblock dalej czekają na sync, pełne
+  1:1 nie jest twierdzone.
 - 2026-12-28: PawCraft 0.73.0, użycie rail.
   railUse plus createRail, railBreak,
   railCurved i stałe RAIL (wiki Rail, model

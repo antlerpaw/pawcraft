@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.73.0');
+  assert.equal(PAWCRAFT_VERSION, '0.74.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.73.0');
+  assert.equal(PAWCRAFT_VERSION, '0.74.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6403,4 +6403,44 @@ test('rail: curve, cart friction, fragile', () => {
   assert.equal(r.reason, 'support-loss');
   assert.deepEqual(r.drops, [{ id: 'rail', count: 1 }]);
   assert.deepEqual(railBreak(createRail({}), { lava: true }).drops, []);
+});
+
+import { createMinecart, minecartUse, minecartBreak,
+  MINECART_ID, MINECART_STACK, MINECART_MAX_SPEED,
+  MINECART_CRAFT_COUNTS, MINECART_VARIANTS }
+  from './pawcraft.js';
+test('minecart: place on rail, ride, cap, drop', () => {
+  assert.equal(MINECART_ID, 'minecart');
+  assert.equal(MINECART_STACK, 1);
+  assert.equal(MINECART_MAX_SPEED, 8);
+  assert.deepEqual(MINECART_CRAFT_COUNTS, { iron_ingot: 5 });
+  assert.equal(MINECART_VARIANTS.tnt, 'tnt_minecart');
+  const a = createMinecart({});
+  assert.equal(minecartUse(a, { place: true }).reason,
+    'needs-rail');
+  assert.equal(minecartUse(a, { ride: 'jan' }).reason,
+    'not-placed');
+  let r = minecartUse(a, { place: true, onRail: true });
+  assert.equal(r.reason, 'placed');
+  r = minecartUse(a, { ride: 'jan' });
+  assert.equal(r.reason, 'riding');
+  assert.equal(minecartUse(a, { ride: 'mob' }).reason,
+    'occupied');
+  r = minecartUse(a, { speed: 99 });
+  assert.equal(r.speed, 8);
+  r = minecartUse(a, { speed: -99 });
+  assert.equal(r.speed, -8);
+  assert.equal(minecartUse(a, { dismount: true }).reason,
+    'dismounted');
+  const v = createMinecart({ variant: 'chest', onRail: true });
+  assert.equal(v.id, 'chest_minecart');
+  assert.equal(minecartUse(v, { ride: 'jan' }).reason,
+    'variant-not-rideable');
+  assert.deepEqual(minecartBreak(v, { cactus: true }).drops,
+    [{ id: 'chest_minecart', count: 1 }]);
+  assert.deepEqual(minecartBreak(createMinecart(
+    { onRail: true }), { arrow: true }).drops,
+    [{ id: 'minecart', count: 1 }]);
+  assert.deepEqual(minecartBreak(createMinecart(
+    { onRail: true }), { creative: true }).drops, []);
 });

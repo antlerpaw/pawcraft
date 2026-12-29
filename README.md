@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.74.0, minecart use.
+  minecartUse plus createMinecart,
+  minecartBreak and the MINECART constants
+  (wiki Minecart page, Java model): crafted
+  from 5 iron ingots in a U, yields 1, stack
+  1, 0.98 wide, 0.7 high, drops 1 minecart.
+  Placed only on a rail, carries one rider,
+  top speed 8 blocks a second per axis. One
+  pickaxe, sword or axe hit drops it, cactus
+  contact and arrows destroy it into a drop.
+  Chest, furnace, hopper and TNT variants
+  craft from minecart plus the block and
+  cannot be ridden. Demo on the PawCraft
+  page. Tests 205/205. Gaps: cart physics
+  loop, slopes, collisions, dispenser
+  placement in world and games placing carts
+  are not modeled, vendored copies in
+  Bedwars and Skyblock still await sync,
+  full 1:1 is not claimed.
 - 2026-12-28: PawCraft 0.73.0, rail use.
   railUse plus createRail, railBreak,
   railCurved and the RAIL constants (wiki
