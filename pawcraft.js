@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.74.0';
+export const PAWCRAFT_VERSION = '0.75.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8593,6 +8593,139 @@ export function minecartBreak(state, opts = {}) {
   return { drops: opts.creative ? []
       : [{ id: state.id, count: 1 }],
     cause, ...minecartView(state) };
+}
+
+// Minecart with chest: wiki Chest Minecart page,
+// Java model. Shapeless craft chest plus minecart
+// yields 1, stack 1, 0.98 wide, 0.7 high, 4 health.
+// Placed on any rail, cannot be ridden, use opens
+// 27 slots like a single chest, even with a solid
+// block above. Hoppers below extract, droppers
+// facing its space insert. Comparator through a
+// detector rail reads fullness like a chest: 0
+// empty, else 1 plus floor(14 times average slot
+// fullness). Load raises momentum loss: drag
+// factor 0.98 + 0.001 * (15 - signal), so a full
+// cart keeps less speed than an empty one.
+// Breaking drops 1 chest minecart plus contents.
+// Not modeled: cart physics loop, slopes,
+// collisions, loot tables, games placing carts.
+export const CHEST_MINECART_ID = 'chest_minecart';
+export const CHEST_MINECART_CRAFT = ['chest', 'minecart'];
+export const CHEST_MINECART_YIELD = 1;
+export const CHEST_MINECART_STACK = 1;
+export const CHEST_MINECART_SLOTS = 27;
+export const CHEST_MINECART_WIDTH = 0.98;
+export const CHEST_MINECART_HEIGHT = 0.7;
+export const CHEST_MINECART_HEALTH = 4;
+export function createChestMinecart(opts = {}) {
+  const slots = Array(CHEST_MINECART_SLOTS).fill(null);
+  (opts.slots || []).slice(0, CHEST_MINECART_SLOTS)
+    .forEach((s, i) => { if (s) slots[i] = { ...s }; });
+  return { id: CHEST_MINECART_ID, variant: 'chest',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false, slots };
+}
+export function chestMinecartSignal(state) {
+  if (!state || state.broken) return 0;
+  let fullness = 0, any = false;
+  for (const s of state.slots) if (s) {
+    any = true;
+    fullness += Math.min(1, s.count / (s.maxStack || 64));
+  }
+  return any ? 1 + Math.floor(14 *
+    (fullness / CHEST_MINECART_SLOTS)) : 0;
+}
+const chestCartView = (state) => ({
+  id: state?.broken ? null : CHEST_MINECART_ID,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  slotCount: CHEST_MINECART_SLOTS,
+  slots: state?.slots
+    ? state.slots.map((s) => s ? { ...s } : null) : [],
+  signal: chestMinecartSignal(state),
+  dragFactor: 0.98 + 0.001 *
+    (15 - chestMinecartSignal(state)),
+  speed: state?.speed || 0, broken: !!state?.broken });
+export function chestMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...chestCartView(state) });
+  if (!state || state.broken) return fail('no-chest-minecart');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...chestCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  if (opts.open) return { ok: true, reason: 'opened',
+    observerUpdate: false, ...chestCartView(state) };
+  const insert = opts.insert || opts.dropperInsert;
+  if (insert) {
+    let left = insert.count || 1;
+    const max = insert.maxStack || 64;
+    for (const s of state.slots) {
+      if (!left) break;
+      if (s && s.id === insert.id && s.count < max) {
+        const add = Math.min(max - s.count, left);
+        s.count += add; left -= add;
+      }
+    }
+    for (let i = 0; i < state.slots.length && left; i++) {
+      if (!state.slots[i]) {
+        const add = Math.min(max, left);
+        state.slots[i] = { id: insert.id, count: add,
+          maxStack: max };
+        left -= add;
+      }
+    }
+    return { ok: left < (insert.count || 1),
+      reason: left ? 'partial' : 'inserted', left,
+      observerUpdate: left < (insert.count || 1),
+      ...chestCartView(state) };
+  }
+  if (opts.take !== undefined || opts.hopperExtract) {
+    let i = opts.hopperExtract
+      ? state.slots.findIndex((s) => s) : opts.take;
+    if (!(i >= 0 && i < CHEST_MINECART_SLOTS)
+      || !state.slots[i]) return fail('empty-slot');
+    const taken = { ...state.slots[i] };
+    if (opts.hopperExtract) {
+      taken.count = 1;
+      state.slots[i].count -= 1;
+      if (!state.slots[i].count) state.slots[i] = null;
+    } else state.slots[i] = null;
+    return { ok: true,
+      reason: opts.hopperExtract ? 'hopper-extracted'
+        : 'taken', taken, observerUpdate: true,
+      ...chestCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw))
+      * chestCartView(state).dragFactor;
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...chestCartView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...chestCartView(state) };
+}
+export function chestMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...chestCartView(state) };
+  const contents = state.slots.filter(Boolean)
+    .map((s) => ({ id: s.id, count: s.count }));
+  state.broken = true; state.speed = 0;
+  state.slots = Array(CHEST_MINECART_SLOTS).fill(null);
+  return { drops: opts.creative ? []
+      : [{ id: CHEST_MINECART_ID, count: 1 }, ...contents],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...chestCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

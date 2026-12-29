@@ -19,6 +19,27 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.75.0, chest minecart use.
+  chestMinecartUse plus createChestMinecart,
+  chestMinecartBreak, chestMinecartSignal and
+  the CHEST_MINECART constants (wiki Chest
+  Minecart page, Java model): shapeless chest
+  plus minecart yields 1, stack 1, 0.98 wide,
+  0.7 high, 4 health. Placed on any rail,
+  cannot be ridden, use opens 27 slots like a
+  single chest even with a solid block above.
+  Hoppers below extract one item, droppers
+  facing its space insert, a detector rail
+  comparator reads fullness 0 empty else 1
+  plus floor(14 times average slot fullness),
+  and load raises momentum loss. Breaking
+  drops 1 chest minecart plus contents. Demo
+  on the PawCraft page. Tests 206/206. Gaps:
+  cart physics loop, slopes, collisions, loot
+  tables and games placing carts are not
+  modeled, vendored copies in Bedwars and
+  Skyblock still await sync, full 1:1 is not
+  claimed.
 - 2026-12-29: PawCraft 0.74.0, minecart use.
   minecartUse plus createMinecart,
   minecartBreak and the MINECART constants

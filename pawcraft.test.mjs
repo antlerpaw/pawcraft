@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.74.0');
+  assert.equal(PAWCRAFT_VERSION, '0.75.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.74.0');
+  assert.equal(PAWCRAFT_VERSION, '0.75.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6443,4 +6443,50 @@ test('minecart: place on rail, ride, cap, drop', () => {
     [{ id: 'minecart', count: 1 }]);
   assert.deepEqual(minecartBreak(createMinecart(
     { onRail: true }), { creative: true }).drops, []);
+});
+
+import { createChestMinecart, chestMinecartUse,
+  chestMinecartBreak, chestMinecartSignal,
+  CHEST_MINECART_ID, CHEST_MINECART_CRAFT,
+  CHEST_MINECART_SLOTS, CHEST_MINECART_STACK }
+  from './pawcraft.js';
+test('chest minecart: 27 slots, signal, spill', () => {
+  assert.equal(CHEST_MINECART_ID, 'chest_minecart');
+  assert.deepEqual(CHEST_MINECART_CRAFT,
+    ['chest', 'minecart']);
+  assert.equal(CHEST_MINECART_SLOTS, 27);
+  assert.equal(CHEST_MINECART_STACK, 1);
+  const a = createChestMinecart({});
+  assert.equal(chestMinecartUse(a, { open: true }).reason,
+    'not-placed');
+  assert.equal(chestMinecartUse(a, { place: true }).reason,
+    'needs-rail');
+  assert.equal(chestMinecartUse(a,
+    { place: true, onRail: true }).reason, 'placed');
+  assert.equal(chestMinecartUse(a, { ride: 'jan' }).reason,
+    'not-rideable');
+  assert.equal(chestMinecartSignal(a), 0);
+  let r = chestMinecartUse(a,
+    { insert: { id: 'cobblestone', count: 64 } });
+  assert.equal(r.reason, 'inserted');
+  assert.equal(r.signal, 1);
+  r = chestMinecartUse(a,
+    { dropperInsert: { id: 'cobblestone', count: 64 } });
+  assert.equal(r.slots[1].count, 64);
+  r = chestMinecartUse(a, { hopperExtract: true });
+  assert.deepEqual(r.taken,
+    { id: 'cobblestone', count: 1, maxStack: 64 });
+  assert.equal(r.slots[0].count, 63);
+  assert.equal(chestMinecartUse(a, { open: true }).reason,
+    'opened');
+  const full = createChestMinecart({ onRail: true,
+    slots: Array(27).fill({ id: 'stone', count: 64 }) });
+  assert.equal(chestMinecartSignal(full), 15);
+  assert.ok(chestMinecartUse(full, { speed: 8 }).speed <
+    chestMinecartUse(createChestMinecart(
+      { onRail: true }), { speed: 8 }).speed);
+  assert.deepEqual(chestMinecartBreak(a).drops,
+    [{ id: 'chest_minecart', count: 1 },
+     { id: 'cobblestone', count: 63 },
+     { id: 'cobblestone', count: 64 }]);
 });

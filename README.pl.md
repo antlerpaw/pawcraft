@@ -23,6 +23,27 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.75.0, użycie chest minecart.
+  chestMinecartUse plus createChestMinecart,
+  chestMinecartBreak, chestMinecartSignal i
+  stałe CHEST_MINECART (wiki Chest Minecart,
+  model Java): shapeless chest plus minecart
+  daje 1, stack 1, szerokość 0.98, wysokość
+  0.7, 4 health. Stawiany na dowolnym rail,
+  nie da się jechać, użycie otwiera 27
+  slotów jak pojedynczy chest, nawet pod
+  solid blokiem. Hopper pod spodem wyciąga
+  1 item, dropper wstawia, comparator przez
+  detector rail czyta pełność 0 pusty albo
+  1 plus floor(14 razy średnia pełność),
+  ładunek zwiększa utratę pędu. Rozbicie
+  dropi 1 chest minecart plus zawartość.
+  Demo na stronie PawCraft. Testy 206/206.
+  Luki: fizyka cartów, zbocza, kolizje, loot
+  tables i gry stawiające carty nie są
+  modelowane, kopie w Bedwars i Skyblock
+  czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-29: PawCraft 0.74.0, użycie minecart.
   minecartUse plus createMinecart,
   minecartBreak i stałe MINECART (wiki
