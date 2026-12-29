@@ -19,6 +19,40 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.81.0, boat use.
+  boatUse plus createBoat, boatBreak, boatItemId
+  and the BOAT constants (wiki Boat page, Java
+  model): 5 matching Overworld planks in a U
+  yield 1 boat, bamboo a raft, crimson and
+  warped cannot. Stack 1, 1.375 wide, 0.5625
+  high, renewable, flammable, fuel 60 s in a
+  furnace (30 s smoker or blast furnace) for
+  up to 6 items. Holds 2 riders, use enters,
+  sneak exits, look arc 210 degrees, no hunger
+  drain, fall damage nullified. Mobs narrower
+  than the boat, neither aquatic nor ambient,
+  board on collision and cannot exit or steer;
+  a player-ridden boat picks up no mob. Leads
+  attach but do nothing while a player rides.
+  Rowing thrust 0.04 blocks per tick squared,
+  reverse one eighth, torque 1 degree per tick
+  squared; slipperiness water and air 0.9,
+  underwater 0.45, ice 0.98, blue ice 0.989,
+  land 0.6, so top speeds water 8, ice 40,
+  blue ice about 72.7, land 2 blocks a second.
+  Downward flow or magma bubble columns sink
+  it and expel riders, soul sand bubbles push
+  it back up, underwater expels everyone, lily
+  pads break on contact. No health: damage
+  adds 10 per HP, decays 1 per tick, over 40
+  destroys it into the boat item, creative
+  breaks in one hit with no drop. Demo on the
+  PawCraft page. Tests 212/212. Gaps: world
+  physics loop, currents, dolphins, sounds,
+  loot tables, chest boat next, games placing
+  boats, vendored copies in Bedwars and
+  Skyblock still await sync, full 1:1 is not
+  claimed.
 - 2026-12-29: PawCraft 0.80.0, spawner minecart use.
   spawnerMinecartUse plus createSpawnerMinecart,
   spawnerMinecartBreak and the SPAWNER_MINECART

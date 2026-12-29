@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.80.0';
+export const PAWCRAFT_VERSION = '0.81.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -9703,6 +9703,264 @@ export function spawnerMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...spawnCartView(state) };
+}
+
+
+// Boat: wiki Boat page, Java model. Craft 5
+// matching Overworld planks in a U yields 1 boat
+// (bamboo makes a raft); crimson and warped
+// planks cannot. Stack 1, 1.375 wide, 0.5625
+// high, renewable, flammable item, fuel 60 s in
+// a furnace (30 s smoker or blast furnace, up
+// to 6 items). Holds 2 riders; use enters if
+// not full, sneak exits, mouse-look limited to
+// the forward 210 degree arc, no hunger drain,
+// fall damage nullified for boat and riders.
+// Most mobs board on side collision and cannot
+// exit or control it; a mob must be narrower
+// than the boat and neither aquatic nor ambient;
+// Java: a player-ridden boat cannot pick up a
+// mob. Leads attach but do nothing while a
+// player rides. Rowing: forward thrust 0.04
+// blocks per tick squared, reverse one eighth
+// (0.005), strafe torque 1 degree per tick
+// squared, sprint key never speeds it up.
+// Friction multiplies horizontal and angular
+// velocity by slipperiness each tick: water and
+// air 0.9, underwater 0.45, ice 0.98, blue ice
+// 0.989, other land 0.6, slime 0.8 and honey or
+// soul sand 0.6 before their extra slowing.
+// Top speeds: water 8, ice 40, blue ice about
+// 72.7, land 2 blocks a second. Floats on still
+// or flowing water, sinks in downward flow or
+// over a magma bubble column (passengers
+// expelled), soul sand bubbles push it up, a
+// sunken boat refloats only that way or by
+// breaking; underwater expels everyone. Lily
+// pads break on contact. Damage system, no
+// health: 1 HP dealt adds 10 damage, damage
+// decays 1 per tick, over 40 destroys it and
+// drops the boat item, so over 4 HP in one hit
+// breaks it; creative breaks in one hit with
+// no drop. Explosions, fire, lava (not magma
+// blocks), cactus and mob punches destroy it.
+// Caller supplies surface, collisions and mob
+// traits. Not modeled: world physics loop,
+// currents, dolphins, sounds, loot tables,
+// chest boat (next slice), games placing boats.
+export const BOAT_WOODS = ['oak', 'spruce', 'birch',
+  'jungle', 'acacia', 'dark_oak', 'mangrove',
+  'cherry', 'pale_oak', 'poplar', 'bamboo'];
+export const BOAT_STACK = 1;
+export const BOAT_WIDTH = 1.375;
+export const BOAT_HEIGHT = 0.5625;
+export const BOAT_PASSENGERS = 2;
+export const BOAT_CRAFT_PLANKS = 5;
+export const BOAT_FUEL_TICKS = 1200;
+export const BOAT_FUEL_SMELTS = 6;
+export const BOAT_LOOK_ARC = 210;
+export const BOAT_DAMAGE_LIMIT = 40;
+export const BOAT_DAMAGE_PER_HP = 10;
+export const BOAT_DAMAGE_DECAY = 1;
+export const BOAT_THRUST = 0.04;
+export const BOAT_REVERSE_THRUST = 0.005;
+export const BOAT_TORQUE = 1;
+export const BOAT_SURFACES = {
+  water: { slipperiness: 0.9, topSpeed: 8 },
+  air: { slipperiness: 0.9, topSpeed: 8 },
+  underwater: { slipperiness: 0.45, topSpeed: 8 },
+  ice: { slipperiness: 0.98, topSpeed: 40 },
+  frosted_ice: { slipperiness: 0.98, topSpeed: 40 },
+  packed_ice: { slipperiness: 0.98, topSpeed: 40 },
+  blue_ice: { slipperiness: 0.989, topSpeed: 72.72 },
+  land: { slipperiness: 0.6, topSpeed: 2 },
+  slime_block: { slipperiness: 0.8, topSpeed: 1.176 },
+  honey_block: { slipperiness: 0.6, topSpeed: 1.053 },
+  soul_sand: { slipperiness: 0.6, topSpeed: 1.053 } };
+export function boatItemId(wood) {
+  return wood === 'bamboo' ? 'bamboo_raft'
+    : wood + '_boat';
+}
+export function createBoat(opts = {}) {
+  const wood = BOAT_WOODS.includes(opts.wood)
+    ? opts.wood : 'oak';
+  return { id: boatItemId(wood), wood,
+    raft: wood === 'bamboo',
+    placed: !!opts.placed, passengers: [],
+    passengerKinds: [],
+    velocity: 0, yaw: opts.yaw || 0, yawRate: 0,
+    damage: 0, sunken: false, leashed: false,
+    distance: 0, broken: false,
+    position: opts.position || null };
+}
+const boatView = (state) => ({
+  id: state?.broken ? null
+    : (state?.id || boatItemId(state?.wood || 'oak')),
+  wood: state?.wood || 'oak',
+  raft: !!state?.raft,
+  placed: !!state?.placed && !state?.broken,
+  passengers: state?.passengers
+    ? [...state.passengers] : [],
+  passengerCount: state?.passengers?.length || 0,
+  velocity: state?.velocity || 0,
+  speed: Math.abs(state?.velocity || 0) * 20,
+  yaw: state?.yaw || 0, yawRate: state?.yawRate || 0,
+  damage: state?.damage || 0,
+  sunken: !!state?.sunken, leashed: !!state?.leashed,
+  distance: state?.distance || 0,
+  hungerDrain: 0, lookArc: BOAT_LOOK_ARC,
+  broken: !!state?.broken });
+export function boatUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...boatView(state) });
+  if (!state || state.broken) return fail('no-boat');
+  if (opts.craft !== undefined) {
+    const c = opts.craft || {};
+    const wood = String(c.wood || c.planks || '')
+      .replace(/_planks$/, '');
+    if (wood === 'crimson' || wood === 'warped')
+      return fail('nether-planks-cannot');
+    if (!BOAT_WOODS.includes(wood))
+      return fail('unknown-wood');
+    if ((c.count ?? BOAT_CRAFT_PLANKS)
+        !== BOAT_CRAFT_PLANKS)
+      return fail('needs-5-planks');
+    state.wood = wood; state.id = boatItemId(wood);
+    state.raft = wood === 'bamboo';
+    return { ok: true, reason: 'crafted', yield: 1,
+      consumed: BOAT_CRAFT_PLANKS,
+      observerUpdate: true, ...boatView(state) };
+  }
+  if (opts.place) {
+    state.placed = true;
+    if (opts.position) state.position = opts.position;
+    if (opts.yaw !== undefined) state.yaw = opts.yaw;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...boatView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined || opts.board !== undefined) {
+    const who = opts.ride ?? opts.board;
+    const mob = who && typeof who === 'object';
+    if (state.sunken) return fail('sunken');
+    if (state.passengers.length >= BOAT_PASSENGERS)
+      return fail('full');
+    if (mob) {
+      if ((who.width ?? 0) >= BOAT_WIDTH)
+        return fail('mob-too-wide');
+      if (who.aquatic || who.ambient)
+        return fail('mob-cannot-ride');
+      if ((state.passengerKinds || [])
+          .includes('player'))
+        return fail('player-ridden-no-pickup');
+    }
+    state.passengers.push(mob ? (who.id || 'mob')
+      : (who || 'player'));
+    (state.passengerKinds ||= [])
+      .push(mob ? 'mob' : 'player');
+    return { ok: true, reason: 'riding',
+      observerUpdate: true, ...boatView(state) };
+  }
+  if (opts.dismount !== undefined) {
+    const who = opts.dismount;
+    const i = who === true ? 0
+      : state.passengers.indexOf(who);
+    if (i < 0) return fail('not-aboard');
+    const [left] = state.passengers.splice(i, 1);
+    state.passengerKinds?.splice(i, 1);
+    return { ok: true, reason: 'dismounted', left,
+      observerUpdate: true, ...boatView(state) };
+  }
+  if (opts.lead !== undefined) {
+    state.leashed = !!opts.lead;
+    const playerAboard = (state.passengerKinds || [])
+      .includes('player');
+    return { ok: true,
+      reason: state.leashed
+        ? (playerAboard ? 'leashed-no-effect'
+          : 'leashed') : 'unleashed',
+      observerUpdate: true, ...boatView(state) };
+  }
+  if (opts.fall !== undefined)
+    return { ok: true, reason: 'fall-nullified',
+      fallDamage: 0, observerUpdate: false,
+      ...boatView(state) };
+  if (opts.hit !== undefined) {
+    if (opts.creative)
+      return boatBreak(state, { creative: true });
+    state.damage += Math.max(0, opts.hit)
+      * BOAT_DAMAGE_PER_HP;
+    if (state.damage > BOAT_DAMAGE_LIMIT)
+      return boatBreak(state, { cause: 'hit' });
+    return { ok: true, reason: 'damaged',
+      observerUpdate: true, ...boatView(state) };
+  }
+  const ticks = opts.ticks
+    ?? (opts.tick === true ? 1 : opts.tick);
+  if (ticks !== undefined || opts.row !== undefined
+      || opts.surface !== undefined) {
+    const surface = BOAT_SURFACES[opts.surface]
+      ? opts.surface : 'water';
+    const surf = BOAT_SURFACES[surface];
+    if (opts.bubbleColumn === 'magma'
+        || opts.flowingDown || surface === 'underwater') {
+      const expelled = [...state.passengers];
+      state.passengers = [];
+      state.passengerKinds = []; state.sunken = true;
+      return { ok: true, reason: 'sank', expelled,
+        shake: opts.bubbleColumn === 'magma',
+        surface, observerUpdate: true,
+        ...boatView(state) };
+    }
+    if (opts.bubbleColumn === 'soul_sand')
+      state.sunken = false;
+    if (state.sunken) return fail('sunken');
+    const n = Math.max(0, Math.floor(ticks ?? 1));
+    const row = opts.row || {};
+    const forward = row.forward ? BOAT_THRUST
+      : row.backward ? -BOAT_REVERSE_THRUST : 0;
+    const turn = (row.right ? 1 : 0)
+      - (row.left ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      state.velocity = state.velocity
+        * surf.slipperiness + forward;
+      state.yawRate = state.yawRate
+        * surf.slipperiness + turn * BOAT_TORQUE;
+      state.yaw += state.yawRate;
+      state.distance += Math.abs(state.velocity);
+      if (state.damage > 0)
+        state.damage = Math.max(0,
+          state.damage - BOAT_DAMAGE_DECAY);
+    }
+    return { ok: true,
+      reason: forward || turn ? 'rowing'
+        : state.velocity ? 'drifting' : 'floating',
+      surface, topSpeed: surf.topSpeed,
+      slipperiness: surf.slipperiness,
+      lilyPadDropped: !!opts.lilyPad,
+      observerUpdate: false, ...boatView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...boatView(state) };
+}
+export function boatBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...boatView(state) };
+  const expelled = [...state.passengers];
+  state.broken = true; state.passengers = [];
+  state.passengerKinds = [];
+  state.velocity = 0; state.yawRate = 0;
+  const noDrop = opts.creative || opts.fire
+    || opts.lava;
+  return { ok: true, reason: 'destroyed',
+    drops: noDrop ? []
+      : [{ id: state.id, count: 1 }],
+    cause: opts.cause || (opts.explosion
+      ? 'explosion' : opts.fire ? 'fire'
+      : opts.lava ? 'lava' : opts.cactus ? 'cactus'
+      : opts.creative ? 'creative' : 'break'),
+    expelled, observerUpdate: true,
+    ...boatView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

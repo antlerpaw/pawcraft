@@ -23,6 +23,37 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.81.0, użycie boat.
+  boatUse plus createBoat, boatBreak, boatItemId
+  i stałe BOAT (wiki Boat, model Java): 5
+  pasujących Overworld planks w U daje 1 boat,
+  bamboo raft, crimson i warped nie mogą.
+  Stack 1, szerokość 1.375, wysokość 0.5625,
+  renewable, paliwo 60 s w furnace (30 s smoker
+  albo blast furnace) do 6 itemów. Mieści 2
+  pasażerów, use wchodzi, sneak wychodzi, łuk
+  patrzenia 210 stopni, brak głodu, fall damage
+  zerowane. Moby węższe niż boat, nie aquatic
+  ani ambient, wsiadają przy kolizji i nie mogą
+  wyjść ani sterować; boat z graczem nie zbiera
+  mobów. Lead działa tylko bez gracza. Ciąg
+  0.04 bloku na tick kwadrat, wstecz jedna ósma,
+  moment 1 stopień na tick kwadrat;
+  slipperiness woda i powietrze 0.9, pod wodą
+  0.45, ice 0.98, blue ice 0.989, ląd 0.6,
+  prędkości woda 8, ice 40, blue ice około
+  72.7, ląd 2 bloki na sekundę. Prąd w dół
+  albo magma bubble column topi i wyrzuca,
+  soul sand bubbles wypychają, pod wodą wszyscy
+  wypadają, lily pady pękają. Bez health:
+  damage plus 10 za HP, spada 1 na tick, ponad
+  40 niszczy do itemu boat, creative jeden hit
+  bez dropu. Demo na stronie PawCraft. Testy
+  212/212. Braki: pętla fizyki świata, prądy,
+  delfiny, dźwięki, loot tables, chest boat
+  następny, stawianie przez gry, vendored kopie
+  w Bedwars i Skyblock nadal czekają na sync,
+  pełne 1:1 nie jest deklarowane.
 - 2026-12-29: PawCraft 0.80.0, użycie spawner minecart.
   spawnerMinecartUse plus createSpawnerMinecart,
   spawnerMinecartBreak i stałe SPAWNER_MINECART

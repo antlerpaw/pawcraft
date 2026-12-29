@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.80.0');
+  assert.equal(PAWCRAFT_VERSION, '0.81.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.80.0');
+  assert.equal(PAWCRAFT_VERSION, '0.81.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6946,5 +6946,105 @@ test('spawner minecart use', () => {
   const e = createSpawnerMinecart({ onRail: true });
   assert.deepEqual(
     spawnerMinecartBreak(e, { creative: true }).drops,
+    []);
+});
+
+import { createBoat, boatUse, boatBreak,
+  BOAT_SURFACES } from './pawcraft.js';
+test('boat use', () => {
+  const a = createBoat({});
+  assert.equal(boatUse(a,
+    { craft: { wood: 'crimson', count: 5 } }).reason,
+    'nether-planks-cannot');
+  assert.equal(boatUse(a,
+    { craft: { wood: 'oak', count: 4 } }).reason,
+    'needs-5-planks');
+  let r = boatUse(a,
+    { craft: { wood: 'bamboo', count: 5 } });
+  assert.equal(r.id, 'bamboo_raft');
+  assert.equal(r.raft, true);
+  assert.equal(boatUse(a, { ride: 'jan' }).reason,
+    'not-placed');
+  r = boatUse(a, { place: true });
+  assert.equal(r.reason, 'placed');
+  // Two riders max, third refused.
+  assert.equal(boatUse(a, { ride: 'jan' }).reason,
+    'riding');
+  // Java: player-ridden boat picks up no mob.
+  assert.equal(boatUse(a,
+    { board: { id: 'villager', width: 0.6 } }).reason,
+    'player-ridden-no-pickup');
+  assert.equal(boatUse(a, { ride: 'debil' }).reason,
+    'riding');
+  assert.equal(boatUse(a, { ride: 'pedal' }).reason,
+    'full');
+  assert.equal(boatUse(a, { lead: true }).reason,
+    'leashed-no-effect');
+  assert.equal(boatUse(a, { fall: 30 }).fallDamage, 0);
+  r = boatUse(a, { dismount: 'jan' });
+  assert.equal(r.left, 'jan');
+  boatUse(a, { dismount: 'debil' });
+  // Mob rules: narrower than 1.375, not aquatic.
+  assert.equal(boatUse(a,
+    { board: { id: 'horse', width: 1.4 } }).reason,
+    'mob-too-wide');
+  assert.equal(boatUse(a,
+    { board: { id: 'squid', width: 0.8,
+      aquatic: true } }).reason, 'mob-cannot-ride');
+  r = boatUse(a,
+    { board: { id: 'villager', width: 0.6 } });
+  assert.equal(r.passengerCount, 1);
+  assert.equal(boatUse(a, { lead: true }).reason,
+    'leashed');
+  // Rowing converges to wiki top speeds.
+  const w = createBoat({ placed: true });
+  r = boatUse(w, { ticks: 300, surface: 'water',
+    row: { forward: true } });
+  assert.ok(Math.abs(r.speed - 8) < 0.01);
+  const ice = createBoat({ placed: true });
+  r = boatUse(ice, { ticks: 600, surface: 'ice',
+    row: { forward: true } });
+  assert.ok(Math.abs(r.speed - 40) < 0.1);
+  const blue = createBoat({ placed: true });
+  r = boatUse(blue, { ticks: 900, surface: 'blue_ice',
+    row: { forward: true } });
+  assert.ok(Math.abs(r.speed - 72.72) < 0.1);
+  const land = createBoat({ placed: true });
+  r = boatUse(land, { ticks: 300, surface: 'land',
+    row: { forward: true } });
+  assert.ok(Math.abs(r.speed - 2) < 0.01);
+  // Reverse thrust is one eighth: top 1 m/s water.
+  const back = createBoat({ placed: true });
+  r = boatUse(back, { ticks: 300, surface: 'water',
+    row: { backward: true } });
+  assert.ok(Math.abs(r.speed - 1) < 0.01);
+  assert.equal(BOAT_SURFACES.blue_ice.slipperiness,
+    0.989);
+  // Magma bubbles sink and expel, soul sand refloats.
+  r = boatUse(a, { ticks: 1, bubbleColumn: 'magma' });
+  assert.equal(r.reason, 'sank');
+  assert.deepEqual(r.expelled, ['villager']);
+  assert.equal(boatUse(a, { ride: 'jan' }).reason,
+    'sunken');
+  r = boatUse(a, { ticks: 1, bubbleColumn: 'soul_sand',
+    surface: 'water' });
+  assert.equal(r.sunken, false);
+  // Damage: 4 HP exactly survives (40, not over),
+  // decays 1 per tick, over 4 breaks into the item.
+  const d = createBoat({ wood: 'spruce', placed: true });
+  r = boatUse(d, { hit: 4 });
+  assert.equal(r.reason, 'damaged');
+  assert.equal(r.damage, 40);
+  r = boatUse(d, { ticks: 10, surface: 'water' });
+  assert.equal(r.damage, 30);
+  r = boatUse(d, { hit: 1.1 });
+  assert.equal(r.reason, 'destroyed');
+  assert.deepEqual(r.drops,
+    [{ id: 'spruce_boat', count: 1 }]);
+  const e = createBoat({ placed: true });
+  assert.deepEqual(
+    boatBreak(e, { creative: true }).drops, []);
+  const f = createBoat({ placed: true });
+  assert.deepEqual(boatBreak(f, { lava: true }).drops,
     []);
 });
