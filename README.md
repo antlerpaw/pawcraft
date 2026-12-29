@@ -19,6 +19,33 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.82.0, chest boat use.
+  chestBoatUse plus createChestBoat,
+  chestBoatBreak, chestBoatItemId and the
+  CHEST_BOAT constants (wiki Boat page, Java
+  model): shapeless 1 boat plus 1 chest yield
+  1 boat with chest of the boat wood, bamboo
+  raft gives a chest raft, fits a 2x2 grid.
+  Stack 1, 1.375 wide, 0.5625 high, renewable,
+  fuel 60 s in a furnace (30 s smoker or blast
+  furnace) for up to 6 items. The chest takes
+  the second seat: 27 slots like a single
+  chest and only 1 passenger. Use rides,
+  sneak-use outside or the inventory key while
+  riding opens the chest; opening or breaking
+  angers nearby piglins. Hoppers above, below
+  or beside fill and drain it, one boat across
+  9 hoppers splits a load. Rowing, surfaces,
+  sinking, leads, fall damage and the damage
+  over 40 break follow plain boat rules.
+  Breaking drops 1 boat with chest plus all
+  contents, creative one hit with no drop.
+  Demo on the PawCraft page. Tests 213/213.
+  Gaps: world physics loop, currents,
+  dolphins, sounds, loot tables, games placing
+  chest boats, vendored copies in Bedwars and
+  Skyblock still await sync, full 1:1 is not
+  claimed.
 - 2026-12-29: PawCraft 0.81.0, boat use.
   boatUse plus createBoat, boatBreak, boatItemId
   and the BOAT constants (wiki Boat page, Java

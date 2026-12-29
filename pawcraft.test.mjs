@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.81.0');
+  assert.equal(PAWCRAFT_VERSION, '0.82.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.81.0');
+  assert.equal(PAWCRAFT_VERSION, '0.82.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -7047,4 +7047,79 @@ test('boat use', () => {
   const f = createBoat({ placed: true });
   assert.deepEqual(boatBreak(f, { lava: true }).drops,
     []);
+});
+
+import { createChestBoat, chestBoatUse,
+  chestBoatBreak } from './pawcraft.js';
+test('chest boat use', () => {
+  const a = createChestBoat({});
+  assert.equal(chestBoatUse(a,
+    { craft: { boat: 'oak_boat' } }).reason,
+    'needs-chest');
+  assert.equal(chestBoatUse(a,
+    { craft: { boat: 'chest', chest: true } }).reason,
+    'needs-boat');
+  let r = chestBoatUse(a,
+    { craft: { boat: 'birch_boat', chest: true } });
+  assert.equal(r.id, 'birch_chest_boat');
+  assert.equal(r.slotCount, 27);
+  assert.equal(r.yield, 1);
+  const raft = createChestBoat({});
+  r = chestBoatUse(raft,
+    { craft: { boat: 'bamboo_raft', chest: 1 } });
+  assert.equal(r.id, 'bamboo_chest_raft');
+  assert.equal(r.raft, true);
+  assert.equal(chestBoatUse(a, { ride: 'jan' }).reason,
+    'not-placed');
+  chestBoatUse(a, { place: true });
+  // Plain open refused, sneak opens, piglins anger.
+  assert.equal(chestBoatUse(a, { open: true }).reason,
+    'sneak-to-open');
+  r = chestBoatUse(a, { sneakUse: true });
+  assert.equal(r.reason, 'opened');
+  assert.equal(r.piglinsAngered, true);
+  assert.equal(chestBoatUse(a,
+    { open: 'inventory' }).reason, 'not-aboard');
+  // Insert stacks to 64 then spills to next slot.
+  r = chestBoatUse(a,
+    { insert: { id: 'cobblestone', count: 70 } });
+  assert.equal(r.items, 70);
+  assert.equal(r.slots[0].count, 64);
+  assert.equal(r.slots[1].count, 6);
+  r = chestBoatUse(a, { hopperExtract: true });
+  assert.equal(r.taken.count, 1);
+  assert.equal(r.items, 69);
+  // Chest takes the second seat: 1 passenger max.
+  assert.equal(chestBoatUse(a, { ride: 'jan' }).reason,
+    'riding');
+  assert.equal(chestBoatUse(a, { ride: 'debil' }).reason,
+    'chest-takes-seat');
+  r = chestBoatUse(a, { open: 'inventory' });
+  assert.equal(r.reason, 'opened');
+  // Rows like a plain boat: water top 8 m/s.
+  r = chestBoatUse(a, { ticks: 300, surface: 'water',
+    row: { forward: true } });
+  assert.ok(Math.abs(r.speed - 8) < 0.01);
+  // Magma bubbles sink and expel the one rider.
+  r = chestBoatUse(a, { ticks: 1, bubbleColumn: 'magma' });
+  assert.equal(r.reason, 'sank');
+  assert.deepEqual(r.expelled, ['jan']);
+  chestBoatUse(a, { ticks: 1, bubbleColumn: 'soul_sand',
+    surface: 'water' });
+  // Over 4 HP breaks: chest boat plus contents drop.
+  r = chestBoatUse(a, { hit: 4.1 });
+  assert.equal(r.reason, 'destroyed');
+  assert.deepEqual(r.drops,
+    [{ id: 'birch_chest_boat', count: 1 },
+     { id: 'cobblestone', count: 63 },
+     { id: 'cobblestone', count: 6 }]);
+  assert.equal(r.piglinsAngered, true);
+  const e = createChestBoat({ placed: true,
+    slots: [{ id: 'diamond', count: 3 }] });
+  assert.deepEqual(
+    chestBoatBreak(e, { creative: true }).drops, []);
+  const f = createChestBoat({ wood: 'oak',
+    placed: true });
+  assert.deepEqual(chestBoatBreak(f).drops,
+    [{ id: 'oak_chest_boat', count: 1 }]);
 });

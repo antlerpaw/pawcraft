@@ -23,6 +23,34 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.82.0, użycie chest boat.
+  chestBoatUse plus createChestBoat,
+  chestBoatBreak, chestBoatItemId i stałe
+  CHEST_BOAT (wiki Boat, model Java):
+  shapeless 1 boat plus 1 chest daje 1 boat
+  with chest z drewna boat, bamboo raft daje
+  chest raft, mieści się w siatce 2x2. Stack
+  1, szerokość 1.375, wysokość 0.5625,
+  renewable, paliwo 60 s w furnace (30 s
+  smoker albo blast furnace) do 6 itemów.
+  Chest zajmuje drugie miejsce: 27 slotów jak
+  pojedynczy chest i tylko 1 pasażer. Use
+  wsiada, sneak-use z zewnątrz albo inventory
+  podczas jazdy otwiera chest; otwarcie albo
+  zniszczenie złości pobliskie pigliny.
+  Hoppery nad, pod albo obok napełniają i
+  opróżniają, jeden boat na 9 hopperach dzieli
+  ładunek. Wiosłowanie, powierzchnie, tonięcie,
+  lead, fall damage i zniszczenie przy damage
+  ponad 40 jak zwykły boat. Zniszczenie dropi
+  1 boat with chest plus całą zawartość,
+  creative jeden hit bez dropu. Demo na
+  stronie PawCraft. Testy 213/213. Braki:
+  pętla fizyki świata, prądy, delfiny,
+  dźwięki, loot tables, stawianie przez gry,
+  vendored kopie w Bedwars i Skyblock nadal
+  czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-29: PawCraft 0.81.0, użycie boat.
   boatUse plus createBoat, boatBreak, boatItemId
   i stałe BOAT (wiki Boat, model Java): 5

@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.81.0';
+export const PAWCRAFT_VERSION = '0.82.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -9961,6 +9961,171 @@ export function boatBreak(state, opts = {}) {
       : opts.creative ? 'creative' : 'break'),
     expelled, observerUpdate: true,
     ...boatView(state) };
+}
+
+// Boat with chest: wiki Boat page, Java model.
+// Shapeless craft 1 boat plus 1 chest yields 1
+// boat with chest of the boat wood (bamboo raft
+// gives a chest raft); fits a 2x2 grid. Stack 1,
+// 1.375 wide, 0.5625 high, renewable, fuel 60 s
+// in a furnace (30 s smoker or blast furnace,
+// up to 6 items), same as a plain boat. The
+// chest takes the second seat: 27 slots like a
+// single chest and only 1 passenger. Use rides;
+// sneak-use outside or the inventory key while
+// riding opens the chest. Opening or breaking
+// it angers nearby piglins. Hoppers above,
+// below or beside fill and drain it; one boat
+// can sit across 9 hoppers splitting a load.
+// Rowing, surfaces, sinking, leads, fall damage
+// and the damage-over-40 break follow the plain
+// boat rules above. Breaking drops 1 boat with
+// chest plus all contents; creative breaks in
+// one hit with no drop. Caller supplies surface,
+// collisions, mob traits and hopper layout. Not
+// modeled: world physics loop, currents,
+// dolphins, sounds, loot tables, games placing
+// chest boats.
+export const CHEST_BOAT_SLOTS = 27;
+export const CHEST_BOAT_PASSENGERS = 1;
+export const CHEST_BOAT_CRAFT = ['boat', 'chest'];
+export function chestBoatItemId(wood) {
+  return wood === 'bamboo' ? 'bamboo_chest_raft'
+    : wood + '_chest_boat';
+}
+export function createChestBoat(opts = {}) {
+  const base = createBoat(opts);
+  const slots = Array(CHEST_BOAT_SLOTS).fill(null);
+  (opts.slots || []).slice(0, CHEST_BOAT_SLOTS)
+    .forEach((s, i) => { if (s) slots[i] = { ...s }; });
+  return { ...base, id: chestBoatItemId(base.wood),
+    chestBoat: true, slots };
+}
+const chestBoatView = (state) => ({
+  ...boatView(state),
+  id: state?.broken ? null
+    : chestBoatItemId(state?.wood || 'oak'),
+  slotCount: CHEST_BOAT_SLOTS,
+  slots: state?.slots
+    ? state.slots.map((s) => s ? { ...s } : null) : [],
+  items: (state?.slots || [])
+    .reduce((n, s) => n + (s ? s.count : 0), 0) });
+export function chestBoatUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...chestBoatView(state) });
+  if (!state || state.broken) return fail('no-chest-boat');
+  if (opts.craft !== undefined) {
+    const c = opts.craft || {};
+    const boatId = String(c.boat || '');
+    const wood = boatId === 'bamboo_raft' ? 'bamboo'
+      : boatId.replace(/_boat$/, '');
+    if (!BOAT_WOODS.includes(wood))
+      return fail('needs-boat');
+    if (c.chest !== true && c.chest !== 1
+        && c.chest !== 'chest')
+      return fail('needs-chest');
+    state.wood = wood; state.raft = wood === 'bamboo';
+    state.id = chestBoatItemId(wood);
+    return { ok: true, reason: 'crafted', yield: 1,
+      consumed: [...CHEST_BOAT_CRAFT],
+      observerUpdate: true, ...chestBoatView(state) };
+  }
+  if (opts.place) {
+    const r = boatUse(state, opts);
+    return { ...r, ...chestBoatView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.open !== undefined || opts.sneakUse) {
+    const aboard = state.passengers.length > 0;
+    if (opts.open === 'inventory' && !aboard)
+      return fail('not-aboard');
+    if (opts.open !== 'inventory' && !opts.sneakUse
+        && opts.sneak !== true)
+      return fail('sneak-to-open');
+    return { ok: true, reason: 'opened',
+      piglinsAngered: true, observerUpdate: false,
+      ...chestBoatView(state) };
+  }
+  if ((opts.ride !== undefined || opts.board !== undefined)
+      && state.passengers.length >= CHEST_BOAT_PASSENGERS)
+    return fail('chest-takes-seat');
+  const insert = opts.insert || opts.hopperInsert;
+  if (insert) {
+    let left = insert.count || 1;
+    const max = insert.maxStack || 64;
+    for (const s of state.slots) {
+      if (!left) break;
+      if (s && s.id === insert.id && s.count < max) {
+        const add = Math.min(max - s.count, left);
+        s.count += add; left -= add;
+      }
+    }
+    for (let i = 0; i < state.slots.length && left; i++) {
+      if (!state.slots[i]) {
+        const add = Math.min(max, left);
+        state.slots[i] = { id: insert.id, count: add,
+          maxStack: max };
+        left -= add;
+      }
+    }
+    return { ok: left < (insert.count || 1),
+      reason: left ? 'partial' : 'inserted', left,
+      observerUpdate: left < (insert.count || 1),
+      ...chestBoatView(state) };
+  }
+  if (opts.take !== undefined || opts.hopperExtract) {
+    let i = opts.hopperExtract
+      ? state.slots.findIndex((s) => s) : opts.take;
+    if (!(i >= 0 && i < CHEST_BOAT_SLOTS)
+        || !state.slots[i]) return fail('empty-slot');
+    const taken = { ...state.slots[i] };
+    if (opts.hopperExtract) {
+      taken.count = 1;
+      state.slots[i].count -= 1;
+      if (!state.slots[i].count) state.slots[i] = null;
+    } else state.slots[i] = null;
+    return { ok: true,
+      reason: opts.hopperExtract ? 'hopper-extracted'
+        : 'taken', taken, observerUpdate: true,
+      ...chestBoatView(state) };
+  }
+  if (opts.hit !== undefined && !opts.creative) {
+    state.damage += Math.max(0, opts.hit)
+      * BOAT_DAMAGE_PER_HP;
+    if (state.damage > BOAT_DAMAGE_LIMIT)
+      return chestBoatBreak(state, { cause: 'hit' });
+    return { ok: true, reason: 'damaged',
+      observerUpdate: true, ...chestBoatView(state) };
+  }
+  if (opts.hit !== undefined && opts.creative)
+    return chestBoatBreak(state, { creative: true });
+  const r = boatUse(state, opts);
+  const out = { ...r, ...chestBoatView(state) };
+  if (r.reason === 'destroyed') return out;
+  return out;
+}
+export function chestBoatBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...chestBoatView(state) };
+  const contents = state.slots.filter(Boolean)
+    .map((s) => ({ id: s.id, count: s.count }));
+  const expelled = [...state.passengers];
+  state.broken = true; state.passengers = [];
+  state.passengerKinds = [];
+  state.velocity = 0; state.yawRate = 0;
+  state.slots = Array(CHEST_BOAT_SLOTS).fill(null);
+  const noDrop = opts.creative || opts.fire
+    || opts.lava;
+  return { ok: true, reason: 'destroyed',
+    drops: noDrop ? []
+      : [{ id: chestBoatItemId(state.wood), count: 1 },
+        ...contents],
+    cause: opts.cause || (opts.explosion
+      ? 'explosion' : opts.fire ? 'fire'
+      : opts.lava ? 'lava' : opts.cactus ? 'cactus'
+      : opts.creative ? 'creative' : 'break'),
+    expelled, piglinsAngered: !opts.creative,
+    observerUpdate: true, ...chestBoatView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.
