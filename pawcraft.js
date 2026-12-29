@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.82.0';
+export const PAWCRAFT_VERSION = '0.83.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -10134,6 +10134,168 @@ export const ARMOR_SETS = {
   iron: { points: [2,6,5,2], toughness: 0 }, gold: { points: [2,5,3,1], toughness: 0 },
   diamond: { points: [3,8,6,3], toughness: 2 }, netherite: { points: [3,8,6,3], toughness: 3 },
 };
+
+// Armor stand: wiki Armor Stand page, Java model.
+// Crafted shaped: 3 sticks top row, 1 stick centre,
+// stick, smooth stone slab, stick bottom row, so
+// 6 sticks plus 1 smooth stone slab (a plain stone
+// slab does not work) yield 1. Stack 16. It is an
+// entity, not a block: 0.5 wide, 1.975 high, gravity
+// applies, pistons and flowing water can move it,
+// cactus does not damage it. Placing snaps facing
+// to 8 directions, 45 degrees apart, toward the
+// placer; turning means break and place again.
+// Java stands have no arms by default, arms and
+// poses come from commands (ShowArms, Pose NBT);
+// Bedrock stands have arms and 13 sneak poses, not
+// modeled here. Use with a wearable equips it into
+// its slot, swapping out what was there: helmets,
+// mob heads, carved pumpkins and banners on head,
+// chestplates and elytra on chest, leggings on
+// legs, boots on feet, and with arms any item in
+// main hand. Empty-hand use aimed at a slot takes
+// that piece back. A dispenser facing it equips
+// armor, heads and carved pumpkins onto it. A name
+// tag renames it. No GUI. First hit wobbles it, a
+// second hit in quick succession breaks it dropping
+// 1 armor stand plus everything worn; an arrow
+// breaks it the same way. Explosion or firework
+// destruction drops the equipment but not the
+// stand. Caller supplies hit timing, aim slot and
+// world movement. Not modeled: Bedrock poses,
+// command NBT beyond arms flag, rendering, sounds.
+export const ARMOR_STAND_STACK = 16;
+export const ARMOR_STAND_WIDTH = 0.5;
+export const ARMOR_STAND_HEIGHT = 1.975;
+export const ARMOR_STAND_CRAFT = { stick: 6,
+  smooth_stone_slab: 1 };
+export const ARMOR_STAND_SLOTS = ['head', 'chest',
+  'legs', 'feet', 'mainhand', 'offhand'];
+export function armorStandSlotFor(itemId) {
+  const id = String(itemId || '');
+  if (/(helmet|_head$|skull|carved_pumpkin|banner)$/
+      .test(id) || id === 'dragon_head') return 'head';
+  if (/(chestplate|elytra)$/.test(id)) return 'chest';
+  if (/leggings$/.test(id)) return 'legs';
+  if (/boots$/.test(id)) return 'feet';
+  return null;
+}
+export function createArmorStand(opts = {}) {
+  const equipment = {};
+  for (const slot of ARMOR_STAND_SLOTS)
+    equipment[slot] = opts.equipment?.[slot]
+      ? { ...opts.equipment[slot] } : null;
+  return { id: 'armor_stand', placed: !!opts.placed,
+    arms: !!opts.arms, name: opts.name || null,
+    facingDeg: ((Math.round((opts.facingDeg || 0) / 45)
+      * 45) % 360 + 360) % 360,
+    equipment, wobbling: false, broken: false };
+}
+const armorStandView = (state) => ({
+  id: state?.broken ? null : 'armor_stand',
+  placed: !!state?.placed, arms: !!state?.arms,
+  name: state?.name || null,
+  facingDeg: state?.facingDeg || 0,
+  wobbling: !!state?.wobbling,
+  equipment: Object.fromEntries(ARMOR_STAND_SLOTS.map(
+    (s) => [s, state?.equipment?.[s]
+      ? { ...state.equipment[s] } : null])),
+  worn: ARMOR_STAND_SLOTS
+    .filter((s) => state?.equipment?.[s]).length });
+export function armorStandBreak(state, opts = {}) {
+  if (!state || state.broken)
+    return { ok: false, reason: 'no-armor-stand',
+      drops: [], observerUpdate: false,
+      ...armorStandView(state) };
+  const worn = ARMOR_STAND_SLOTS
+    .map((s) => state.equipment[s]).filter(Boolean)
+    .map((s) => ({ ...s }));
+  state.broken = true; state.placed = false;
+  state.wobbling = false;
+  const noStand = opts.cause === 'explosion'
+    || opts.cause === 'firework' || opts.creative;
+  return { ok: true, reason: 'broken',
+    drops: [...(noStand ? []
+      : [{ id: 'armor_stand', count: 1 }]), ...worn],
+    observerUpdate: true, ...armorStandView(state) };
+}
+export function armorStandUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...armorStandView(state) });
+  if (!state || state.broken) return fail('no-armor-stand');
+  if (opts.craft !== undefined) {
+    const c = opts.craft || {};
+    if ((c.stick || 0) < 6) return fail('needs-6-sticks');
+    if (c.smooth_stone_slab !== 1
+        && c.smooth_stone_slab !== true)
+      return fail('needs-smooth-stone-slab');
+    return { ok: true, reason: 'crafted', yield: 1,
+      consumed: { ...ARMOR_STAND_CRAFT },
+      observerUpdate: true, ...armorStandView(state) };
+  }
+  if (opts.place) {
+    state.placed = true;
+    if (opts.facingDeg !== undefined)
+      state.facingDeg = ((Math.round(opts.facingDeg / 45)
+        * 45) % 360 + 360) % 360;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...armorStandView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.nameTag !== undefined) {
+    if (!opts.nameTag) return fail('needs-name');
+    state.name = String(opts.nameTag);
+    return { ok: true, reason: 'renamed',
+      observerUpdate: false, ...armorStandView(state) };
+  }
+  const equipItem = opts.equip || opts.dispenser;
+  if (equipItem) {
+    const item = typeof equipItem === 'string'
+      ? { id: equipItem, count: 1 } : { ...equipItem };
+    let slot = armorStandSlotFor(item.id);
+    if (!slot && state.arms && !opts.dispenser)
+      slot = 'mainhand';
+    if (!slot) return fail(state.arms
+      ? 'dispenser-wearable-only' : 'no-arms');
+    const taken = state.equipment[slot];
+    state.equipment[slot] = { ...item, count: 1 };
+    return { ok: true, reason: 'equipped', slot,
+      taken: taken ? { ...taken } : null,
+      observerUpdate: true, ...armorStandView(state) };
+  }
+  if (opts.take !== undefined) {
+    const slot = opts.take === true ? 'head' : opts.take;
+    if (!ARMOR_STAND_SLOTS.includes(slot))
+      return fail('bad-slot');
+    const taken = state.equipment[slot];
+    if (!taken) return fail('slot-empty');
+    state.equipment[slot] = null;
+    return { ok: true, reason: 'taken', slot,
+      taken: { ...taken }, observerUpdate: true,
+      ...armorStandView(state) };
+  }
+  if (opts.hit !== undefined || opts.arrow
+      || opts.cause) {
+    if (opts.cause === 'cactus')
+      return { ok: true, reason: 'cactus-no-damage',
+        observerUpdate: false, ...armorStandView(state) };
+    if (opts.arrow || opts.cause === 'explosion'
+        || opts.cause === 'firework' || opts.creative
+        || (state.wobbling && opts.quick !== false))
+      return armorStandBreak(state,
+        { cause: opts.cause, creative: opts.creative });
+    state.wobbling = true;
+    return { ok: true, reason: 'wobbling', drops: [],
+      observerUpdate: false, ...armorStandView(state) };
+  }
+  if (opts.ticks) {
+    if (opts.ticks >= 10) state.wobbling = false;
+    return { ok: true, reason: 'ticked',
+      observerUpdate: false, ...armorStandView(state) };
+  }
+  return fail('nothing-to-do');
+}
+
 export function armorTotals(pieces = []) {
   return pieces.reduce((a, p) => p ? { points: a.points + (p.points || 0),
     toughness: a.toughness + (p.toughness || 0) } : a, { points: 0, toughness: 0 });

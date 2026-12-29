@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.82.0');
+  assert.equal(PAWCRAFT_VERSION, '0.83.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.82.0');
+  assert.equal(PAWCRAFT_VERSION, '0.83.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -7122,4 +7122,79 @@ test('chest boat use', () => {
     placed: true });
   assert.deepEqual(chestBoatBreak(f).drops,
     [{ id: 'oak_chest_boat', count: 1 }]);
+});
+
+import { createArmorStand, armorStandUse,
+  armorStandBreak, armorStandSlotFor }
+  from './pawcraft.js';
+test('armor stand use', () => {
+  const a = createArmorStand({});
+  assert.equal(armorStandUse(a,
+    { craft: { stick: 5, smooth_stone_slab: 1 } })
+    .reason, 'needs-6-sticks');
+  assert.equal(armorStandUse(a,
+    { craft: { stick: 6, stone_slab: 1 } }).reason,
+    'needs-smooth-stone-slab');
+  let r = armorStandUse(a,
+    { craft: { stick: 6, smooth_stone_slab: 1 } });
+  assert.equal(r.reason, 'crafted');
+  assert.equal(r.yield, 1);
+  assert.equal(armorStandUse(a,
+    { equip: 'iron_helmet' }).reason, 'not-placed');
+  // Facing snaps to 8 directions.
+  r = armorStandUse(a, { place: true, facingDeg: 100 });
+  assert.equal(r.facingDeg, 90);
+  assert.equal(armorStandSlotFor('elytra'), 'chest');
+  assert.equal(armorStandSlotFor('zombie_head'), 'head');
+  // No arms in Java: a sword cannot be held.
+  assert.equal(armorStandUse(a,
+    { equip: 'diamond_sword' }).reason, 'no-arms');
+  for (const id of ['iron_helmet', 'iron_chestplate',
+      'iron_leggings', 'iron_boots'])
+    r = armorStandUse(a, { equip: id });
+  assert.equal(r.worn, 4);
+  // Equip swaps, elytra replaces chestplate.
+  r = armorStandUse(a, { equip: 'elytra' });
+  assert.equal(r.slot, 'chest');
+  assert.equal(r.taken.id, 'iron_chestplate');
+  // Dispenser equips wearables, refuses a sword.
+  r = armorStandUse(a, { dispenser: 'carved_pumpkin' });
+  assert.equal(r.slot, 'head');
+  assert.equal(r.taken.id, 'iron_helmet');
+  assert.equal(armorStandUse(a,
+    { dispenser: 'diamond_sword' }).ok, false);
+  // Empty-hand take by aimed slot.
+  r = armorStandUse(a, { take: 'feet' });
+  assert.equal(r.taken.id, 'iron_boots');
+  assert.equal(armorStandUse(a,
+    { take: 'feet' }).reason, 'slot-empty');
+  r = armorStandUse(a, { nameTag: 'Jan' });
+  assert.equal(r.name, 'Jan');
+  // Cactus does nothing, first hit wobbles only.
+  assert.equal(armorStandUse(a,
+    { cause: 'cactus' }).reason, 'cactus-no-damage');
+  r = armorStandUse(a, { hit: true });
+  assert.equal(r.reason, 'wobbling');
+  assert.deepEqual(r.drops, []);
+  // Second quick hit breaks: stand plus worn drop.
+  r = armorStandUse(a, { hit: true, quick: true });
+  assert.equal(r.reason, 'broken');
+  assert.deepEqual(r.drops.map((d) => d.id),
+    ['armor_stand', 'carved_pumpkin', 'elytra',
+     'iron_leggings']);
+  // Arms from commands hold items in main hand.
+  const b = createArmorStand({ placed: true,
+    arms: true });
+  r = armorStandUse(b, { equip: 'diamond_sword' });
+  assert.equal(r.slot, 'mainhand');
+  // Explosion drops equipment, not the stand.
+  r = armorStandUse(b, { cause: 'explosion' });
+  assert.deepEqual(r.drops.map((d) => d.id),
+    ['diamond_sword']);
+  const c = createArmorStand({ placed: true,
+    equipment: { head: { id: 'iron_helmet',
+      count: 1 } } });
+  r = armorStandBreak(c);
+  assert.deepEqual(r.drops.map((d) => d.id),
+    ['armor_stand', 'iron_helmet']);
 });

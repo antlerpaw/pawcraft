@@ -19,6 +19,30 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.83.0, armor stand use.
+  armorStandUse plus createArmorStand,
+  armorStandBreak, armorStandSlotFor and the
+  ARMOR_STAND constants (wiki Armor Stand page,
+  Java model): shaped 6 sticks plus 1 smooth
+  stone slab, plain stone slab refused, yield 1,
+  stack 16. Entity not block, 0.5 wide, 1.975
+  high, gravity, pistons and water move it,
+  cactus harmless. Facing snaps to 8 directions.
+  Java no arms by default, arms and poses from
+  commands; with arms any item in main hand.
+  Wearable use equips and swaps by slot: heads,
+  carved pumpkin and banners on head, elytra on
+  chest, leggings, boots. Empty-hand take by
+  aimed slot, dispenser equips wearables only,
+  name tag renames, no GUI. First hit wobbles,
+  second quick hit or arrow breaks dropping the
+  stand plus everything worn; explosion or
+  firework drops equipment only. Demo on the
+  PawCraft page. Tests 214/214. Gaps: Bedrock
+  13 poses, command NBT beyond arms flag,
+  rendering, sounds, games placing stands,
+  vendored copies in Bedwars and Skyblock still
+  await sync, full 1:1 is not claimed.
 - 2026-12-29: PawCraft 0.82.0, chest boat use.
   chestBoatUse plus createChestBoat,
   chestBoatBreak, chestBoatItemId and the

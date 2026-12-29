@@ -23,6 +23,29 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.83.0, użycie armor stand.
+  armorStandUse plus createArmorStand,
+  armorStandBreak, armorStandSlotFor i stałe
+  ARMOR_STAND (wiki Armor Stand, model Java):
+  shaped 6 patyków plus 1 smooth stone slab,
+  zwykły stone slab odrzucony, yield 1, stack
+  16. Entity nie blok, 0.5 szeroki, 1.975
+  wysoki, grawitacja, tłoki i woda go ruszają,
+  kaktus nieszkodliwy. Facing snap do 8 kierunków.
+  Java bez rąk domyślnie, ręce i pozy z komend;
+  z rękami dowolny item w main hand. Use wearable
+  zakłada i zamienia po slocie: głowy, carved
+  pumpkin i bannery na head, elytra na chest,
+  leggings, boots. Pusta ręka zdejmuje z celowanego
+  slotu, dispenser zakłada tylko wearable, name
+  tag zmienia nazwę, brak GUI. Pierwszy hit wobble,
+  drugi szybki hit albo strzała łamie i dropi stand
+  plus wszystko założone; eksplozja albo firework
+  dropi tylko equipment. Demo na stronie PawCraft.
+  Testy 214/214. Luki: 13 póz Bedrock, NBT komend
+  poza flagą rąk, rendering, dźwięki, gry stawiające
+  standy, vendored kopie w Bedwars i Skyblock dalej
+  czekają na sync, pełne 1:1 nie jest deklarowane.
 - 2026-12-29: PawCraft 0.82.0, użycie chest boat.
   chestBoatUse plus createChestBoat,
   chestBoatBreak, chestBoatItemId i stałe
