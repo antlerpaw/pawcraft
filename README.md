@@ -19,6 +19,37 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.80.0, spawner minecart use.
+  spawnerMinecartUse plus createSpawnerMinecart,
+  spawnerMinecartBreak and the SPAWNER_MINECART
+  constants (wiki Spawner Minecart page, Java
+  model): 0.98 wide, 0.7 high, 4 health. Cannot
+  be crafted or obtained as an item, not even
+  /give: only /summon or external tools. Placed
+  on any rail, cannot be ridden. The spawner
+  acts like a monster spawner block at the cart
+  position: active only while a non-spectator
+  player is within RequiredPlayerRange (16),
+  Delay counts down in range only, then it
+  attempts SpawnCount (4) spawns in a 9x3x9
+  volume (SpawnRange 4). At MaxNearbyEntities
+  (6) nearby of the same entity nothing spawns
+  and the delay still resets; with no valid
+  spot it retries every tick. After a spawn the
+  delay resets randomly to 200 to 799 ticks
+  (MinSpawnDelay to MaxSpawnDelay-1); Delay -1
+  resets once a player is in range. The entity
+  cannot be set with spawn eggs, only commands
+  or NBT; default pig. Breaking drops only 1
+  plain minecart, the spawner is lost. Caller
+  supplies player distance, nearby count and
+  valid spots; rng injectable. Demo on the
+  PawCraft page. Tests 211/211. Gaps: cart
+  physics loop, slopes, collisions, spawn
+  position search, light rules, loot tables and
+  games placing carts are not modeled, vendored
+  copies in Bedwars and Skyblock still await
+  sync, full 1:1 is not claimed.
 - 2026-12-29: PawCraft 0.79.0, command block minecart use.
   commandBlockMinecartUse plus
   createCommandBlockMinecart,

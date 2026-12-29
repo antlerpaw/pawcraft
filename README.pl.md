@@ -23,6 +23,35 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.80.0, użycie spawner minecart.
+  spawnerMinecartUse plus createSpawnerMinecart,
+  spawnerMinecartBreak i stałe SPAWNER_MINECART
+  (wiki Spawner Minecart, model Java): szerokość
+  0.98, wysokość 0.7, 4 health. Nie da się
+  craftować ani zdobyć jako item, nawet /give:
+  tylko /summon albo zewnętrzne narzędzia.
+  Stawiany na dowolnym rail, nie da się jechać.
+  Spawner działa jak monster spawner na pozycji
+  carta: aktywny tylko gdy gracz nie-spectator
+  jest w RequiredPlayerRange (16), Delay liczy
+  tylko w zasięgu, potem próbuje SpawnCount (4)
+  spawnów w wolumenie 9x3x9 (SpawnRange 4). Przy
+  MaxNearbyEntities (6) tego samego entity nic
+  się nie spawnuje, a delay i tak się resetuje;
+  bez ważnego miejsca próbuje co tick. Po
+  spawnie delay resetuje się losowo do 200-799
+  ticków; Delay -1 resetuje się po wejściu
+  gracza w zasięg. Entity nie ustawia spawn egg,
+  tylko komendy albo NBT; domyślnie pig.
+  Zniszczenie dropi tylko 1 zwykły minecart,
+  spawner ginie. Caller podaje dystans gracza,
+  liczbę nearby i ważne miejsca; rng wstrzykiwalny.
+  Demo na stronie PawCraft. Testy 211/211. Braki:
+  pętla fizyki carta, zbocza, kolizje, szukanie
+  pozycji spawnu, zasady światła, loot tables i
+  stawianie cartów przez gry nie są modelowane,
+  vendored kopie w Bedwars i Skyblock nadal
+  czekają na sync, pełne 1:1 nie jest deklarowane.
 - 2026-12-29: PawCraft 0.79.0, użycie command block minecart.
   commandBlockMinecartUse plus
   createCommandBlockMinecart,

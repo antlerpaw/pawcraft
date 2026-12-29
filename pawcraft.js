@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.79.0';
+export const PAWCRAFT_VERSION = '0.80.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -9507,6 +9507,202 @@ export function commandBlockMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...cmdCartView(state) };
+}
+
+// Minecart with monster spawner: wiki Spawner
+// Minecart page, Java model. 0.98 wide, 0.7 high,
+// 4 health. Cannot be crafted or obtained as an
+// item: only /summon or external tools (not even
+// /give). Placed on any rail, cannot be ridden.
+// The spawner behaves like a normal monster
+// spawner block at the cart position: active
+// only while a non-spectator player is within
+// RequiredPlayerRange (default 16) blocks, then
+// it counts Delay down and attempts SpawnCount
+// (default 4) spawns in a 9x3x9 volume (default
+// SpawnRange 4, one block up or down). If at
+// least MaxNearbyEntities (default 6) of the same
+// entity are nearby it spawns nothing and still
+// resets the delay; if no attempt finds a valid
+// spot it retries every tick. After a successful
+// spawn the delay resets to a random value from
+// MinSpawnDelay (200) to MaxSpawnDelay-1 (799).
+// Delay -1 (NBT only) resets delay and spawn data
+// as if a cycle just completed, once a player is
+// in range. The entity cannot be set with spawn
+// eggs, only commands or NBT; default is pig.
+// Breaking drops only 1 plain minecart, the
+// spawner is lost. Caller supplies player
+// distance, nearby count and valid spots, like a
+// host world; rng is injectable. Not modeled:
+// cart physics loop, slopes, collisions, spawn
+// position search, light rules, loot tables,
+// games placing carts.
+export const SPAWNER_MINECART_ID = 'spawner_minecart';
+export const SPAWNER_MINECART_WIDTH = 0.98;
+export const SPAWNER_MINECART_HEIGHT = 0.7;
+export const SPAWNER_MINECART_HEALTH = 4;
+export const SPAWNER_MINECART_DEFAULT_ENTITY = 'pig';
+export const SPAWNER_MINECART_DEFAULT_DELAY = 20;
+export const SPAWNER_MINECART_MIN_DELAY = 200;
+export const SPAWNER_MINECART_MAX_DELAY = 800;
+export const SPAWNER_MINECART_SPAWN_COUNT = 4;
+export const SPAWNER_MINECART_SPAWN_RANGE = 4;
+export const SPAWNER_MINECART_PLAYER_RANGE = 16;
+export const SPAWNER_MINECART_MAX_NEARBY = 6;
+export const SPAWNER_MINECART_DROP_ID = 'minecart';
+export function createSpawnerMinecart(opts = {}) {
+  return { id: SPAWNER_MINECART_ID,
+    variant: 'spawner',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false,
+    entity: opts.entity
+      || SPAWNER_MINECART_DEFAULT_ENTITY,
+    delay: opts.delay
+      ?? SPAWNER_MINECART_DEFAULT_DELAY,
+    minSpawnDelay: opts.minSpawnDelay
+      ?? SPAWNER_MINECART_MIN_DELAY,
+    maxSpawnDelay: opts.maxSpawnDelay
+      ?? SPAWNER_MINECART_MAX_DELAY,
+    spawnCount: opts.spawnCount
+      ?? SPAWNER_MINECART_SPAWN_COUNT,
+    spawnRange: opts.spawnRange
+      ?? SPAWNER_MINECART_SPAWN_RANGE,
+    requiredPlayerRange: opts.requiredPlayerRange
+      ?? SPAWNER_MINECART_PLAYER_RANGE,
+    maxNearbyEntities: opts.maxNearbyEntities
+      ?? SPAWNER_MINECART_MAX_NEARBY,
+    totalSpawned: 0, cycles: 0,
+    position: opts.position || null };
+}
+const spawnCartView = (state) => ({
+  id: state?.broken ? null : SPAWNER_MINECART_ID,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  health: SPAWNER_MINECART_HEALTH,
+  entity: state?.entity
+    || SPAWNER_MINECART_DEFAULT_ENTITY,
+  delay: state?.delay ?? SPAWNER_MINECART_DEFAULT_DELAY,
+  spawnCount: state?.spawnCount
+    ?? SPAWNER_MINECART_SPAWN_COUNT,
+  spawnRange: state?.spawnRange
+    ?? SPAWNER_MINECART_SPAWN_RANGE,
+  requiredPlayerRange: state?.requiredPlayerRange
+    ?? SPAWNER_MINECART_PLAYER_RANGE,
+  maxNearbyEntities: state?.maxNearbyEntities
+    ?? SPAWNER_MINECART_MAX_NEARBY,
+  totalSpawned: state?.totalSpawned || 0,
+  cycles: state?.cycles || 0,
+  position: state?.position || null,
+  speed: state?.speed || 0, broken: !!state?.broken });
+function spawnCartResetDelay(state, opts) {
+  const rng = opts.rng || Math.random;
+  const span = Math.max(1,
+    state.maxSpawnDelay - state.minSpawnDelay);
+  state.delay = state.minSpawnDelay
+    + Math.floor(rng() * span);
+}
+export function spawnerMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    spawned: 0, observerUpdate: false,
+    ...spawnCartView(state) });
+  if (!state || state.broken)
+    return fail('no-spawner-minecart');
+  if (opts.craft !== undefined) return fail('no-recipe');
+  if (opts.give !== undefined)
+    return fail('summon-only');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    if (opts.position) state.position = opts.position;
+    return { ok: true, reason: 'placed', spawned: 0,
+      observerUpdate: true, ...spawnCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  if (opts.position) state.position = opts.position;
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw));
+  }
+  // Spawn eggs cannot set the entity; commands or
+  // NBT edits can.
+  if (opts.spawnEgg !== undefined)
+    return fail('egg-cannot-set');
+  if (opts.setEntity !== undefined) {
+    if (!opts.command && !opts.nbt)
+      return fail('needs-command-or-nbt');
+    state.entity = String(opts.setEntity);
+    return { ok: true, reason: 'entity-set',
+      spawned: 0, observerUpdate: true,
+      ...spawnCartView(state) };
+  }
+  if (opts.tick !== undefined || opts.ticks !== undefined) {
+    const dist = opts.playerDistance
+      ?? opts.distance ?? 0;
+    if (opts.spectator
+        || dist > state.requiredPlayerRange)
+      return { ok: true, reason: 'inactive',
+        spawned: 0, observerUpdate: false,
+        ...spawnCartView(state) };
+    const ticks = Math.max(0, opts.ticks
+      ?? (opts.tick === true ? 1 : opts.tick) ?? 1);
+    if (state.delay < 0) {
+      spawnCartResetDelay(state, opts);
+      return { ok: true, reason: 'delay-reset',
+        spawned: 0, observerUpdate: false,
+        ...spawnCartView(state) };
+    }
+    state.delay -= ticks;
+    if (state.delay > 0)
+      return { ok: true, reason: 'counting',
+        spawned: 0, observerUpdate: false,
+        ...spawnCartView(state) };
+    state.delay = 0;
+    // Nearby cap: poof, nothing spawns, delay
+    // still resets for the next cycle.
+    if ((opts.nearby ?? 0) >= state.maxNearbyEntities) {
+      state.cycles++;
+      spawnCartResetDelay(state, opts);
+      return { ok: true, reason: 'nearby-cap',
+        spawned: 0, observerUpdate: false,
+        ...spawnCartView(state) };
+    }
+    const valid = opts.validSpots ?? state.spawnCount;
+    const spawned = Math.max(0,
+      Math.min(state.spawnCount, valid));
+    if (!spawned)
+      return { ok: true, reason: 'no-valid-spot',
+        spawned: 0, observerUpdate: false,
+        ...spawnCartView(state) };
+    state.totalSpawned += spawned;
+    state.cycles++;
+    spawnCartResetDelay(state, opts);
+    return { ok: true, reason: 'spawned', spawned,
+      entity: state.entity, observerUpdate: true,
+      ...spawnCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined)
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      spawned: 0, observerUpdate: false,
+      ...spawnCartView(state) };
+  return { ok: true, reason: 'idle', spawned: 0,
+    observerUpdate: false, ...spawnCartView(state) };
+}
+export function spawnerMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...spawnCartView(state) };
+  state.broken = true; state.speed = 0;
+  // Only the plain minecart drops; the spawner
+  // and its entity data are lost.
+  return { drops: opts.creative ? []
+      : [{ id: SPAWNER_MINECART_DROP_ID, count: 1 }],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...spawnCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

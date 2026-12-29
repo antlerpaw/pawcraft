@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.79.0');
+  assert.equal(PAWCRAFT_VERSION, '0.80.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.79.0');
+  assert.equal(PAWCRAFT_VERSION, '0.80.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6859,5 +6859,92 @@ test('command block minecart use', () => {
   const b = createCommandBlockMinecart({ onRail: true });
   assert.deepEqual(
     commandBlockMinecartBreak(b, { creative: true }).drops,
+    []);
+});
+
+import { createSpawnerMinecart,
+  spawnerMinecartUse, spawnerMinecartBreak }
+  from './pawcraft.js';
+test('spawner minecart use', () => {
+  const a = createSpawnerMinecart({});
+  let r = spawnerMinecartUse(a,
+    { place: true, onRail: false });
+  assert.equal(r.reason, 'needs-rail');
+  assert.equal(spawnerMinecartUse(a,
+    { craft: true }).reason, 'no-recipe');
+  assert.equal(spawnerMinecartUse(a,
+    { give: true }).reason, 'summon-only');
+  r = spawnerMinecartUse(a,
+    { place: true, onRail: true,
+      position: { x: 5, y: 64, z: 5 } });
+  assert.equal(r.reason, 'placed');
+  assert.equal(r.entity, 'pig');
+  assert.equal(r.delay, 20);
+  assert.equal(spawnerMinecartUse(a,
+    { ride: true }).reason, 'not-rideable');
+  // Spawn eggs cannot set it; commands can.
+  assert.equal(spawnerMinecartUse(a,
+    { spawnEgg: 'zombie' }).reason, 'egg-cannot-set');
+  assert.equal(spawnerMinecartUse(a,
+    { setEntity: 'zombie' }).reason,
+    'needs-command-or-nbt');
+  r = spawnerMinecartUse(a,
+    { setEntity: 'zombie', command: true });
+  assert.equal(r.entity, 'zombie');
+  // Player beyond 16 or spectator: inactive,
+  // delay does not count down.
+  r = spawnerMinecartUse(a,
+    { ticks: 20, playerDistance: 17 });
+  assert.equal(r.reason, 'inactive');
+  assert.equal(r.delay, 20);
+  r = spawnerMinecartUse(a,
+    { ticks: 20, playerDistance: 0, spectator: true });
+  assert.equal(r.reason, 'inactive');
+  // In range: 19 ticks count, tick 20 spawns 4
+  // and resets delay to 200..799 (rng 0 -> 200).
+  r = spawnerMinecartUse(a,
+    { ticks: 19, playerDistance: 16 });
+  assert.equal(r.reason, 'counting');
+  assert.equal(r.delay, 1);
+  r = spawnerMinecartUse(a,
+    { ticks: 1, playerDistance: 0, rng: () => 0 });
+  assert.equal(r.reason, 'spawned');
+  assert.equal(r.spawned, 4);
+  assert.equal(r.totalSpawned, 4);
+  assert.equal(r.delay, 200);
+  // No valid spot: retries every tick, no reset.
+  const b = createSpawnerMinecart(
+    { onRail: true, delay: 0 });
+  r = spawnerMinecartUse(b,
+    { ticks: 1, validSpots: 0, rng: () => 0 });
+  assert.equal(r.reason, 'no-valid-spot');
+  assert.equal(r.delay, 0);
+  r = spawnerMinecartUse(b,
+    { ticks: 1, validSpots: 2, rng: () => 0.999 });
+  assert.equal(r.spawned, 2);
+  assert.equal(r.delay, 799);
+  // Nearby cap 6: nothing spawns, delay resets.
+  const c = createSpawnerMinecart(
+    { onRail: true, delay: 0 });
+  r = spawnerMinecartUse(c,
+    { ticks: 1, nearby: 6, rng: () => 0 });
+  assert.equal(r.reason, 'nearby-cap');
+  assert.equal(r.spawned, 0);
+  assert.equal(r.delay, 200);
+  // Delay -1 resets once a player is in range.
+  const d = createSpawnerMinecart(
+    { onRail: true, delay: -1 });
+  r = spawnerMinecartUse(d,
+    { ticks: 1, playerDistance: 99, rng: () => 0 });
+  assert.equal(r.reason, 'inactive');
+  r = spawnerMinecartUse(d, { ticks: 1, rng: () => 0 });
+  assert.equal(r.reason, 'delay-reset');
+  assert.equal(r.delay, 200);
+  // Break drops only a plain minecart.
+  assert.deepEqual(spawnerMinecartBreak(a).drops,
+    [{ id: 'minecart', count: 1 }]);
+  const e = createSpawnerMinecart({ onRail: true });
+  assert.deepEqual(
+    spawnerMinecartBreak(e, { creative: true }).drops,
     []);
 });
