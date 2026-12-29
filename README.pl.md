@@ -23,6 +23,39 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.79.0, użycie command block minecart.
+  commandBlockMinecartUse plus
+  createCommandBlockMinecart,
+  commandBlockMinecartBreak,
+  commandBlockMinecartSignal i stałe
+  COMMAND_BLOCK_MINECART (wiki Command Block
+  Minecart, model Java): epic, stack 1,
+  szerokość 0.98, wysokość 0.7, 4 health, nie
+  odnawialny. Brak receptury, nawet minecart
+  plus command block: tylko /give, /summon albo
+  Operator Utilities przy włączonych cheatach.
+  Stawiany na dowolnym rail, nie da się jechać.
+  Wizualnie impulse, ale na zasilonym activator
+  rail wykonuje komendę raz na 4 ticki gry na
+  współrzędnych carta, aż zjedzie z raila;
+  reszta ticków przechodzi między wywołaniami,
+  niezasilony rail ją zeruje. Comparator przy
+  detector rail czyta zapisany success count
+  (sygnał najwyżej 15), aktualizowany tylko
+  przy aktywacji. Modelowane są Command,
+  LastOutput (zostaje też przy wyłączonym
+  commandBlockOutput, ze znacznikiem czasu) i
+  TrackOutput; edycja wymaga operatora.
+  Zniszczenie dropi tylko 1 zwykły minecart,
+  command block i komenda giną. Model nigdy nie
+  wykonuje samej komendy: wynik podaje caller,
+  jak host z własnym silnikiem komend. Demo na
+  stronie PawCraft. Testy 210/210. Braki: pętla
+  fizyki carta, zbocza, kolizje, język komend,
+  GUI, loot tables i stawianie cartów przez gry
+  nie są modelowane, vendored kopie w Bedwars i
+  Skyblock nadal czekają na sync, pełne 1:1 nie
+  jest deklarowane.
 - 2026-12-29: PawCraft 0.78.0, użycie TNT minecart.
   tntMinecartUse plus createTntMinecart,
   tntMinecartBreak i stałe TNT_MINECART (wiki

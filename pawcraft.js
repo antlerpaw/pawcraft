@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.78.0';
+export const PAWCRAFT_VERSION = '0.79.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -9325,6 +9325,188 @@ export function tntMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...tntCartView(state) };
+}
+
+// Minecart with command block: wiki Command Block
+// Minecart page, Java model. Epic rarity, stack 1,
+// 0.98 wide, 0.7 high, 4 health, not renewable.
+// No crafting recipe (not minecart plus command
+// block either): only /give, /summon, or the
+// Operator Utilities creative tab with cheats on.
+// Placed on any rail, cannot be ridden. Visually
+// an impulse command block, but on a powered
+// activator rail it runs its command once every
+// 4 game ticks (5 times a second) at the cart's
+// own coordinates, until it leaves the rail. On
+// a detector rail a comparator reads the stored
+// success count, which only updates on activator
+// activation. Entity data: Command, LastOutput
+// (kept even when commandBlockOutput is off,
+// with its timestamp) and TrackOutput (the O/X
+// toggle for storing LastOutput). Breaking it
+// drops only 1 plain minecart; the command
+// block and command are lost. This model never
+// executes the command string itself: the caller
+// supplies the result (opts.execute callback,
+// opts.result, or opts.successCount/output) per
+// activation batch, exactly like a host game
+// running its own command engine. Not modeled:
+// cart physics loop, slopes, collisions, the
+// command language, GUI, loot tables, games
+// placing carts.
+export const COMMAND_BLOCK_MINECART_ID =
+  'command_block_minecart';
+export const COMMAND_BLOCK_MINECART_STACK = 1;
+export const COMMAND_BLOCK_MINECART_WIDTH = 0.98;
+export const COMMAND_BLOCK_MINECART_HEIGHT = 0.7;
+export const COMMAND_BLOCK_MINECART_HEALTH = 4;
+export const COMMAND_BLOCK_MINECART_RARITY = 'epic';
+export const COMMAND_BLOCK_MINECART_INTERVAL_TICKS = 4;
+export const COMMAND_BLOCK_MINECART_DROP_ID = 'minecart';
+export function createCommandBlockMinecart(opts = {}) {
+  return { id: COMMAND_BLOCK_MINECART_ID,
+    variant: 'command_block',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false,
+    command: opts.command || '',
+    lastOutput: opts.lastOutput || '',
+    lastOutputAt: opts.lastOutputAt ?? null,
+    trackOutput: opts.trackOutput !== false,
+    successCount: Math.max(0, opts.successCount || 0),
+    executions: 0, activatorTicks: 0,
+    position: opts.position || null };
+}
+const cmdCartView = (state) => ({
+  id: state?.broken ? null : COMMAND_BLOCK_MINECART_ID,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  health: COMMAND_BLOCK_MINECART_HEALTH,
+  rarity: COMMAND_BLOCK_MINECART_RARITY,
+  command: state?.command || '',
+  lastOutput: state?.lastOutput || '',
+  lastOutputAt: state?.lastOutputAt ?? null,
+  trackOutput: state?.trackOutput !== false,
+  successCount: state?.successCount || 0,
+  signal: Math.max(0, Math.min(15,
+    state?.successCount || 0)),
+  executions: state?.executions || 0,
+  activatorTicks: state?.activatorTicks || 0,
+  position: state?.position || null,
+  speed: state?.speed || 0, broken: !!state?.broken });
+export function commandBlockMinecartSignal(state) {
+  if (!state || state.broken) return 0;
+  return Math.max(0, Math.min(15,
+    state.successCount || 0));
+}
+export function commandBlockMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...cmdCartView(state) });
+  if (!state || state.broken)
+    return fail('no-command-block-minecart');
+  if (opts.craft !== undefined) return fail('no-recipe');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    if (opts.position) state.position = opts.position;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...cmdCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  if (opts.position) state.position = opts.position;
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw));
+  }
+  if (opts.setCommand !== undefined
+      || opts.editCommand !== undefined) {
+    if (opts.operator === false)
+      return fail('needs-operator');
+    state.command = String(opts.setCommand
+      ?? opts.editCommand ?? '');
+    return { ok: true, reason: 'command-set',
+      observerUpdate: true, ...cmdCartView(state) };
+  }
+  if (opts.trackOutput !== undefined) {
+    state.trackOutput = !!opts.trackOutput;
+    return { ok: true, reason: 'track-output-set',
+      observerUpdate: true, ...cmdCartView(state) };
+  }
+  // Detector rail plus comparator reads the stored
+  // success count; reading never updates it.
+  if (opts.detectorRail !== undefined
+      || opts.comparator !== undefined) {
+    return { ok: true, reason: 'detector-signal',
+      observerUpdate: false, ...cmdCartView(state) };
+  }
+  // Powered activator rail: run every 4 game ticks.
+  // opts.ticks says how long it stays on the rail;
+  // the remainder carries over between calls.
+  if (opts.activatorRail !== undefined
+      || opts.activator !== undefined) {
+    const powered = opts.activator !== undefined
+      ? !!(opts.activator.commandRuns
+        ?? opts.activator.active ?? opts.activator.powered)
+      : !!opts.activatorRail;
+    if (!powered) {
+      state.activatorTicks = 0;
+      return { ok: true, reason: 'activator-inactive',
+        ran: 0, observerUpdate: false,
+        ...cmdCartView(state) };
+    }
+    const ticks = Math.max(0, opts.ticks
+      ?? (opts.tick === true ? 1 : opts.tick)
+      ?? COMMAND_BLOCK_MINECART_INTERVAL_TICKS);
+    state.activatorTicks += ticks;
+    const ran = Math.floor(state.activatorTicks
+      / COMMAND_BLOCK_MINECART_INTERVAL_TICKS);
+    state.activatorTicks -= ran
+      * COMMAND_BLOCK_MINECART_INTERVAL_TICKS;
+    if (!state.command) {
+      state.successCount = 0;
+      return { ok: true, reason: 'no-command', ran: 0,
+        observerUpdate: false, ...cmdCartView(state) };
+    }
+    for (let i = 0; i < ran; i++) {
+      const res = typeof opts.execute === 'function'
+        ? opts.execute(state.command, state.position, i)
+        : opts.result;
+      const count = res && typeof res === 'object'
+        ? res.successCount : opts.successCount;
+      const output = res && typeof res === 'object'
+        ? res.output : opts.output;
+      state.successCount = Math.max(0, count ?? 1);
+      if (state.trackOutput && output !== undefined) {
+        state.lastOutput = String(output);
+        state.lastOutputAt = opts.now ?? null;
+      }
+      state.executions++;
+    }
+    return { ok: true,
+      reason: ran ? 'command-ran' : 'activator-waiting',
+      ran, observerUpdate: ran > 0,
+      ...cmdCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined)
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...cmdCartView(state) };
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...cmdCartView(state) };
+}
+export function commandBlockMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...cmdCartView(state) };
+  state.broken = true; state.speed = 0;
+  // Only the plain minecart drops; the command
+  // block and its command are lost.
+  return { drops: opts.creative ? []
+      : [{ id: COMMAND_BLOCK_MINECART_DROP_ID, count: 1 }],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...cmdCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

@@ -19,6 +19,39 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.79.0, command block minecart use.
+  commandBlockMinecartUse plus
+  createCommandBlockMinecart,
+  commandBlockMinecartBreak,
+  commandBlockMinecartSignal and the
+  COMMAND_BLOCK_MINECART constants (wiki Command
+  Block Minecart page, Java model): epic, stack 1,
+  0.98 wide, 0.7 high, 4 health, not renewable.
+  No crafting recipe, not even minecart plus
+  command block: only /give, /summon, or Operator
+  Utilities with cheats on. Placed on any rail,
+  cannot be ridden. Visually impulse, but on a
+  powered activator rail it runs its command once
+  every 4 game ticks at the cart coordinates
+  until it leaves the rail; the tick remainder
+  carries between calls and an unpowered rail
+  resets it. A detector rail comparator reads the
+  stored success count (signal capped at 15),
+  which only updates on activator activation.
+  Command, LastOutput (kept even when
+  commandBlockOutput is off, with timestamp) and
+  TrackOutput are modeled; editing needs an
+  operator. Breaking drops only 1 plain minecart,
+  the command block and command are lost. The
+  model never executes the command string: the
+  caller supplies the result per activation, like
+  a host running its own command engine. Demo on
+  the PawCraft page. Tests 210/210. Gaps: cart
+  physics loop, slopes, collisions, the command
+  language, GUI, loot tables and games placing
+  carts are not modeled, vendored copies in
+  Bedwars and Skyblock still await sync, full
+  1:1 is not claimed.
 - 2026-12-29: PawCraft 0.78.0, TNT minecart use.
   tntMinecartUse plus createTntMinecart,
   tntMinecartBreak and the TNT_MINECART

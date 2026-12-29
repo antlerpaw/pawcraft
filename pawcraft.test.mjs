@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.78.0');
+  assert.equal(PAWCRAFT_VERSION, '0.79.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.78.0');
+  assert.equal(PAWCRAFT_VERSION, '0.79.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6613,6 +6613,9 @@ test('hopper minecart: collect, pull, activator lock', () => {
      { id: 'stone', count: 1 }]);
 });
 
+import { createCommandBlockMinecart,
+  commandBlockMinecartUse, commandBlockMinecartBreak,
+  commandBlockMinecartSignal } from './pawcraft.js';
 import { createTntMinecart, tntMinecartUse,
   tntMinecartBreak, TNT_MINECART_ID,
   TNT_MINECART_CRAFT, TNT_MINECART_STACK,
@@ -6775,4 +6778,86 @@ test('tnt minecart: prime, fuse, instant, power', () => {
   const k = createTntMinecart({ onRail: true });
   assert.deepEqual(
     tntMinecartBreak(k, { creative: true }).drops, []);
+});
+
+test('command block minecart use', () => {
+  const a = createCommandBlockMinecart({});
+  let r = commandBlockMinecartUse(a,
+    { place: true, onRail: false });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'needs-rail');
+  r = commandBlockMinecartUse(a, { craft: true });
+  assert.equal(r.reason, 'no-recipe');
+  r = commandBlockMinecartUse(a,
+    { place: true, onRail: true,
+      position: { x: 1, y: 64, z: 2 } });
+  assert.equal(r.reason, 'placed');
+  assert.equal(r.rarity, 'epic');
+  assert.equal(commandBlockMinecartUse(a,
+    { ride: true }).reason, 'not-rideable');
+  // Empty command on activator: success 0, no runs.
+  r = commandBlockMinecartUse(a,
+    { activatorRail: true, ticks: 12 });
+  assert.equal(r.reason, 'no-command');
+  assert.equal(r.ran, 0);
+  assert.equal(r.successCount, 0);
+  // Editing needs an operator.
+  assert.equal(commandBlockMinecartUse(a,
+    { setCommand: 'say hi', operator: false }).reason,
+    'needs-operator');
+  r = commandBlockMinecartUse(a,
+    { setCommand: 'say hi', operator: true });
+  assert.equal(r.command, 'say hi');
+  // Every 4 ticks: 12 ticks is 3 runs, remainder kept.
+  const seen = [];
+  r = commandBlockMinecartUse(a,
+    { activatorRail: true, ticks: 13,
+      now: 100,
+      execute: (cmd, pos) => {
+        seen.push([cmd, pos.x]);
+        return { successCount: 7, output: 'hi' };
+      } });
+  assert.equal(r.reason, 'command-ran');
+  assert.equal(r.ran, 3);
+  assert.equal(r.executions, 3);
+  assert.equal(r.activatorTicks, 1);
+  assert.equal(r.successCount, 7);
+  assert.equal(r.lastOutput, 'hi');
+  assert.equal(r.lastOutputAt, 100);
+  assert.deepEqual(seen,
+    [['say hi', 1], ['say hi', 1], ['say hi', 1]]);
+  // 3 more ticks complete the carried-over interval.
+  r = commandBlockMinecartUse(a,
+    { activatorRail: true, ticks: 3,
+      result: { successCount: 20, output: 'more' } });
+  assert.equal(r.ran, 1);
+  assert.equal(r.successCount, 20);
+  // Detector comparator signal caps at 15, no update.
+  r = commandBlockMinecartUse(a, { detectorRail: true });
+  assert.equal(r.signal, 15);
+  assert.equal(commandBlockMinecartSignal(a), 15);
+  // Unpowered activator resets the interval, no runs.
+  r = commandBlockMinecartUse(a,
+    { activatorRail: true, ticks: 2,
+      result: { successCount: 1 } });
+  assert.equal(r.reason, 'activator-waiting');
+  r = commandBlockMinecartUse(a,
+    { activatorRail: false, ticks: 40 });
+  assert.equal(r.reason, 'activator-inactive');
+  assert.equal(r.activatorTicks, 0);
+  assert.equal(r.successCount, 20);
+  // TrackOutput off: LastOutput not stored.
+  commandBlockMinecartUse(a, { trackOutput: false });
+  r = commandBlockMinecartUse(a,
+    { activatorRail: true, ticks: 4,
+      result: { successCount: 2, output: 'hidden' } });
+  assert.equal(r.lastOutput, 'more');
+  assert.equal(r.successCount, 2);
+  // Break drops only a plain minecart.
+  assert.deepEqual(commandBlockMinecartBreak(a).drops,
+    [{ id: 'minecart', count: 1 }]);
+  const b = createCommandBlockMinecart({ onRail: true });
+  assert.deepEqual(
+    commandBlockMinecartBreak(b, { creative: true }).drops,
+    []);
 });
