@@ -23,6 +23,25 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.84.0, użycie item frame.
+  itemFrameUse, createItemFrame, itemFrameBreak,
+  itemFrameSignal i stałe ITEM_FRAME (wiki Item Frame,
+  model Java): 8 patyków wokół skóry daje 1, stack 64;
+  ramka plus glow ink sac daje glow item frame. Entity
+  na dowolnej podpartej ścianie bloku, także podłodze
+  i suficie. Utrata podparcia dropi ramkę i zawartość.
+  Use wkłada jeden item, kolejne obracają go co 45 stopni
+  w 8 pozycjach; mapa wizualnie obraca się o 90 stopni,
+  wypełnia ramkę i pokazuje zielony znacznik. Comparator
+  przez blok podparcia: pusta 0, pełna 1 do 8. Hit wyrzuca
+  item, kolejny niszczy pustą ramkę; creative bez dropu.
+  Eksplozja, ogień i lawa niszczą oba w tym modelu.
+  Pick-block zwraca item. Glow wyświetla go jasno, bez
+  obramowania i bez emisji światła; niewidoczność to flaga
+  tylko z komend. Demo na stronie. Testy 215/215. Luki:
+  rendering, dźwięki, mapa, podłączenie do świata, kopie
+  w Bedwars i Skyblock czekają na sync, pełne 1:1 nie
+  jest deklarowane.
 - 2026-12-29: PawCraft 0.83.0, użycie armor stand.
   armorStandUse plus createArmorStand,
   armorStandBreak, armorStandSlotFor i stałe

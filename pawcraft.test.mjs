@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.83.0');
+  assert.equal(PAWCRAFT_VERSION, '0.84.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.83.0');
+  assert.equal(PAWCRAFT_VERSION, '0.84.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -7197,4 +7197,49 @@ test('armor stand use', () => {
   r = armorStandBreak(c);
   assert.deepEqual(r.drops.map((d) => d.id),
     ['armor_stand', 'iron_helmet']);
+});
+
+import { createItemFrame, itemFrameUse, itemFrameBreak,
+  itemFrameSignal, ITEM_FRAME_STACK } from './pawcraft.js';
+test('item frame use', () => {
+  const f = createItemFrame();
+  assert.equal(ITEM_FRAME_STACK, 64);
+  assert.equal(itemFrameUse(f, { craft: { stick: 7, leather: 1 } }).ok, false);
+  assert.equal(itemFrameUse(f, { craft: { stick: 8, leather: 1, dirt: 1 } }).ok, false);
+  assert.equal(itemFrameUse(f, { craft: { stick: 8, leather: 1 } }).yield, 1);
+  assert.equal(itemFrameUse(f, { craft: { item_frame: 1 }, glow: true }).ok, false);
+  assert.equal(itemFrameUse(f, { craft: { item_frame: 1, glow_ink_sac: 1 }, glow: true }).output, 'glow_item_frame');
+  assert.equal(itemFrameUse(f, { craft: { stick: 8, leather: 1 }, invisible: true }).ok, false);
+  assert.equal(itemFrameUse(f, { place: true, face: 'up' }).reason, 'needs-support');
+  assert.equal(itemFrameUse(f, { place: true, support: true, face: 'bad' }).ok, false);
+  for (const face of ['north', 'south', 'east', 'west', 'up', 'down'])
+    assert.equal(itemFrameUse(createItemFrame(), { place: true, support: true, face }).face, face);
+  itemFrameUse(f, { place: true, support: true, face: 'down' });
+  assert.equal(itemFrameSignal(f), 0);
+  let r = itemFrameUse(f, { item: { id: 'diamond', count: 42 } });
+  assert.equal(r.consumed, 1); assert.equal(r.item.count, 1);
+  assert.equal(itemFrameUse(f, { pickBlock: true }).picked.id, 'diamond');
+  for (let n = 1; n <= 8; n++) {
+    assert.equal(itemFrameSignal(f), n);
+    r = itemFrameUse(f, {});
+  }
+  assert.equal(r.rotation, 0); assert.equal(r.signal, 1);
+  r = itemFrameUse(f, { hit: true });
+  assert.equal(r.reason, 'popped'); assert.deepEqual(r.drops, [{ id: 'diamond', count: 1 }]);
+  assert.equal(r.signal, 0); assert.equal(r.rotation, 0);
+  assert.deepEqual(itemFrameUse(f, { hit: true }).drops, [{ id: 'item_frame', count: 1 }]);
+  const map = createItemFrame({ placed: true });
+  itemFrameUse(map, { item: 'filled_map' });
+  r = itemFrameUse(map, {});
+  assert.equal(r.visualDegrees, 90); assert.equal(r.signal, 2);
+  assert.equal(r.mapFillsFace && r.mapMarker, true);
+  r = itemFrameUse(map, { support: false });
+  assert.deepEqual(r.drops.map(d => d.id), ['item_frame', 'filled_map']);
+  const glow = createItemFrame({ placed: true, glow: true, invisible: true });
+  r = itemFrameUse(glow, { item: 'stone' });
+  assert.equal(r.fullBright && r.borderHidden && r.invisible, true); assert.equal(r.light, 0);
+  assert.deepEqual(itemFrameBreak(glow).drops.map(d => d.id), ['glow_item_frame', 'stone']);
+  for (const cause of ['explosion', 'fire', 'lava'])
+    assert.deepEqual(itemFrameUse(createItemFrame({ placed: true, item: { id: 'stone' } }), { cause }).drops, []);
+  assert.deepEqual(itemFrameUse(createItemFrame({ placed: true, item: { id: 'stone' } }), { hit: true, creative: true }).drops, []);
 });

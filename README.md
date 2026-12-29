@@ -19,6 +19,25 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.84.0, item frame use.
+  itemFrameUse, createItemFrame, itemFrameBreak,
+  itemFrameSignal and ITEM_FRAME constants (wiki Item
+  Frame, Java model): 8 sticks around leather yield 1,
+  stack 64; frame plus glow ink sac yields a glow frame.
+  Entity attached to any supported face, including floor
+  and ceiling. Support loss drops frame and contents.
+  Insert one item, then rotate in eight 45-degree steps;
+  filled maps turn visually by 90 degrees per use, fill
+  the face and show a green marker. Comparator through
+  support reads 0 empty, otherwise 1 to 8. Hit pops the
+  item, then breaks the empty frame; creative drops nothing.
+  Explosion, fire and lava destroy both in this model.
+  Pick-block returns the displayed item. Glow displays it
+  full-bright with no border and emits no light; invisible
+  is a command-only flag. Demo on the PawCraft page.
+  Tests 215/215. Gaps: rendering, sounds, map rendering,
+  world attachment wiring, vendored copies in Bedwars and
+  Skyblock await sync; full 1:1 is not claimed.
 - 2026-12-29: PawCraft 0.83.0, armor stand use.
   armorStandUse plus createArmorStand,
   armorStandBreak, armorStandSlotFor and the

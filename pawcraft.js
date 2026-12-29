@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.83.0';
+export const PAWCRAFT_VERSION = '0.84.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -10134,6 +10134,107 @@ export const ARMOR_SETS = {
   iron: { points: [2,6,5,2], toughness: 0 }, gold: { points: [2,5,3,1], toughness: 0 },
   diamond: { points: [3,8,6,3], toughness: 2 }, netherite: { points: [3,8,6,3], toughness: 3 },
 };
+
+// Item frame: wiki Item Frame page, Java model.
+// Shaped 8 sticks around leather yields 1; shapeless frame
+// plus glow ink sac yields a glow frame. Stack 64. An entity,
+// not a block, attached to any of six supported block faces.
+// Support loss drops frame and contents. A glow frame displays
+// its item full-bright with no border, but emits no light.
+// Invisible is a command-only flag, never a crafting recipe.
+// Empty use inserts one item; filled use rotates 45 degrees in
+// eight steps. Maps visually rotate 90 degrees per step, fill
+// the face and show a green marker. Comparator through support
+// reads 0 empty, otherwise rotation + 1. Pick-block returns the
+// displayed item. A hit pops contents, then breaks an empty
+// frame; creative hit drops nothing. This model destroys both
+// frame and contents on explosion, fire or lava. The caller
+// supplies support and world events. Rendering, sounds, map
+// rendering and world attachment wiring are not modeled.
+export const ITEM_FRAME_STACK = 64;
+export const ITEM_FRAME_CRAFT = { stick: 8, leather: 1 };
+export const ITEM_FRAME_GLOW_CRAFT = { item_frame: 1, glow_ink_sac: 1 };
+export const ITEM_FRAME_FACES = ['north', 'south', 'east', 'west', 'up', 'down'];
+export function createItemFrame(opts = {}) {
+  return { id: opts.glow ? 'glow_item_frame' : 'item_frame',
+    glow: !!opts.glow, invisible: !!opts.invisible,
+    placed: !!opts.placed, face: opts.face || 'north',
+    item: opts.item ? { ...opts.item, count: 1 } : null,
+    rotation: ((Math.trunc(opts.rotation || 0) % 8) + 8) % 8,
+    broken: false };
+}
+export function itemFrameSignal(state) {
+  return state && state.placed && !state.broken && state.item
+    ? state.rotation + 1 : 0;
+}
+const itemFrameView = (state) => ({
+  id: state && !state.broken ? state.id : null,
+  placed: !!state?.placed, glow: !!state?.glow,
+  invisible: !!state?.invisible, face: state?.face || null,
+  item: state?.item ? { ...state.item } : null,
+  rotation: state?.rotation || 0, signal: itemFrameSignal(state),
+  visualDegrees: state?.item?.id === 'filled_map'
+    ? ((state.rotation * 90) % 360) : ((state?.rotation || 0) * 45),
+  mapFillsFace: state?.item?.id === 'filled_map',
+  mapMarker: state?.item?.id === 'filled_map',
+  fullBright: !!state?.glow, borderHidden: !!state?.glow || !!state?.invisible,
+  light: 0 });
+export function itemFrameBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { ok: false, reason: 'no-item-frame', drops: [],
+      observerUpdate: false, ...itemFrameView(state) };
+  const destroyed = opts.creative || ['explosion', 'fire', 'lava'].includes(opts.cause);
+  const drops = destroyed ? [] : [{ id: state.id, count: 1 },
+    ...(state.item ? [{ ...state.item }] : [])];
+  state.broken = true; state.placed = false; state.item = null; state.rotation = 0;
+  return { ok: true, reason: 'broken', drops, observerUpdate: true,
+    ...itemFrameView(state) };
+}
+export function itemFrameUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason, observerUpdate: false,
+    ...itemFrameView(state) });
+  if (!state || state.broken) return fail('no-item-frame');
+  if (opts.craft !== undefined) {
+    const c = opts.craft || {};
+    const glow = !!opts.glow;
+    const recipe = glow ? ITEM_FRAME_GLOW_CRAFT : ITEM_FRAME_CRAFT;
+    if (opts.invisible || Object.keys(c).some((key) => !(key in recipe) && c[key]))
+      return fail('invalid-recipe');
+    if (Object.entries(recipe).some(([id, count]) => (c[id] || 0) < count))
+      return fail('missing-ingredients');
+    return { ok: true, reason: 'crafted', yield: 1,
+      output: glow ? 'glow_item_frame' : 'item_frame',
+      consumed: { ...recipe }, observerUpdate: false, ...itemFrameView(state) };
+  }
+  if (opts.place) {
+    if (state.placed) return fail('already-placed');
+    const face = opts.face || 'north';
+    if (!ITEM_FRAME_FACES.includes(face)) return fail('bad-face');
+    if (!opts.support) return fail('needs-support');
+    state.placed = true; state.face = face;
+    return { ok: true, reason: 'placed', observerUpdate: true, ...itemFrameView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.support === false || opts.cause === 'support-loss')
+    return itemFrameBreak(state, { cause: 'support-loss' });
+  if (opts.pickBlock) return state.item
+    ? { ok: true, reason: 'picked', picked: { ...state.item }, observerUpdate: false, ...itemFrameView(state) }
+    : fail('empty');
+  if (opts.hit || opts.cause) {
+    if (opts.creative || ['explosion', 'fire', 'lava'].includes(opts.cause) || !state.item)
+      return itemFrameBreak(state, opts);
+    const item = state.item; state.item = null; state.rotation = 0;
+    return { ok: true, reason: 'popped', drops: [{ ...item }], observerUpdate: true, ...itemFrameView(state) };
+  }
+  if (state.item) {
+    state.rotation = (state.rotation + 1) % 8;
+    return { ok: true, reason: 'rotated', observerUpdate: true, ...itemFrameView(state) };
+  }
+  const item = typeof opts.item === 'string' ? { id: opts.item, count: 1 } : opts.item;
+  if (!item?.id || (item.count !== undefined && item.count < 1)) return fail('needs-item');
+  state.item = { ...item, count: 1 }; state.rotation = 0;
+  return { ok: true, reason: 'inserted', consumed: 1, observerUpdate: true, ...itemFrameView(state) };
+}
 
 // Armor stand: wiki Armor Stand page, Java model.
 // Crafted shaped: 3 sticks top row, 1 stick centre,
