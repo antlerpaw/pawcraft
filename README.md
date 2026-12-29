@@ -19,6 +19,38 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.78.0, TNT minecart use.
+  tntMinecartUse plus createTntMinecart,
+  tntMinecartBreak and the TNT_MINECART
+  constants (wiki TNT Minecart page, Java
+  model): shapeless TNT plus minecart yields 1,
+  stack 1, 0.98 wide, 0.7 high, 4 health. Placed
+  on any rail, cannot be ridden. A powered
+  activator rail primes it with an 80 tick (4
+  second) fuse; fire, lava, an explosion or
+  being destroyed while moving prime it with a
+  random 0 to 39 tick delay. Instant detonation
+  on a fall over 3 blocks landing off rails, a
+  fast corner into a solid block or entity,
+  being pressed into a block or entity with
+  velocity, or a flaming arrow. Explosion power
+  is base 4 plus a random bonus up to min(7.5,
+  1.5 times velocity), at most 11.5 at speed 5
+  or more; fall uses fall distance over 10, a
+  flaming arrow uses arrow speed, activator and
+  damage priming use horizontal velocity.
+  Activator detonation does not destroy its rail
+  or support. Normal break drops 1 TNT minecart,
+  primed or exploded drops nothing. It bounces
+  off other minecarts and cannot link to a
+  furnace minecart. Random fuse and bonus take
+  an injectable rng. Demo on the PawCraft page.
+  Tests 209/209. Gaps: cart physics loop,
+  slopes, collision shapes, the explosion itself
+  and block damage, loot tables and games
+  placing carts are not modeled, vendored copies
+  in Bedwars and Skyblock still await sync, full
+  1:1 is not claimed.
 - 2026-12-29: PawCraft 0.77.0, hopper minecart use.
   hopperMinecartUse plus createHopperMinecart,
   hopperMinecartBreak, hopperMinecartSignal and

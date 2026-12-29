@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.77.0');
+  assert.equal(PAWCRAFT_VERSION, '0.78.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.77.0');
+  assert.equal(PAWCRAFT_VERSION, '0.78.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6611,4 +6611,168 @@ test('hopper minecart: collect, pull, activator lock', () => {
      { id: 'cobblestone', count: 63 },
      { id: 'iron_ingot', count: 1 },
      { id: 'stone', count: 1 }]);
+});
+
+import { createTntMinecart, tntMinecartUse,
+  tntMinecartBreak, TNT_MINECART_ID,
+  TNT_MINECART_CRAFT, TNT_MINECART_STACK,
+  TNT_MINECART_WIDTH, TNT_MINECART_HEIGHT,
+  TNT_MINECART_HEALTH, TNT_MINECART_FUSE_TICKS,
+  TNT_MINECART_RANDOM_FUSE_MAX_TICKS,
+  TNT_MINECART_BASE_POWER, TNT_MINECART_MAX_POWER }
+  from './pawcraft.js';
+test('tnt minecart: prime, fuse, instant, power', () => {
+  assert.equal(TNT_MINECART_ID, 'tnt_minecart');
+  assert.deepEqual(TNT_MINECART_CRAFT,
+    ['tnt', 'minecart']);
+  assert.equal(TNT_MINECART_STACK, 1);
+  assert.equal(TNT_MINECART_WIDTH, 0.98);
+  assert.equal(TNT_MINECART_HEIGHT, 0.7);
+  assert.equal(TNT_MINECART_HEALTH, 4);
+  assert.equal(TNT_MINECART_FUSE_TICKS, 80);
+  assert.equal(TNT_MINECART_RANDOM_FUSE_MAX_TICKS, 39);
+  assert.equal(TNT_MINECART_BASE_POWER, 4);
+  assert.equal(TNT_MINECART_MAX_POWER, 11.5);
+  const a = createTntMinecart({});
+  assert.equal(tntMinecartUse(a,
+    { activatorRail: true }).reason, 'not-placed');
+  assert.equal(tntMinecartUse(a,
+    { place: true }).reason, 'needs-rail');
+  assert.equal(tntMinecartUse(a,
+    { place: true, onRail: true }).reason, 'placed');
+  assert.equal(tntMinecartUse(a,
+    { ride: 'jan' }).reason, 'not-rideable');
+  assert.equal(tntMinecartUse(a,
+    { linkFurnace: true }).reason,
+    'cannot-link-furnace');
+  // Speed clamps to the minecart cap, bounce flips.
+  assert.equal(tntMinecartUse(a, { speed: 99 }).speed, 8);
+  assert.equal(tntMinecartUse(a,
+    { bounce: true }).speed, -8);
+  assert.equal(tntMinecartUse(a, { speed: 5 }).reason,
+    'rolling');
+  // Unpowered activator rail does nothing, powered
+  // primes with the 80 tick fuse.
+  assert.equal(tntMinecartUse(a,
+    { activatorRail: false }).reason,
+    'activator-inactive');
+  let r = tntMinecartUse(a, { activatorRail: true });
+  assert.equal(r.reason, 'primed');
+  assert.equal(r.primeCause, 'activator');
+  assert.equal(r.fuseTicks, 80);
+  assert.equal(r.fuseSeconds, 4);
+  // Speed 5 caps the bonus: power 4 to 11.5.
+  assert.equal(r.powerMin, 4);
+  assert.equal(r.powerMax, 11.5);
+  assert.equal(r.railProtected, true);
+  // Re-priming keeps the running fuse.
+  assert.equal(tntMinecartUse(a,
+    { fire: true, rng: () => 0 }).reason,
+    'already-primed');
+  r = tntMinecartUse(a, { ticks: 79 });
+  assert.equal(r.reason, 'ticking');
+  assert.equal(r.fuseTicks, 1);
+  r = tntMinecartUse(a,
+    { tick: true, rng: () => 0.5 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.power, 7.75);
+  assert.equal(r.exploded, true);
+  assert.deepEqual(r.drops, []);
+  // Activator detonation spares rail and support.
+  assert.equal(r.destroysRail, false);
+  assert.equal(r.destroysSupport, false);
+  assert.equal(tntMinecartUse(a,
+    { activatorRail: true }).reason,
+    'no-tnt-minecart');
+  assert.deepEqual(tntMinecartBreak(a).drops, []);
+  // Activator result object from activatorRailUse.
+  const rail = createActivatorRail({});
+  activatorRailUse(rail, { power: true });
+  const b = createTntMinecart({ onRail: true });
+  r = tntMinecartUse(b, { activator:
+    activatorRailUse(rail, { cartType: 'tnt_minecart' }) });
+  assert.equal(r.reason, 'primed');
+  assert.equal(r.fuseTicks, 80);
+  // Stationary: no velocity bonus, power stays 4.
+  assert.equal(r.powerMax, 4);
+  r = tntMinecartUse(b, { ticks: 80, rng: () => 1 });
+  assert.equal(r.power, 4);
+  // Damage priming: random fuse 0 to 39 ticks.
+  const c = createTntMinecart({ onRail: true });
+  tntMinecartUse(c, { speed: 2 });
+  r = tntMinecartUse(c, { fire: true, rng: () => 0.5 });
+  assert.equal(r.reason, 'primed');
+  assert.equal(r.primeCause, 'fire');
+  assert.equal(r.fuseTicks, 20);
+  assert.equal(r.powerMax, 7);
+  r = tntMinecartUse(c, { ticks: 20, rng: () => 1 });
+  assert.equal(r.power, 7);
+  assert.equal(r.destroysRail, true);
+  // Random fuse 0 detonates at once.
+  const d = createTntMinecart({ onRail: true });
+  r = tntMinecartUse(d, { lava: true, rng: () => 0 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.cause, 'lava');
+  // Destroyed while moving primes, stationary does not.
+  const e = createTntMinecart({ onRail: true });
+  assert.equal(tntMinecartUse(e,
+    { destroyedWhileMoving: true }).reason, 'not-moving');
+  tntMinecartUse(e, { speed: 1 });
+  r = tntMinecartBreak(e,
+    { destroyed: true, rng: () => 0.975 });
+  assert.equal(r.reason, 'primed');
+  assert.equal(r.fuseTicks, 39);
+  assert.deepEqual(r.drops, []);
+  // Primed cart drops nothing when broken.
+  assert.deepEqual(tntMinecartBreak(e).drops, []);
+  // Fall over 3 blocks off rails: instant, factor
+  // is fall distance over 10.
+  const f = createTntMinecart({ onRail: true });
+  r = tntMinecartUse(f,
+    { fall: { fallDistance: 3, onRail: false } });
+  assert.equal(r.reason, 'landed');
+  r = tntMinecartUse(f,
+    { fall: { fallDistance: 10, onRail: true } });
+  assert.equal(r.reason, 'landed');
+  r = tntMinecartUse(f, { fallDistance: 50,
+    landOnRail: false, rng: () => 1 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.cause, 'fall');
+  assert.equal(r.velocityFactor, 5);
+  assert.equal(r.power, 11.5);
+  // Fast corner and pressed-instant causes.
+  const g = createTntMinecart({ onRail: true });
+  assert.equal(tntMinecartUse(g,
+    { cornerCrash: 'solid', fast: false }).reason,
+    'not-fast');
+  tntMinecartUse(g, { speed: 4 });
+  r = tntMinecartUse(g,
+    { cornerCrash: 'entity', rng: () => 0 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.power, 4);
+  const h = createTntMinecart({ onRail: true });
+  assert.equal(tntMinecartUse(h,
+    { pressedInto: 'block' }).reason, 'no-velocity');
+  tntMinecartUse(h, { speed: 2 });
+  r = tntMinecartUse(h,
+    { pressedInto: 'entity', rng: () => 1 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.cause, 'pressed');
+  assert.equal(r.power, 7);
+  // Flaming arrow: instant, arrow speed is factor.
+  const i = createTntMinecart({ onRail: true });
+  assert.equal(tntMinecartUse(i,
+    { arrowSpeed: 3 }).reason, 'arrow-not-flaming');
+  r = tntMinecartUse(i,
+    { flamingArrow: { speed: 3 }, rng: () => 1 });
+  assert.equal(r.reason, 'detonated');
+  assert.equal(r.cause, 'flaming-arrow');
+  assert.equal(r.power, 8.5);
+  // Normal break drops 1 TNT minecart.
+  const j = createTntMinecart({ onRail: true });
+  assert.deepEqual(tntMinecartBreak(j).drops,
+    [{ id: 'tnt_minecart', count: 1 }]);
+  const k = createTntMinecart({ onRail: true });
+  assert.deepEqual(
+    tntMinecartBreak(k, { creative: true }).drops, []);
 });

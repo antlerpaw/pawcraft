@@ -23,6 +23,38 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.78.0, użycie TNT minecart.
+  tntMinecartUse plus createTntMinecart,
+  tntMinecartBreak i stałe TNT_MINECART (wiki
+  TNT Minecart, model Java): shapeless TNT plus
+  minecart daje 1, stack 1, szerokość 0.98,
+  wysokość 0.7, 4 health. Stawiany na dowolnym
+  rail, nie da się jechać. Zasilony activator
+  rail uzbraja go lontem 80 ticków (4 sekundy);
+  ogień, lava, eksplozja albo zniszczenie w
+  ruchu uzbrajają losowym opóźnieniem 0 do 39
+  ticków. Natychmiastowa detonacja przy upadku
+  ponad 3 bloki poza rail, szybkim zakręcie w
+  solidny blok albo entity, wciśnięciu w blok
+  albo entity z prędkością, albo płonącej
+  strzale. Moc eksplozji to baza 4 plus losowy
+  bonus do min(7.5, 1.5 razy prędkość), najwyżej
+  11.5 przy prędkości 5 lub więcej; upadek
+  używa dystansu przez 10, płonąca strzała
+  prędkości strzały, activator i obrażenia
+  prędkości poziomej. Detonacja z activator
+  rail nie niszczy rail ani podpory. Zwykłe
+  rozbicie dropi 1 TNT minecart, uzbrojony albo
+  zdetonowany nie dropi nic. Odbija się od
+  innych minecartów i nie łączy się z furnace
+  minecart. Losowy lont i bonus przyjmują
+  wstrzykiwalny rng. Demo na stronie PawCraft.
+  Testy 209/209. Luki: fizyka cartów, zbocza,
+  kształty kolizji, sama eksplozja i obrażenia
+  bloków, loot tables i gry stawiające carty nie
+  są modelowane, kopie vendored w Bedwars i
+  Skyblock dalej czekają na sync, pełne 1:1 nie
+  jest deklarowane.
 - 2026-12-29: PawCraft 0.77.0, użycie hopper minecart.
   hopperMinecartUse plus createHopperMinecart,
   hopperMinecartBreak, hopperMinecartSignal i

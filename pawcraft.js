@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.77.0';
+export const PAWCRAFT_VERSION = '0.78.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -9068,6 +9068,263 @@ export function hopperMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...hopperCartView(state) };
+}
+
+// Minecart with TNT: wiki TNT Minecart page,
+// Java model. Shapeless craft TNT plus minecart
+// yields 1, stack 1, 0.98 wide, 0.7 high, 4
+// health. Placed on any rail, cannot be ridden.
+// A powered activator rail primes it with an 80
+// tick (4 second) fuse. Other priming causes
+// (fire, lava, an explosion, being destroyed
+// while moving) use a random delay of 0 to 39
+// ticks (0 to 1.95 seconds). It detonates
+// instantly when it falls more than 3 blocks and
+// lands off rails, takes a fast corner into a
+// solid block or entity, is pressed into a block
+// or entity while it has velocity, or is hit by
+// a flaming arrow. Explosion power is a base 4
+// plus a random bonus up to min(7.5, 1.5 times
+// the velocity factor), so at most 11.5 once the
+// factor reaches 5. The factor is horizontal
+// velocity for activator and damage priming,
+// fall distance over 10 for a fall, and arrow
+// speed for a flaming arrow. An activator rail
+// detonation does not destroy its rail or the
+// block under it. Breaking it normally (not
+// moving, no damage cause) drops 1 TNT minecart;
+// primed or exploded it drops nothing. It
+// bounces off other minecarts and cannot be
+// linked to a furnace minecart. Caller reports
+// causes, speeds and landings; rng is injectable
+// (opts.rng or opts.random) for the random fuse
+// and power bonus. Not modeled: cart physics
+// loop, slopes, collision shapes, the explosion
+// itself and block damage, loot tables, games
+// placing carts.
+export const TNT_MINECART_ID = 'tnt_minecart';
+export const TNT_MINECART_CRAFT = ['tnt', 'minecart'];
+export const TNT_MINECART_YIELD = 1;
+export const TNT_MINECART_STACK = 1;
+export const TNT_MINECART_WIDTH = 0.98;
+export const TNT_MINECART_HEIGHT = 0.7;
+export const TNT_MINECART_HEALTH = 4;
+export const TNT_MINECART_FUSE_TICKS = 80;
+export const TNT_MINECART_RANDOM_FUSE_MAX_TICKS = 39;
+export const TNT_MINECART_BASE_POWER = 4;
+export const TNT_MINECART_MAX_BONUS = 7.5;
+export const TNT_MINECART_BONUS_PER_SPEED = 1.5;
+export const TNT_MINECART_MAX_POWER = 11.5;
+export const TNT_MINECART_FALL_BLOCKS = 3;
+export function createTntMinecart(opts = {}) {
+  return { id: TNT_MINECART_ID, variant: 'tnt',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false,
+    primed: false, fuseTicks: 0, primeCause: null,
+    velocityFactor: 0, exploded: false, power: null };
+}
+const tntCartBonusCap = (state) => Math.min(
+  TNT_MINECART_MAX_BONUS,
+  TNT_MINECART_BONUS_PER_SPEED *
+    Math.abs(state?.velocityFactor || 0));
+const tntCartView = (state) => ({
+  id: state?.broken || state?.exploded
+    ? null : TNT_MINECART_ID,
+  placed: !!state?.placed && !state?.broken
+    && !state?.exploded,
+  onRail: !!state?.onRail,
+  health: TNT_MINECART_HEALTH,
+  primed: !!state?.primed && !state?.exploded,
+  fuseTicks: state?.fuseTicks || 0,
+  fuseSeconds: (state?.fuseTicks || 0) / 20,
+  primeCause: state?.primeCause || null,
+  velocityFactor: state?.velocityFactor || 0,
+  exploded: !!state?.exploded,
+  power: state?.power ?? null,
+  powerMin: TNT_MINECART_BASE_POWER,
+  powerMax: TNT_MINECART_BASE_POWER +
+    tntCartBonusCap(state),
+  railProtected: state?.primeCause === 'activator',
+  speed: state?.speed || 0, broken: !!state?.broken });
+const tntCartRng = (opts) => {
+  const r = opts.rng || opts.random || Math.random;
+  return Math.max(0, Math.min(1, r()));
+};
+function tntCartDetonate(state, opts, cause) {
+  state.exploded = true; state.primed = false;
+  state.fuseTicks = 0; state.broken = true;
+  state.primeCause = cause || state.primeCause;
+  state.power = TNT_MINECART_BASE_POWER +
+    tntCartRng(opts) * tntCartBonusCap(state);
+  const speed = state.speed; state.speed = 0;
+  return { ok: true, reason: 'detonated',
+    cause: state.primeCause, drops: [],
+    destroysRail: state.primeCause !== 'activator',
+    destroysSupport: state.primeCause !== 'activator',
+    observerUpdate: true,
+    ...tntCartView(state), speed };
+}
+function tntCartPrime(state, opts, cause, fuseTicks,
+    velocityFactor) {
+  if (state.primed)
+    return { ok: false, reason: 'already-primed',
+      observerUpdate: false, ...tntCartView(state) };
+  state.primed = true; state.primeCause = cause;
+  state.fuseTicks = fuseTicks;
+  state.velocityFactor = Math.abs(velocityFactor || 0);
+  if (state.fuseTicks <= 0)
+    return tntCartDetonate(state, opts, cause);
+  return { ok: true, reason: 'primed', cause,
+    observerUpdate: true, ...tntCartView(state) };
+}
+export function tntMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...tntCartView(state) });
+  if (!state || state.broken || state.exploded)
+    return fail('no-tnt-minecart');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...tntCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  if (opts.link !== undefined || opts.linkFurnace)
+    return fail('cannot-link-furnace');
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw));
+  }
+  const hSpeed = Math.abs(opts.horizontalSpeed
+    ?? opts.velocity ?? state.speed);
+  // Bounces off other minecarts: direction flips,
+  // speed stays clamped; momentum transfer between
+  // carts is not modeled.
+  if (opts.bounce || opts.collideCart) {
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, -state.speed));
+    return { ok: true, reason: 'bounced',
+      observerUpdate: false, ...tntCartView(state) };
+  }
+  // Powered activator rail primes, 80 tick fuse.
+  // Accepts the powered flag or an activatorRailUse
+  // result for a tnt_minecart.
+  if (opts.activatorRail !== undefined
+      || opts.activator !== undefined) {
+    const powered = opts.activator !== undefined
+      ? !!opts.activator.primed : !!opts.activatorRail;
+    if (!powered) return { ok: true,
+      reason: 'activator-inactive',
+      observerUpdate: false, ...tntCartView(state) };
+    const fuse = opts.activator?.fuseTicks
+      || TNT_MINECART_FUSE_TICKS;
+    return tntCartPrime(state, opts, 'activator',
+      fuse, hSpeed);
+  }
+  // Instant causes.
+  const fall = opts.fall !== undefined ? opts.fall
+    : opts.fallDistance !== undefined
+      ? { fallDistance: opts.fallDistance,
+          onRail: opts.landOnRail ?? opts.onRail }
+      : undefined;
+  if (fall !== undefined) {
+    const dist = typeof fall === 'object'
+      ? fall.fallDistance || 0 : fall;
+    const onRail = typeof fall === 'object'
+      ? !!fall.onRail : false;
+    if (dist > TNT_MINECART_FALL_BLOCKS && !onRail) {
+      state.velocityFactor = dist / 10;
+      return tntCartDetonate(state, opts, 'fall');
+    }
+    state.onRail = onRail;
+    return { ok: true, reason: 'landed',
+      observerUpdate: false, ...tntCartView(state) };
+  }
+  if (opts.cornerCrash || opts.fastCorner) {
+    if (opts.fast === false) return fail('not-fast');
+    state.velocityFactor = hSpeed;
+    return tntCartDetonate(state, opts, 'corner');
+  }
+  if (opts.pressed || opts.pressedInto) {
+    if (!hSpeed) return fail('no-velocity');
+    state.velocityFactor = hSpeed;
+    return tntCartDetonate(state, opts, 'pressed');
+  }
+  const arrow = opts.flamingArrow;
+  if (arrow !== undefined || opts.arrowSpeed !== undefined) {
+    const flaming = arrow !== undefined
+      && arrow !== false
+      && (typeof arrow !== 'object' || arrow.flaming !== false);
+    if (!flaming && !opts.flaming)
+      return fail('arrow-not-flaming');
+    const arrowSpeed = Math.abs(
+      (typeof arrow === 'object' ? arrow.speed : arrow)
+      ?? opts.arrowSpeed ?? opts.arrowVelocity ?? 0);
+    state.velocityFactor = arrowSpeed;
+    return tntCartDetonate(state, opts, 'flaming-arrow');
+  }
+  // Damage priming, random 0 to 39 tick delay.
+  const cause = opts.prime
+    || (opts.fire ? 'fire' : opts.lava ? 'lava'
+      : opts.explosion ? 'explosion'
+      : opts.destroyedWhileMoving
+        || opts.destroyedMoving
+        ? 'destroyed-moving' : null);
+  if (cause) {
+    if (cause === 'destroyed-moving'
+        && !state.speed && !opts.moving)
+      return fail('not-moving');
+    const fuse = Math.floor(tntCartRng(opts) *
+      (TNT_MINECART_RANDOM_FUSE_MAX_TICKS + 1));
+    return tntCartPrime(state, opts, cause, fuse, hSpeed);
+  }
+  // Fuse countdown.
+  if (opts.tick !== undefined || opts.ticks !== undefined) {
+    if (!state.primed) return fail('not-primed');
+    const n = opts.ticks ?? (opts.tick === true
+      ? 1 : opts.tick);
+    state.fuseTicks -= Math.max(0, n || 0);
+    if (state.fuseTicks <= 0)
+      return tntCartDetonate(state, opts);
+    return { ok: true, reason: 'ticking',
+      observerUpdate: false, ...tntCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined)
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...tntCartView(state) };
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...tntCartView(state) };
+}
+export function tntMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || state.exploded
+      || !state.placed)
+    return { drops: [], ...tntCartView(state) };
+  if (state.primed) {
+    state.broken = true; state.speed = 0;
+    return { drops: [], cause: 'primed',
+      ...tntCartView(state) };
+  }
+  // Destroyed by damage, or while moving, primes
+  // instead of dropping.
+  const moving = !!state.speed || !!opts.moving;
+  if (opts.fire || opts.lava || opts.explosion
+      || (opts.destroyed && moving)) {
+    const cause = opts.fire ? 'fire' : opts.lava
+      ? 'lava' : opts.explosion ? 'explosion'
+      : 'destroyed-moving';
+    return { drops: [],
+      ...tntMinecartUse(state, { ...opts, prime: cause }) };
+  }
+  state.broken = true; state.speed = 0;
+  return { drops: opts.creative ? []
+      : [{ id: TNT_MINECART_ID, count: 1 }],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...tntCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.
