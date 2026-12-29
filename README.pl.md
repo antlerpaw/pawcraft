@@ -23,6 +23,34 @@ Strona główna projektu: https://antlerpaw.github.io/
 
 ## Nowości
 
+- 2026-12-29: PawCraft 0.77.0, użycie hopper minecart.
+  hopperMinecartUse plus createHopperMinecart,
+  hopperMinecartBreak, hopperMinecartSignal i
+  stałe HOPPER_MINECART (wiki Hopper Minecart,
+  model Java): shapeless hopper plus minecart
+  daje 1, stack 1, szerokość 0.98, wysokość
+  0.7, 4 health. Stawiany na dowolnym rail,
+  nie da się jechać, użycie otwiera 5 slotów
+  jak hopper. Domyślnie włączony: zbiera
+  upuszczone itemy, nad którymi przejeżdża lub
+  obok (pickup box 1 blok poziomo, 1.5
+  pionowo, pickup delay szanowany, ile się
+  zmieści) i ciągnie 1 item na game tick z
+  kontenera nad sobą, bez 8 tick cooldownu
+  hoppera. Zasilony activator rail wyłącza go,
+  aż niezasilony włączy z powrotem; wyłączony
+  nie zbiera ani nie ciągnie, ale droppery
+  dalej wstawiają, a hopper pod spodem dalej
+  wyciąga. Comparator 0 pusty, inaczej 1 plus
+  14 razy średnie zapełnienie 5 slotów, load
+  drag jak chest minecart, rozbicie dropi 1
+  hopper minecart plus zawartość. Demo na
+  stronie PawCraft. Testy 208/208. Luki: fizyka
+  cartów, zbocza, kolizje, zbieranie przez
+  bloki nad sobą, loot tables i gry stawiające
+  carty nie są modelowane, kopie w Bedwars i
+  Skyblock czekają na sync, pełne 1:1 nie jest
+  deklarowane.
 - 2026-12-29: PawCraft 0.76.0, użycie furnace minecart.
   furnaceMinecartUse plus createFurnaceMinecart,
   furnaceMinecartBreak i stałe FURNACE_MINECART

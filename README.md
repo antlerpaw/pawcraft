@@ -19,6 +19,34 @@ equipment, and a new derived game is mostly world plus rules.
 
 ## News
 
+- 2026-12-29: PawCraft 0.77.0, hopper minecart use.
+  hopperMinecartUse plus createHopperMinecart,
+  hopperMinecartBreak, hopperMinecartSignal and
+  the HOPPER_MINECART constants (wiki Hopper
+  Minecart page, Java model): shapeless hopper
+  plus minecart yields 1, stack 1, 0.98 wide,
+  0.7 high, 4 health. Placed on any rail,
+  cannot be ridden, use opens 5 slots like a
+  hopper. Enabled by default: collects dropped
+  items it passes over or near (pickup box 1
+  block horizontal, 1.5 vertical, pickup delay
+  respected, as much as fits) and pulls 1 item
+  per game tick from the container above, no 8
+  tick hopper cooldown. A powered activator
+  rail disables it until an unpowered one
+  enables it again; disabled it neither
+  collects nor pulls, though droppers still
+  insert and a hopper below still extracts.
+  Comparator fullness 0 empty else 1 plus 14
+  times average over 5 slots, load drag like a
+  chest minecart, breaking drops 1 hopper
+  minecart plus contents. Demo on the PawCraft
+  page. Tests 208/208. Gaps: cart physics loop,
+  slopes, collisions, collecting through blocks
+  above, loot tables and games placing carts
+  are not modeled, vendored copies in Bedwars
+  and Skyblock still await sync, full 1:1 is
+  not claimed.
 - 2026-12-29: PawCraft 0.76.0, furnace minecart use.
   furnaceMinecartUse plus createFurnaceMinecart,
   furnaceMinecartBreak and the FURNACE_MINECART

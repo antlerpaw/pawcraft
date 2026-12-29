@@ -11,7 +11,7 @@
 //   40      offhand
 // A stack is { id, count, tier? }. An empty slot is null.
 
-export const PAWCRAFT_VERSION = '0.76.0';
+export const PAWCRAFT_VERSION = '0.77.0';
 
 export const HOTBAR_START = 0;
 export const HOTBAR_SIZE = 9;
@@ -8853,6 +8853,221 @@ export function furnaceMinecartBreak(state, opts = {}) {
     cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
       : opts.creative ? 'creative' : 'break',
     ...furnaceCartView(state) };
+}
+
+// Minecart with hopper: wiki Hopper Minecart page,
+// Java model. Shapeless craft hopper plus minecart
+// yields 1, stack 1, 0.98 wide, 0.7 high, 4 health.
+// Placed on any rail, cannot be ridden, use opens
+// 5 slots like a hopper. Enabled by default: it
+// collects dropped item entities it passes over or
+// near (same pickup box as players, 1 block
+// horizontal, 1.5 vertical, pickup delay respected,
+// as much of the stack as fits) and pulls 1 item
+// per game tick from the container above, no 8
+// tick hopper cooldown. A powered activator rail
+// disables it until an unpowered one enables it
+// again; disabled it neither collects nor pulls,
+// though droppers and hoppers still insert and a
+// hopper below still extracts 1 at a time. It never
+// pushes into a container itself. Comparator
+// through a detector rail reads fullness like a
+// hopper over 5 slots: 0 empty, else 1 plus
+// floor(14 times average slot fullness). Load
+// raises momentum loss like a chest minecart.
+// Breaking drops 1 hopper minecart plus contents.
+// Not modeled: cart physics loop, slopes,
+// collisions, collecting through blocks above,
+// loot tables, games placing carts.
+export const HOPPER_MINECART_ID = 'hopper_minecart';
+export const HOPPER_MINECART_CRAFT = ['hopper', 'minecart'];
+export const HOPPER_MINECART_YIELD = 1;
+export const HOPPER_MINECART_STACK = 1;
+export const HOPPER_MINECART_SLOTS = 5;
+export const HOPPER_MINECART_WIDTH = 0.98;
+export const HOPPER_MINECART_HEIGHT = 0.7;
+export const HOPPER_MINECART_HEALTH = 4;
+export const HOPPER_MINECART_PULL_PER_TICK = 1;
+export function createHopperMinecart(opts = {}) {
+  const slots = Array(HOPPER_MINECART_SLOTS).fill(null);
+  (opts.slots || []).slice(0, HOPPER_MINECART_SLOTS)
+    .forEach((s, i) => { if (s) slots[i] = { ...s }; });
+  return { id: HOPPER_MINECART_ID, variant: 'hopper',
+    placed: !!opts.onRail, onRail: !!opts.onRail,
+    rider: null, speed: 0, broken: false,
+    enabled: opts.enabled !== false, slots };
+}
+export function hopperMinecartSignal(state) {
+  if (!state || state.broken) return 0;
+  let fullness = 0, any = false;
+  for (const s of state.slots) if (s) {
+    any = true;
+    fullness += Math.min(1, s.count / (s.maxStack || 64));
+  }
+  return any ? 1 + Math.floor(14 *
+    (fullness / HOPPER_MINECART_SLOTS)) : 0;
+}
+const hopperCartView = (state) => ({
+  id: state?.broken ? null : HOPPER_MINECART_ID,
+  placed: !!state?.placed && !state?.broken,
+  onRail: !!state?.onRail,
+  enabled: !!state && !state.broken
+    && state.enabled !== false,
+  slotCount: HOPPER_MINECART_SLOTS,
+  slots: state?.slots
+    ? state.slots.map((s) => s ? { ...s } : null) : [],
+  signal: hopperMinecartSignal(state),
+  dragFactor: 0.98 + 0.001 *
+    (15 - hopperMinecartSignal(state)),
+  speed: state?.speed || 0, broken: !!state?.broken });
+function hopperCartInsert(state, insert) {
+  let left = insert.count || 1;
+  const max = insert.maxStack || 64;
+  for (const s of state.slots) {
+    if (!left) break;
+    if (s && s.id === insert.id && s.count < max) {
+      const add = Math.min(max - s.count, left);
+      s.count += add; left -= add;
+    }
+  }
+  for (let i = 0; i < state.slots.length && left; i++) {
+    if (!state.slots[i]) {
+      const add = Math.min(max, left);
+      state.slots[i] = { id: insert.id, count: add,
+        maxStack: max };
+      left -= add;
+    }
+  }
+  return left;
+}
+export function hopperMinecartUse(state, opts = {}) {
+  const fail = (reason) => ({ ok: false, reason,
+    observerUpdate: false, ...hopperCartView(state) });
+  if (!state || state.broken) return fail('no-hopper-minecart');
+  if (opts.place) {
+    if (!opts.onRail) return fail('needs-rail');
+    state.placed = true; state.onRail = true;
+    return { ok: true, reason: 'placed',
+      observerUpdate: true, ...hopperCartView(state) };
+  }
+  if (!state.placed) return fail('not-placed');
+  if (opts.ride !== undefined) return fail('not-rideable');
+  // Activator rail: powered disables, unpowered
+  // enables. Accepts the powered flag or an
+  // activatorRailUse result with hopperEnabled.
+  if (opts.activatorRail !== undefined
+      || opts.activator !== undefined
+      || opts.enabled !== undefined) {
+    const was = state.enabled !== false;
+    state.enabled = opts.enabled !== undefined
+      ? !!opts.enabled
+      : opts.activator !== undefined
+        ? opts.activator.hopperEnabled !== false
+        : !opts.activatorRail;
+    return { ok: true,
+      reason: state.enabled ? 'enabled' : 'disabled',
+      observerUpdate: was !== state.enabled,
+      ...hopperCartView(state) };
+  }
+  if (opts.open) return { ok: true, reason: 'opened',
+    observerUpdate: false, ...hopperCartView(state) };
+  const insert = opts.insert || opts.dropperInsert;
+  if (insert) {
+    const left = hopperCartInsert(state, insert);
+    return { ok: left < (insert.count || 1),
+      reason: left ? 'partial' : 'inserted', left,
+      observerUpdate: left < (insert.count || 1),
+      ...hopperCartView(state) };
+  }
+  // Collect dropped items passed over or near:
+  // one entity or a list, mutated in place, only
+  // inside the pickup box and past pickup delay.
+  const collect = opts.collect || opts.pickup;
+  if (collect) {
+    if (state.enabled === false) return fail('disabled');
+    const list = Array.isArray(collect) ? collect : [collect];
+    let taken = 0;
+    for (const e of list) {
+      if (!e || !e.id || !(e.count > 0)) continue;
+      if ((e.pickupDelay || 0) > 0) continue;
+      const dx = e.dx ?? (e.x !== undefined
+        && opts.x !== undefined ? e.x - opts.x : 0);
+      const dz = e.dz ?? (e.z !== undefined
+        && opts.z !== undefined ? e.z - opts.z : 0);
+      const dy = e.dy ?? (e.y !== undefined
+        && opts.y !== undefined ? e.y - opts.y : 0);
+      if (Math.hypot(dx, dz) > PICKUP_BOX.horizontal
+          || Math.abs(dy) > PICKUP_BOX.vertical) continue;
+      const left = hopperCartInsert(state, e);
+      taken += e.count - left;
+      e.count = left;
+    }
+    return { ok: taken > 0,
+      reason: taken ? 'collected' : 'nothing-collected',
+      collected: taken, observerUpdate: taken > 0,
+      ...hopperCartView(state) };
+  }
+  // Pull 1 item from the container above, first
+  // non-empty slot that fits, mutated in place.
+  if (opts.pullFrom !== undefined) {
+    if (state.enabled === false) return fail('disabled');
+    if (!Array.isArray(opts.pullFrom)) return fail('no-source');
+    for (let i = 0; i < opts.pullFrom.length; i++) {
+      const cur = opts.pullFrom[i];
+      if (!cur || !cur.id || !(cur.count > 0)) continue;
+      const left = hopperCartInsert(state,
+        { id: cur.id, count: 1, maxStack: cur.maxStack });
+      if (left) continue;
+      opts.pullFrom[i] = cur.count > 1
+        ? { ...cur, count: cur.count - 1 } : null;
+      return { ok: true, reason: 'pulled', sourceSlot: i,
+        item: { id: cur.id, count: 1 },
+        observerUpdate: true, ...hopperCartView(state) };
+    }
+    return fail(opts.pullFrom.some(Boolean)
+      ? 'no-room' : 'source-empty');
+  }
+  if (opts.take !== undefined || opts.hopperExtract) {
+    let i = opts.hopperExtract
+      ? state.slots.findIndex((s) => s) : opts.take;
+    if (!(i >= 0 && i < HOPPER_MINECART_SLOTS)
+      || !state.slots[i]) return fail('empty-slot');
+    const taken = { ...state.slots[i] };
+    if (opts.hopperExtract) {
+      taken.count = 1;
+      state.slots[i].count -= 1;
+      if (!state.slots[i].count) state.slots[i] = null;
+    } else state.slots[i] = null;
+    return { ok: true,
+      reason: opts.hopperExtract ? 'hopper-extracted'
+        : 'taken', taken, observerUpdate: true,
+      ...hopperCartView(state) };
+  }
+  if (opts.speed !== undefined || opts.push !== undefined) {
+    const raw = (opts.speed ?? state.speed)
+      + (opts.push || 0);
+    state.speed = Math.max(-MINECART_MAX_SPEED,
+      Math.min(MINECART_MAX_SPEED, raw))
+      * hopperCartView(state).dragFactor;
+    return { ok: true,
+      reason: state.speed ? 'rolling' : 'stopped',
+      observerUpdate: false, ...hopperCartView(state) };
+  }
+  return { ok: true, reason: 'idle',
+    observerUpdate: false, ...hopperCartView(state) };
+}
+export function hopperMinecartBreak(state, opts = {}) {
+  if (!state || state.broken || !state.placed)
+    return { drops: [], ...hopperCartView(state) };
+  const contents = state.slots.filter(Boolean)
+    .map((s) => ({ id: s.id, count: s.count }));
+  state.broken = true; state.speed = 0;
+  state.slots = Array(HOPPER_MINECART_SLOTS).fill(null);
+  return { drops: opts.creative ? []
+      : [{ id: HOPPER_MINECART_ID, count: 1 }, ...contents],
+    cause: opts.cactus ? 'cactus' : opts.arrow ? 'shot'
+      : opts.creative ? 'creative' : 'break',
+    ...hopperCartView(state) };
 }
 
 // Armor: points and toughness, Java reduction formula.

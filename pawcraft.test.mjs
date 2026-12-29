@@ -30,7 +30,7 @@ const RECIPES = [
 const stack = (id, count) => ({ id, count });
 
 test('version and constants', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.76.0');
+  assert.equal(PAWCRAFT_VERSION, '0.77.0');
   assert.equal(PICKUP_DELAY_DROP, 0.5);
   assert.equal(PICKUP_DELAY_THROW, 2);
   assert.equal(ITEM_DESPAWN_SECONDS, 300);
@@ -817,7 +817,7 @@ import {
 } from './pawcraft.js';
 
 test('0.6.0 villager professions workstations nitwit', () => {
-  assert.equal(PAWCRAFT_VERSION, '0.76.0');
+  assert.equal(PAWCRAFT_VERSION, '0.77.0');
   assert.equal(Object.keys(VILLAGER_PROFESSIONS).length, 13);
   const v = createVillager();
   assert.equal(villagerClaimWorkstation(v, 'composter'), true);
@@ -6538,4 +6538,77 @@ test('furnace minecart: coal only, 3600 ticks, 4 m/s', () => {
     { fuel: 'coal' }).fuelTicks, 32767);
   assert.deepEqual(furnaceMinecartBreak(a).drops,
     [{ id: 'furnace_minecart', count: 1 }]);
+});
+
+import { createHopperMinecart, hopperMinecartUse,
+  hopperMinecartBreak, hopperMinecartSignal,
+  HOPPER_MINECART_ID, HOPPER_MINECART_CRAFT,
+  HOPPER_MINECART_SLOTS, HOPPER_MINECART_HEALTH }
+  from './pawcraft.js';
+test('hopper minecart: collect, pull, activator lock', () => {
+  assert.equal(HOPPER_MINECART_ID, 'hopper_minecart');
+  assert.deepEqual(HOPPER_MINECART_CRAFT,
+    ['hopper', 'minecart']);
+  assert.equal(HOPPER_MINECART_SLOTS, 5);
+  assert.equal(HOPPER_MINECART_HEALTH, 4);
+  const a = createHopperMinecart({});
+  assert.equal(hopperMinecartUse(a,
+    { collect: { id: 'stone', count: 1 } }).reason,
+    'not-placed');
+  assert.equal(hopperMinecartUse(a,
+    { place: true }).reason, 'needs-rail');
+  assert.equal(hopperMinecartUse(a,
+    { place: true, onRail: true }).reason, 'placed');
+  assert.equal(hopperMinecartUse(a,
+    { ride: 'jan' }).reason, 'not-rideable');
+  assert.equal(hopperMinecartUse(a,
+    { open: true }).reason, 'opened');
+  assert.equal(hopperMinecartSignal(a), 0);
+  // Collects near drops, skips far and delayed ones.
+  const drops = [{ id: 'cobblestone', count: 64, dx: 0.5 },
+    { id: 'dirt', count: 10, dx: 3 },
+    { id: 'sand', count: 10, pickupDelay: 0.5 }];
+  let r = hopperMinecartUse(a, { collect: drops });
+  assert.equal(r.reason, 'collected');
+  assert.equal(r.collected, 64);
+  assert.equal(drops[0].count, 0);
+  assert.equal(drops[1].count, 10);
+  assert.equal(drops[2].count, 10);
+  // Pulls 1 per tick from the container above.
+  const above = [{ id: 'iron_ingot', count: 3 }];
+  r = hopperMinecartUse(a, { pullFrom: above });
+  assert.equal(r.reason, 'pulled');
+  assert.equal(above[0].count, 2);
+  // Powered activator rail disables, unpowered enables.
+  const rail = createActivatorRail({});
+  activatorRailUse(rail, { power: true });
+  r = hopperMinecartUse(a, { activator:
+    activatorRailUse(rail, { cartType: 'hopper_minecart' }) });
+  assert.equal(r.reason, 'disabled');
+  assert.equal(hopperMinecartUse(a,
+    { collect: { id: 'stone', count: 1 } }).reason,
+    'disabled');
+  assert.equal(hopperMinecartUse(a,
+    { pullFrom: above }).reason, 'disabled');
+  // Dropper insert and hopper extract still work locked.
+  assert.equal(hopperMinecartUse(a,
+    { dropperInsert: { id: 'stone', count: 1 } }).reason,
+    'inserted');
+  assert.equal(hopperMinecartUse(a,
+    { hopperExtract: true }).taken.count, 1);
+  activatorRailUse(rail, { power: false });
+  r = hopperMinecartUse(a, { activator:
+    activatorRailUse(rail, { cartType: 'hopper_minecart' }) });
+  assert.equal(r.reason, 'enabled');
+  const full = createHopperMinecart({ onRail: true,
+    slots: Array(5).fill({ id: 'stone', count: 64 }) });
+  assert.equal(hopperMinecartSignal(full), 15);
+  assert.ok(hopperMinecartUse(full, { speed: 8 }).speed <
+    hopperMinecartUse(createHopperMinecart(
+      { onRail: true }), { speed: 8 }).speed);
+  assert.deepEqual(hopperMinecartBreak(a).drops,
+    [{ id: 'hopper_minecart', count: 1 },
+     { id: 'cobblestone', count: 63 },
+     { id: 'iron_ingot', count: 1 },
+     { id: 'stone', count: 1 }]);
 });
