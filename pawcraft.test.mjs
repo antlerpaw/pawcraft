@@ -18,7 +18,43 @@ import {
   transferToContainer, transferToInventory,
   SMELT_RECIPES, FUEL_SECONDS, smeltRecipeFor, fuelSeconds,
   createFurnace, tickFurnace,
+  parseSaveData, normalizeStack, normalizeInventory,
 } from './pawcraft.js';
+
+test('save and input normalization rejects corrupt JSON and clamps hostile values', () => {
+  assert.deepEqual(parseSaveData('{oops'), { version: 0, data: {}, valid: false });
+  assert.equal(parseSaveData('{"inventory":[]}').version, 0);
+  assert.equal(parseSaveData('{"version":999,"x":1}').data.x, 1);
+  assert.equal(normalizeStack({ id: 'stone', count: Infinity }), null);
+  assert.deepEqual(normalizeStack({ id: 'stone', count: 1e100 }), { id: 'stone', count: 1_000_000 });
+  assert.equal(normalizeStack({ id: {}, count: 2 }), null);
+  const inv = normalizeInventory({ selected: Infinity, slots: [
+    { id: 'stone', count: -2 }, { id: 'dirt', count: 4 },
+  ] });
+  assert.equal(inv.selected, 0);
+  assert.equal(inv.slots[0], null);
+  assert.deepEqual(inv.slots[1], stack('dirt', 4));
+  assert.equal(inv.slots.length, 41);
+});
+
+test('entity, container and furnace inputs stay finite and bounded', () => {
+  assert.equal(createItemEntity('', 2), null);
+  assert.equal(createItemEntity('stone', Infinity), null);
+  const e = createItemEntity('stone', 2, { x: NaN, y: 1e200 }, { age: -Infinity, pickupDelay: Infinity });
+  assert.deepEqual(e.pos, { x: 0, y: 1e9, z: 0 });
+  assert.equal(e.age, 0);
+  assert.equal(e.pickupDelay, 0.5);
+  const list = [e];
+  tickItemEntities(list, Infinity);
+  assert.ok(Object.values(e.pos).every(Number.isFinite));
+  assert.equal(createContainer(Infinity).slots.length, 27);
+  const furnace = createFurnace();
+  furnace.input = { id: 'raw_iron', count: Infinity };
+  furnace.burnLeft = NaN;
+  tickFurnace(furnace, Infinity);
+  assert.equal(furnace.input, null);
+  assert.equal(furnace.burnLeft, 0);
+});
 
 const RECIPES = [
   { output: { id: 'planks', count: 4 }, ingredients: ['log'] },

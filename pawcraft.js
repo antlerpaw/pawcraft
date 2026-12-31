@@ -22,6 +22,49 @@ export const ARMOR_SIZE = 4;
 export const OFFHAND_SLOT = 40;
 export const SLOT_COUNT = 41;
 
+// Save data is untrusted input. Keep normalization deliberately conservative:
+// malformed optional fields fall back to defaults and counts stay bounded.
+const MAX_SAVED_COUNT = 1_000_000;
+const MAX_SAVED_TIME = 1_000_000_000;
+const finiteClamp = (value, fallback, min, max) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+const validId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 256;
+const savedCount = (n, fallback = 0) => Math.floor(finiteClamp(n, fallback, 0, MAX_SAVED_COUNT));
+
+// Parse a PawCraft JSON save and normalize its versioned top-level record.
+// Older saves without a version are treated as version 0; unknown versions
+// remain readable so games can migrate them without losing their payload.
+export function parseSaveData(json) {
+  let data;
+  try { data = typeof json === 'string' ? JSON.parse(json) : json; }
+  catch { return { version: 0, data: {}, valid: false }; }
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    return { version: 0, data: {}, valid: false };
+  return {
+    version: Number.isInteger(data.version) && data.version >= 0 ? data.version : 0,
+    data,
+    valid: true,
+  };
+}
+
+export function normalizeStack(value) {
+  if (!value || typeof value !== 'object' || !validId(value.id)) return null;
+  const count = savedCount(value.count);
+  if (!count) return null;
+  const stack = { id: value.id, count };
+  if (typeof value.tier === 'string' || Number.isFinite(value.tier)) stack.tier = value.tier;
+  return stack;
+}
+
+export function normalizeInventory(value) {
+  const inv = createInventory(value?.selected);
+  const slots = Array.isArray(value?.slots) ? value.slots : [];
+  for (let i = 0; i < Math.min(slots.length, SLOT_COUNT); i++) inv.slots[i] = normalizeStack(slots[i]);
+  return inv;
+}
+
 export const PICKUP_DELAY_DROP = 0.5; // 10 ticks, block/mob drops
 export const PICKUP_DELAY_THROW = 2; // 40 ticks, player thrown with Q
 export const ITEM_DESPAWN_SECONDS = 300; // 6000 ticks, 5 minutes
@@ -99,12 +142,12 @@ export function equipmentSlotFor(id, armorSlotFor) {
 export function createInventory(selected = 0) {
   return {
     slots: new Array(SLOT_COUNT).fill(null),
-    selected: Math.min(HOTBAR_SIZE - 1, Math.max(0, selected | 0)),
+    selected: Math.floor(finiteClamp(selected, 0, 0, HOTBAR_SIZE - 1)),
   };
 }
 
 export function selectSlot(inv, index) {
-  inv.selected = Math.min(HOTBAR_SIZE - 1, Math.max(0, index | 0));
+  inv.selected = Math.floor(finiteClamp(index, 0, 0, HOTBAR_SIZE - 1));
   return inv.selected;
 }
 
@@ -124,8 +167,8 @@ export function selectedStack(inv) {
 // meta may be { defs, tier } or a defs object directly.
 // Returns the leftover count that did not fit (0 when everything fit).
 export function addItem(inv, id, count = 1, meta) {
-  let left = Math.max(0, Math.floor(count));
-  if (!id || left === 0) return left;
+  let left = savedCount(count);
+  if (!validId(id) || left === 0) return left;
   const defs = meta && (meta.defs || meta.tier !== undefined) ? meta.defs : meta;
   const tier = meta && typeof meta === 'object' ? meta.tier : undefined;
   const cap = maxStack(id, defs);
@@ -698,20 +741,27 @@ export function swapHands(inv) {
 // Dropped items in the world: pickup delay, merging, 5 minute despawn.
 
 export function createItemEntity(id, count = 1, pos = { x: 0, y: 0, z: 0 }, opts = {}) {
+  if (!validId(id)) return null;
+  count = savedCount(count);
+  if (!count) return null;
+  pos = pos && typeof pos === 'object' ? pos : {};
+  opts = opts && typeof opts === 'object' ? opts : {};
   const thrown = !!opts.thrown;
   const entity = {
     id,
     count,
-    pos: { x: pos.x || 0, y: pos.y || 0, z: pos.z || 0 },
+    pos: { x: finiteClamp(pos.x, 0, -1e9, 1e9), y: finiteClamp(pos.y, 0, -1e9, 1e9), z: finiteClamp(pos.z, 0, -1e9, 1e9) },
     vel: opts.vel || opts.velocity
       ? { ...(opts.vel || opts.velocity) }
       : { x: 0, y: 0, z: 0 },
-    age: opts.age || 0,
-    pickupDelay: opts.pickupDelay ?? (thrown ? PICKUP_DELAY_THROW : PICKUP_DELAY_DROP),
-    despawnAfter: opts.despawnAfter ?? ITEM_DESPAWN_SECONDS,
+    age: finiteClamp(opts.age, 0, 0, MAX_SAVED_TIME),
+    pickupDelay: finiteClamp(opts.pickupDelay, thrown ? PICKUP_DELAY_THROW : PICKUP_DELAY_DROP, 0, MAX_SAVED_TIME),
+    despawnAfter: finiteClamp(opts.despawnAfter, ITEM_DESPAWN_SECONDS, 0, MAX_SAVED_TIME),
     thrown,
   };
   if (opts.tier !== undefined) entity.tier = opts.tier;
+  const vel = entity.vel;
+  entity.vel = { x: finiteClamp(vel.x, 0, -1e6, 1e6), y: finiteClamp(vel.y, 0, -1e6, 1e6), z: finiteClamp(vel.z, 0, -1e6, 1e6) };
   return entity;
 }
 
@@ -749,6 +799,8 @@ export function mergeItemEntities(list, defs) {
 //         merge: true to also merge, defs }
 // Despawns at despawnAfter seconds. Mutates and returns the list.
 export function tickItemEntities(list, dt, opts = {}) {
+  if (!Array.isArray(list)) return [];
+  dt = finiteClamp(dt, 0, 0, 60);
   const gravity = opts.gravity === false ? 0 : opts.gravity ?? 20;
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];
@@ -1100,15 +1152,15 @@ export const DOUBLE_CONTAINER_SIZE = 54;
 export const FURNACE_COOK_SECONDS = 10;
 
 export function createContainer(size = CONTAINER_SIZE) {
-  const n = Math.max(1, Math.floor(size) || CONTAINER_SIZE);
+  const n = Math.floor(finiteClamp(size, CONTAINER_SIZE, 1, DOUBLE_CONTAINER_SIZE));
   return { slots: new Array(n).fill(null), size: n };
 }
 
 // Add count of id to a container: merge into same-kind stacks first,
 // then empty slots. Returns the leftover that did not fit.
 export function containerAdd(container, id, count = 1, meta) {
-  let left = Math.max(0, Math.floor(count));
-  if (!id || left === 0) return left;
+  let left = savedCount(count);
+  if (!validId(id) || left === 0 || !Array.isArray(container?.slots)) return left;
   const defs = meta && (meta.defs || meta.tier !== undefined) ? meta.defs : meta;
   const tier = meta && typeof meta === 'object' ? meta.tier : undefined;
   const cap = maxStack(id, defs);
@@ -1246,6 +1298,11 @@ function furnaceCanSmelt(f, recipes, defs) {
 // actually smelt; a lit fuel keeps burning even if cooking stalls.
 // Returns { smelted, lit, burning } for UI and sound hooks.
 export function tickFurnace(f, dt, opts = {}) {
+  if (!f || typeof f !== 'object') return { smelted: 0, lit: false, burning: false };
+  dt = finiteClamp(dt, 0, 0, 60);
+  for (const key of ['burnLeft', 'burnTotal', 'cookProgress']) f[key] = finiteClamp(f[key], 0, 0, MAX_SAVED_TIME);
+  f.cookTotal = finiteClamp(f.cookTotal, FURNACE_COOK_SECONDS, 0.001, MAX_SAVED_TIME);
+  for (const key of ['input', 'fuel', 'output']) f[key] = normalizeStack(f[key]);
   const recipes = opts.recipes || SMELT_RECIPES;
   const fuels = opts.fuels || FUEL_SECONDS;
   const defs = opts.defs;
