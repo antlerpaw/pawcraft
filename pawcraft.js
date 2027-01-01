@@ -1058,6 +1058,12 @@ export function lookDirection(yaw = 0, pitch = 0) {
 // solid cell within maxDist, or null. Starting inside a solid cell
 // returns that cell with a zero normal and distance 0.
 export function voxelRaycast(origin, dir, maxDist, isSolid) {
+  if (!origin || !dir || typeof isSolid !== 'function' ||
+      !Number.isFinite(origin.x) || !Number.isFinite(origin.y) ||
+      (origin.z !== undefined && !Number.isFinite(origin.z)) ||
+      !Number.isFinite(dir.x) || !Number.isFinite(dir.y) ||
+      (dir.z !== undefined && !Number.isFinite(dir.z)) ||
+      !Number.isFinite(maxDist) || maxDist < 0) return null;
   const len = Math.hypot(dir.x, dir.y, dir.z || 0);
   if (!len || !(maxDist >= 0)) return null;
   const d = { x: dir.x / len, y: dir.y / len, z: (dir.z || 0) / len };

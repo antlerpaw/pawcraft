@@ -597,6 +597,22 @@ test('voxelRaycast DDA hit, normal, distance, miss, reach limit', () => {
   assert.equal(inside.distance, 0);
 });
 
+test('voxelRaycast rejects malformed numeric inputs without calling the world', () => {
+  let calls = 0;
+  const solid = () => { calls++; return false; };
+  const origin = { x: 0.5, y: 0.5, z: 0.5 };
+  const dir = { x: 1, y: 0, z: 0 };
+  for (const args of [
+    [{ x: NaN, y: 0, z: 0 }, dir, 4],
+    [origin, { x: Infinity, y: 0, z: 0 }, 4],
+    [origin, { x: 0, y: 0, z: 0 }, 4],
+    [origin, dir, Infinity],
+    [origin, dir, -1],
+  ]) assert.equal(voxelRaycast(...args, solid), null);
+  assert.equal(calls, 0);
+  assert.equal(voxelRaycast(origin, dir, 4, null), null);
+});
+
 test('canPlaceBlock refuses occupied cell and player body', () => {
   const hit = { x: 3, y: 0, z: 0, normal: { x: -1, y: 0, z: 0 } };
   assert.equal(canPlaceBlock(hit, () => false, { x: 0.5, y: 0, z: 0.5 }), true);
