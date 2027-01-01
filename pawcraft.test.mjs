@@ -786,6 +786,26 @@ test('0.5.0 movement, fall, durability, shield, chunks', () => {
   assert.equal(store.get(17, 64, -1), 'stone'); assert.equal(store.chunkCount(), 1);
 });
 
+test('chunk save loading filters corrupt records and invalid coordinates safely', () => {
+  const store = createChunkStore();
+  store.set(1, 2, 3, 'dirt');
+  assert.equal(store.load(null), false);
+  assert.equal(store.get(1, 2, 3), 'dirt'); // invalid top level is non-destructive
+  assert.equal(store.load([
+    ['1,-1', [['17,64,-1', 'stone'], ['NaN,64,-1', 'lava'], ['18,64,-1', ''],
+      ['1,2,3,4', 'sand'], ['17,64,-1', { id: 'bad' }], null]],
+    ['NaN,0', [['0,0,0', 'gold']]],
+    ['0,0', [['-1,0,0', 'dirt'], ['0,0,0', 'grass'], ['0,0,0', 'water']]],
+    ['9007199254740992,0', [['0,0,0', 'stone']]],
+    ['bad-record'],
+  ]), true);
+  assert.equal(store.get(17, 64, -1), 'stone');
+  assert.equal(store.get(0, 0, 0), 'water');
+  assert.equal(store.get(-1, 0, 0), null); // block cannot be placed in another chunk's record
+  assert.equal(store.get(1, 2, 3), null); // successful load replaces prior world
+  assert.equal(store.chunkCount(), 2);
+});
+
 test('0.5.0 hunger saturation exhaustion regen starvation', () => {
   const s = createPlayerStats(); s.hunger = 10; s.saturation = 0;
   assert.equal(eatFood(s, 'bread'), true); assert.equal(s.hunger, 15); assert.equal(s.saturation, 6);

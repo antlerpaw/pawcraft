@@ -1599,6 +1599,13 @@ export function chunkOf(x, z) { return { cx: Math.floor(x / 16), cz: Math.floor(
 export function chunkKey(cx, cz) { return cx + ',' + cz; }
 export function createChunkStore() {
   const chunks = new Map();
+  const parseIntegerTuple = (value, length) => {
+    if (typeof value !== 'string') return null;
+    const parts = value.split(',');
+    if (parts.length !== length || parts.some((part) => !/^-?\d+$/.test(part))) return null;
+    const numbers = parts.map(Number);
+    return numbers.every(Number.isSafeInteger) ? numbers : null;
+  };
   const ensure = (cx, cz) => { const k = chunkKey(cx, cz);
     if (!chunks.has(k)) chunks.set(k, new Map()); return chunks.get(k); };
   return {
@@ -1610,7 +1617,31 @@ export function createChunkStore() {
     isSolid(x, y, z) { return this.get(x, y, z) != null; },
     chunkCount() { return chunks.size; },
     serialize() { return [...chunks].map(([k, c]) => [k, [...c]]); },
-    load(data) { chunks.clear(); for (const [k, entries] of data || []) chunks.set(k, new Map(entries)); },
+    load(data) {
+      if (!Array.isArray(data)) return false;
+      const restored = new Map();
+      for (const record of data) {
+        if (!Array.isArray(record) || record.length !== 2) continue;
+        const [key, entries] = record;
+        const coords = parseIntegerTuple(key, 2);
+        if (!coords || !Array.isArray(entries)) continue;
+        const safeEntries = new Map();
+        for (const entry of entries) {
+          if (!Array.isArray(entry) || entry.length !== 2) continue;
+          const [block, id] = entry;
+          const pos = parseIntegerTuple(block, 3);
+          if (!pos || !validId(id)) continue;
+          // Entries must belong to the chunk they claim to restore.
+          if (Math.floor(pos[0] / CHUNK_SIZE) !== coords[0] ||
+              Math.floor(pos[2] / CHUNK_SIZE) !== coords[1]) continue;
+          safeEntries.set(block, id);
+        }
+        if (safeEntries.size) restored.set(chunkKey(coords[0], coords[1]), safeEntries);
+      }
+      chunks.clear();
+      for (const [key, entries] of restored) chunks.set(key, entries);
+      return true;
+    },
   };
 }
 
