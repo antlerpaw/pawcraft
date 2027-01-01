@@ -3024,17 +3024,32 @@ export function barrelBreak(state) {
 // first, then the lectern itself.
 export const LECTERN_BOOKS = ['writable_book', 'written_book'];
 export const LECTERN_MAX_PAGES = 100;
+// Bound untrusted book payloads: Java book pages are limited to 1024
+// characters and the book payload is capped at 100 KiB.
+export const LECTERN_MAX_PAGE_CHARS = 1024;
+export const LECTERN_MAX_BOOK_CHARS = 100 * 1024;
 export const LECTERN_FACINGS = ['north', 'south', 'east', 'west'];
 function lecternBook(item) {
-  const id = String(item?.id ?? item ?? '').toLowerCase();
+  const rawId = typeof item === 'string' ? item : item?.id;
+  if (typeof rawId !== 'string') return null;
+  const id = rawId.toLowerCase();
   if (!LECTERN_BOOKS.includes(id)) return null;
   let pages;
-  if (Array.isArray(item.pages)) pages = item.pages.map(String);
-  else if (Number.isFinite(item.pageCount))
-    pages = Array.from({ length: item.pageCount },
+  if (Array.isArray(item.pages)) {
+    pages = item.pages.slice(0, LECTERN_MAX_PAGES).map((page) =>
+      typeof page === 'string' ? page.slice(0, LECTERN_MAX_PAGE_CHARS) : '');
+  } else if (Number.isFinite(item.pageCount))
+    pages = Array.from({ length: Math.max(0, Math.min(LECTERN_MAX_PAGES,
+      Math.floor(item.pageCount))) },
       (_, i) => 'page ' + (i + 1));
-  else pages = [String(item.text ?? '')];
-  pages = pages.slice(0, LECTERN_MAX_PAGES);
+  else pages = [typeof item.text === 'string' ? item.text : ''];
+  let total = 0;
+  pages = pages.map((page) => {
+    const room = Math.max(0, LECTERN_MAX_BOOK_CHARS - total);
+    const bounded = page.slice(0, room);
+    total += bounded.length;
+    return bounded;
+  });
   if (!pages.length) pages = [''];
   const book = { ...item, id, count: 1, pages };
   delete book.pageCount; delete book.text;

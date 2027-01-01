@@ -3399,7 +3399,8 @@ test('0.35.0 barrel: 27 slots, opens under a block, signal', () => {
 
 import { createLectern, lecternUse, lecternTurnPage, tickLectern,
   lecternTake, lecternBreak, lecternSignal, LECTERN_BOOKS,
-  LECTERN_MAX_PAGES, LECTERN_FACINGS } from './pawcraft.js';
+  LECTERN_MAX_PAGES, LECTERN_MAX_PAGE_CHARS, LECTERN_MAX_BOOK_CHARS,
+  LECTERN_FACINGS } from './pawcraft.js';
 
 test('0.36.0 lectern: place, read, page pulse, signal, take', () => {
   const l = createLectern({ facing: 'east' });
@@ -3468,6 +3469,28 @@ test('0.36.0 lectern: one page is 15, page cap, break drops', () => {
     [{ id: 'lectern', count: 1 }]);
   assert.equal(lecternUse(null, { id: 'written_book' }).reason,
     'no-lectern');
+});
+
+test('lectern book input is bounded and accepts only textual pages', () => {
+  assert.equal(LECTERN_MAX_PAGE_CHARS, 1024);
+  assert.equal(LECTERN_MAX_BOOK_CHARS, 102400);
+  const l = createLectern();
+  assert.equal(lecternUse(l, { id: {}, count: 1 }).reason, 'cannot-hold');
+  assert.equal(lecternUse(l, { id: 'written_book', count: 1,
+    pageCount: -10 }).book.pages.length, 1);
+  lecternTake(l);
+  assert.equal(lecternUse(l, { id: 'written_book', count: 1,
+    pageCount: 1e100 }).book.pages.length, LECTERN_MAX_PAGES);
+  lecternTake(l);
+  const pages = [new String('object payload'), 'x'.repeat(2048),
+    ...Array.from({ length: 98 }, () => 'y'.repeat(1024))];
+  const result = lecternUse(l, { id: 'written_book', count: 1, pages });
+  assert.equal(result.book.pages.length, LECTERN_MAX_PAGES);
+  assert.equal(result.book.pages[0], '');
+  assert.equal(result.book.pages[1].length, LECTERN_MAX_PAGE_CHARS);
+  assert.equal(result.book.pages.reduce((n, page) => n + page.length, 0),
+    LECTERN_MAX_BOOK_CHARS - LECTERN_MAX_PAGE_CHARS);
+  assert.equal(result.book.pages[2].length, LECTERN_MAX_PAGE_CHARS);
 });
 
 import { createNoteBlock, noteBlockUse, noteBlockPlay,
