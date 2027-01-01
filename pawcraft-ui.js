@@ -9,6 +9,7 @@ import {
   cycleHotbar, matchRecipe, makeStack, fillRecipeGrid, availableRecipeSets,
   takeCraftOutput, moveStackToGrid, dragDistribute, swapSlots, swapWithOffhand, recipeLayout,
   equipmentSlotFor,
+  exportInventoryBackup, importInventoryBackup,
 } from './pawcraft.js';
 
 const FALLBACK_CSS = `
@@ -1077,6 +1078,43 @@ export function createInventoryUI({
     hotRow.className = 'pc-row';
     for (let x = 0; x < HOTBAR_SIZE; x++) hotRow.appendChild(inventoryCell(HOTBAR_START + x));
     panel.appendChild(hotRow);
+    const backupRow = document.createElement('div');
+    backupRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap';
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button'; exportBtn.textContent = 'Zapisz ekwipunek';
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button'; importBtn.textContent = 'Wczytaj ekwipunek';
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file'; fileInput.accept = 'application/json,.json';
+    fileInput.hidden = true; fileInput.setAttribute('aria-label', 'Plik kopii ekwipunku');
+    const status = document.createElement('span'); status.setAttribute('role', 'status');
+    exportBtn.addEventListener('click', () => {
+      const blob = new Blob([exportInventoryBackup(inventory)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = 'pawcraft-ekwipunek.json'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      status.textContent = 'Kopia została zapisana.';
+    });
+    importBtn.addEventListener('click', () => { status.textContent = ''; fileInput.click(); });
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 64 * 1024) { status.textContent = 'Plik jest za duży (limit 64 KiB).'; fileInput.value = ''; return; }
+      let text;
+      try { text = await file.text(); } catch { status.textContent = 'Nie udało się odczytać pliku.'; fileInput.value = ''; return; }
+      const result = importInventoryBackup(text, defs);
+      if (!result.valid) {
+        status.textContent = result.reason === 'json' ? 'Plik nie zawiera poprawnego JSON.' : 'Plik kopii ekwipunku jest nieprawidłowy.';
+      } else {
+        inventory.slots.splice(0, inventory.slots.length, ...result.inventory.slots);
+        inventory.selected = result.inventory.selected;
+        changed(); status.textContent = 'Ekwipunek został wczytany.';
+      }
+      fileInput.value = '';
+    });
+    backupRow.append(exportBtn, importBtn, fileInput, status);
+    panel.appendChild(backupRow);
     update();
   }
 

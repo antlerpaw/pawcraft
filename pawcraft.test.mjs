@@ -19,6 +19,7 @@ import {
   SMELT_RECIPES, FUEL_SECONDS, smeltRecipeFor, fuelSeconds,
   createFurnace, tickFurnace,
   parseSaveData, normalizeStack, normalizeInventory,
+  exportInventoryBackup, importInventoryBackup, MAX_INVENTORY_BACKUP_BYTES,
 } from './pawcraft.js';
 
 test('save and input normalization rejects corrupt JSON and clamps hostile values', () => {
@@ -35,6 +36,27 @@ test('save and input normalization rejects corrupt JSON and clamps hostile value
   assert.equal(inv.slots[0], null);
   assert.deepEqual(inv.slots[1], stack('dirt', 4));
   assert.equal(inv.slots.length, 41);
+});
+
+test('inventory backup round-trips and rejects oversized, incompatible or malformed files atomically', () => {
+  const original = createInventory(4);
+  original.slots[0] = stack('stone', 63);
+  original.slots[36] = stack('iron_helmet', 1);
+  original.slots[40] = stack('torch', 8);
+  const encoded = exportInventoryBackup(original);
+  const restored = importInventoryBackup(encoded);
+  assert.equal(restored.valid, true);
+  assert.deepEqual(restored.inventory, normalizeInventory(original));
+  assert.equal(importInventoryBackup('{oops').reason, 'json');
+  assert.equal(importInventoryBackup(' '.repeat(MAX_INVENTORY_BACKUP_BYTES + 1)).reason, 'size');
+  assert.equal(importInventoryBackup(JSON.stringify({ format: 'pawcraft-inventory', version: 2,
+    inventory: original })).reason, 'structure');
+  const malformed = JSON.parse(encoded);
+  malformed.inventory.slots[0] = { id: 'stone', count: 0 };
+  assert.equal(importInventoryBackup(JSON.stringify(malformed)).reason, 'stack');
+  const shortSlots = JSON.parse(encoded);
+  shortSlots.inventory.slots.pop();
+  assert.equal(importInventoryBackup(JSON.stringify(shortSlots)).reason, 'structure');
 });
 
 test('inventory save normalization caps and coalesces duplicate stacks without loss', () => {

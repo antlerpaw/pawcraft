@@ -49,6 +49,40 @@ export function parseSaveData(json) {
   };
 }
 
+// Portable inventory backups use a small, explicit schema and byte limit.
+// Import is all-or-nothing: callers receive a normalized inventory only
+// after the complete document passes validation.
+export const INVENTORY_BACKUP_VERSION = 1;
+export const MAX_INVENTORY_BACKUP_BYTES = 64 * 1024;
+export function exportInventoryBackup(inventory) {
+  const normalized = normalizeInventory(inventory);
+  return JSON.stringify({ format: 'pawcraft-inventory', version: INVENTORY_BACKUP_VERSION,
+    inventory: { selected: normalized.selected, slots: normalized.slots } });
+}
+export function importInventoryBackup(json, defs) {
+  if (typeof json !== 'string' || new TextEncoder().encode(json).byteLength > MAX_INVENTORY_BACKUP_BYTES)
+    return { valid: false, reason: 'size', inventory: null };
+  let data;
+  try { data = JSON.parse(json); } catch {
+    return { valid: false, reason: 'json', inventory: null };
+  }
+  if (!data || Array.isArray(data) || data.format !== 'pawcraft-inventory' ||
+      data.version !== INVENTORY_BACKUP_VERSION || !data.inventory ||
+      Array.isArray(data.inventory) || !Array.isArray(data.inventory.slots) ||
+      data.inventory.slots.length !== SLOT_COUNT ||
+      !Number.isInteger(data.inventory.selected) || data.inventory.selected < 0 || data.inventory.selected >= HOTBAR_SIZE)
+    return { valid: false, reason: 'structure', inventory: null };
+  const inventory = normalizeInventory(data.inventory, defs);
+  // Reject malformed stack entries and values that normalization would have
+  // to silently discard, while still allowing legitimate empty slots.
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    const raw = data.inventory.slots[i];
+    if (raw !== null && (!raw || typeof raw !== 'object' || !normalizeStack(raw)))
+      return { valid: false, reason: 'stack', inventory: null };
+  }
+  return { valid: true, reason: null, inventory };
+}
+
 export function normalizeStack(value) {
   if (!value || typeof value !== 'object' || !validId(value.id)) return null;
   const count = savedCount(value.count);
