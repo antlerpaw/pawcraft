@@ -58,10 +58,53 @@ export function normalizeStack(value) {
   return stack;
 }
 
-export function normalizeInventory(value) {
+export function normalizeInventory(value, defs) {
   const inv = createInventory(value?.selected);
   const slots = Array.isArray(value?.slots) ? value.slots : [];
-  for (let i = 0; i < Math.min(slots.length, SLOT_COUNT); i++) inv.slots[i] = normalizeStack(slots[i]);
+  const overflow = [];
+  for (let i = 0; i < Math.min(slots.length, SLOT_COUNT); i++) {
+    const stack = normalizeStack(slots[i]);
+    if (!stack) continue;
+    const cap = maxStack(stack.id, defs);
+    if (i < ARMOR_START) {
+      let left = stack.count;
+      for (let j = 0; j < i && left > 0; j++) {
+        const current = inv.slots[j];
+        if (!current || !sameKind(current, stack) || current.count >= cap) continue;
+        const move = Math.min(cap - current.count, left);
+        current.count += move;
+        left -= move;
+      }
+      if (left > 0) {
+        const hereCount = Math.min(cap, left);
+        inv.slots[i] = { ...stack, count: hereCount };
+        left -= hereCount;
+      }
+      if (left > 0) overflow.push({ ...stack, count: left });
+      continue;
+    }
+    const hereCount = Math.min(i >= ARMOR_START ? 1 : cap, stack.count);
+    inv.slots[i] = { ...stack, count: hereCount };
+    if (stack.count > hereCount) overflow.push({ ...stack, count: stack.count - hereCount });
+  }
+  // Coalesce duplicate storage stacks and safely spill any over-limit count.
+  for (const stack of overflow) {
+    const cap = maxStack(stack.id, defs);
+    let left = stack.count;
+    for (let j = 0; j < ARMOR_START && left > 0; j++) {
+      const current = inv.slots[j];
+      if (!current || !sameKind(current, stack) || current.count >= cap) continue;
+      const move = Math.min(cap - current.count, left);
+      current.count += move;
+      left -= move;
+    }
+    for (let j = 0; j < ARMOR_START && left > 0; j++) {
+      if (inv.slots[j]) continue;
+      const move = Math.min(cap, left);
+      inv.slots[j] = { ...stack, count: move };
+      left -= move;
+    }
+  }
   return inv;
 }
 
@@ -93,7 +136,7 @@ export function maxStack(id, defs) {
   const def = defOf(id, defs);
   if (def) {
     const m = def.maxStack ?? def.stack ?? def.stackSize;
-    if (Number.isFinite(m) && m > 0) return Math.floor(m);
+    if (Number.isFinite(m) && m > 0) return Math.max(1, Math.min(MAX_SAVED_COUNT, Math.floor(m)));
   }
   const s = String(id).toLowerCase();
   if (/(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots|bow|crossbow|shield|shears|fishing_rod|flint_and_steel|potion|water_bucket|lava_bucket|milk_bucket|elytra|trident|mace)$/.test(s)) return 1;

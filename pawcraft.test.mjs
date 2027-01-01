@@ -37,6 +37,33 @@ test('save and input normalization rejects corrupt JSON and clamps hostile value
   assert.equal(inv.slots.length, 41);
 });
 
+test('inventory save normalization caps and coalesces duplicate stacks without loss', () => {
+  const slots = new Array(41).fill(null);
+  slots[0] = stack('stone', 100);
+  slots[1] = stack('stone', 20);
+  slots[2] = stack('snowball', 100);
+  slots[36] = stack('iron_helmet', 9);
+  const inv = normalizeInventory({ slots });
+  assert.deepEqual(inv.slots.slice(0, 3), [stack('stone', 64), stack('stone', 56), stack('snowball', 16)]);
+  assert.deepEqual(inv.slots[3], stack('snowball', 16));
+  assert.deepEqual(inv.slots[4], stack('snowball', 16));
+  assert.deepEqual(inv.slots[5], stack('snowball', 16));
+  assert.deepEqual(inv.slots[6], stack('snowball', 16));
+  assert.deepEqual(inv.slots[36], stack('iron_helmet', 1));
+  assert.equal(countItem(inv, 'stone'), 120);
+  assert.equal(countItem(inv, 'snowball'), 100);
+  assert.equal(inv.slots.some((s) => s && s.count > maxStack(s.id)), false);
+});
+
+test('maxStack ignores non-finite and bounds huge custom definitions', () => {
+  assert.equal(maxStack('custom', { custom: { maxStack: Infinity } }), 64);
+  assert.equal(maxStack('custom', { custom: { maxStack: 1e100 } }), 1_000_000);
+  const inv = normalizeInventory({ slots: [stack('custom', 9)] }, { custom: { maxStack: 4 } });
+  assert.deepEqual(inv.slots[0], stack('custom', 4));
+  assert.deepEqual(inv.slots[1], stack('custom', 4));
+  assert.deepEqual(inv.slots[2], stack('custom', 1));
+});
+
 test('entity, container and furnace inputs stay finite and bounded', () => {
   assert.equal(createItemEntity('', 2), null);
   assert.equal(createItemEntity('stone', Infinity), null);
