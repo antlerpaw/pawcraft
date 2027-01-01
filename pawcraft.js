@@ -902,14 +902,22 @@ export function pickupItemEntities(list, playerPos, inventory, defs) {
 
 // ------------------------------------------------------- voxel / controls
 
+const MAX_SAFE_BLOCK_COORD = Number.MAX_SAFE_INTEGER;
+
 export function blockKey(x, y, z) {
-  if (x && typeof x === 'object') return `${x.x | 0},${x.y | 0},${x.z | 0}`;
-  return `${x | 0},${y | 0},${z | 0}`;
+  if (x && typeof x === 'object') ({ x, y, z } = x);
+  const coords = [x, y, z].map((n) => Number.isFinite(n) ? Math.trunc(n) : 0);
+  return coords.map((n) => Math.max(-MAX_SAFE_BLOCK_COORD, Math.min(MAX_SAFE_BLOCK_COORD, n))).join(',');
 }
 
 export function parseBlockKey(key) {
-  const [x, y, z] = String(key).split(',').map((n) => parseInt(n, 10) || 0);
-  return { x, y, z };
+  const parts = typeof key === 'string' ? key.split(',') : [];
+  if (parts.length !== 3 || parts.some((part) => !/^-?\d+$/.test(part)))
+    return { x: 0, y: 0, z: 0 };
+  const coords = parts.map(Number);
+  if (coords.some((n) => !Number.isSafeInteger(n) || Math.abs(n) > MAX_SAFE_BLOCK_COORD))
+    return { x: 0, y: 0, z: 0 };
+  return { x: coords[0], y: coords[1], z: coords[2] };
 }
 
 export function neighbors6(pos) {

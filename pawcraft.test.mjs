@@ -301,7 +301,13 @@ test('pickup: delay blocks, partial when inventory nearly full', () => {
 
 test('voxel and portrait helpers', () => {
   assert.equal(blockKey(1, 2, 3), '1,2,3');
+  assert.equal(blockKey(2 ** 31, -(2 ** 31), 3.9), '2147483648,-2147483648,3');
+  assert.equal(blockKey(Infinity, NaN, -Infinity), '0,0,0');
+  assert.equal(blockKey(2 ** 53, -(2 ** 53), 0), '9007199254740991,-9007199254740991,0');
   assert.deepEqual(parseBlockKey('-4,5,6'), { x: -4, y: 5, z: 6 });
+  assert.deepEqual(parseBlockKey('2147483648,-2147483648,3'), { x: 2147483648, y: -2147483648, z: 3 });
+  for (const malformed of ['1,2', '1,2,3,4', '1x,2,3', '1,,3', '1e2,2,3', '9007199254740992,0,0', null])
+    assert.deepEqual(parseBlockKey(malformed), { x: 0, y: 0, z: 0 }, String(malformed));
   assert.deepEqual(
     placementTarget({ x: 1, y: 2, z: 3, normal: { x: 0, y: 1, z: 0 } }),
     { x: 1, y: 3, z: 3 },
