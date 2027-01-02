@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { exportGameSave, importGameSave, MAX_GAME_SAVE_BYTES } from './template/save.js';
 import {
   PAWCRAFT_VERSION, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
   ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS, PICKUP_BOX,
@@ -7410,4 +7411,33 @@ test('item frame use', () => {
   for (const cause of ['explosion', 'fire', 'lava'])
     assert.deepEqual(itemFrameUse(createItemFrame({ placed: true, item: { id: 'stone' } }), { cause }).drops, []);
   assert.deepEqual(itemFrameUse(createItemFrame({ placed: true, item: { id: 'stone' } }), { hit: true, creative: true }).drops, []);
+});
+
+
+test('template game save preserves inventory slots, player and dropped items', () => {
+  const inventory = createInventory(3);
+  inventory.slots[0] = { id: 'stone', count: 5 };
+  inventory.slots[7] = { id: 'stone', count: 4 };
+  inventory.slots[40] = { id: 'torch', count: 8 };
+  const state = { inventory, player: { x: 8, y: 0, z: 0 },
+    drops: [createItemEntity('log', 3, { x: 10, y: 0, z: 0 }, { thrown: true, tier: 'oak', age: 4 })] };
+  assert.deepEqual(importGameSave(exportGameSave(state)), { valid: true, reason: null, state });
+});
+
+test('template game save rejects corrupt, incompatible and invalid data', () => {
+  const state = { inventory: createInventory(), player: { x: 5, y: 0, z: 0 }, drops: [] };
+  const good = JSON.parse(exportGameSave(state));
+  assert.equal(importGameSave('{').reason, 'json');
+  assert.equal(importGameSave(' '.repeat(MAX_GAME_SAVE_BYTES + 1)).reason, 'size');
+  for (const mutate of [
+    d => { d.version = 2; },
+    d => { d.inventory.slots.pop(); },
+    d => { d.inventory.slots[0] = { id: 'stone', count: -1 }; },
+    d => { d.inventory.selected = 9; },
+    d => { d.player.x = 100; },
+    d => { d.drops.push({ id: 'log', count: 1 }); },
+  ]) {
+    const bad = structuredClone(good); mutate(bad);
+    assert.deepEqual(importGameSave(JSON.stringify(bad)), { valid: false, reason: 'schema', state: null });
+  }
 });

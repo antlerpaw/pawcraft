@@ -13,15 +13,17 @@ What it shows:
 - Crafting table button opens 3x3 crafting.
 - Recipes: log to planks, planks to sticks, 4 planks to crafting table,
   planks plus sticks to pickaxe.
+- Export game JSON and Import game JSON save and restore the inventory, player position and dropped items. Invalid or unsupported files leave the current game unchanged; the limit is 1 MiB.
 - Portrait phones get a rotate block.
 
 Make your own game:
 
 1. Copy this folder into a new repo.
-2. Vendor `pawcraft.js`, `pawcraft-ui.js` and `pawcraft.css` next to your
+2. Copy `save.js` and adapt its template-specific schema to your game.
+3. Vendor `pawcraft.js`, `pawcraft-ui.js` and `pawcraft.css` next to your
    `index.html` and fix the import paths.
-3. Define your items, icons and recipes.
-4. Build your world, islands and rules on top. Keep inventory mechanics
+4. Define your items, icons and recipes.
+5. Build your world, islands and rules on top. Keep inventory mechanics
    untouched so every derived game feels the same.
 
 No copied Minecraft assets. Icons here are plain emoji placeholders, swap

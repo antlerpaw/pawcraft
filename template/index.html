@@ -26,7 +26,10 @@
   <button data-give="snowball">Snowball x20</button>
   <button data-give="iron_sword">Iron sword</button>
   <button id="tableBtn">Open crafting table (3x3)</button>
-  <span id="status"></span>
+  <button id="saveGame">Export game JSON</button>
+  <button id="loadGame">Import game JSON</button>
+  <input id="saveFile" type="file" accept="application/json,.json" hidden>
+  <span id="status" role="status" aria-live="polite"></span>
 </div>
 <div id="hotbarWrap"></div>
 <div id="hint">WASD or arrows move, walk over drops to pick up. E inventory (2x2 crafting), 1-9 and wheel select, Q drop one, Ctrl+Q drop stack. Craft: log to planks, planks to sticks and crafting table.</div>
@@ -39,6 +42,7 @@ import {
   mergeItemEntities, portraitBlocked, createKeyState,
 } from '../pawcraft.js';
 import { createHotbarUI, createInventoryUI } from '../pawcraft-ui.js';
+import { exportGameSave, importGameSave, MAX_GAME_SAVE_BYTES } from './save.js';
 
 const ICONS = { log:'🪵', planks:'🟫', stick:'🥢', crafting_table:'🛠️', stone:'🪨', snowball:'⚪', iron_sword:'🗡️', coal:'⬛', torch:'🔦', pickaxe:'⛏️' };
 const NAMES = { log:'Log', planks:'Planks', stick:'Stick', crafting_table:'Crafting Table', stone:'Stone', snowball:'Snowball', iron_sword:'Iron Sword', coal:'Coal', torch:'Torch', pickaxe:'Pickaxe' };
@@ -75,6 +79,36 @@ const invUI = createInventoryUI({
   onDrop: (stack) => spawnDrop(stack, true),
 });
 document.body.appendChild(invUI.el);
+
+const saveFile = document.getElementById('saveFile');
+document.getElementById('saveGame').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([exportGameSave({ inventory, player, drops })], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'pawcraft-game.json'; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  status.textContent = 'Game save downloaded.';
+});
+document.getElementById('loadGame').addEventListener('click', () => { status.textContent = ''; saveFile.click(); });
+saveFile.addEventListener('change', async () => {
+  const file = saveFile.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > MAX_GAME_SAVE_BYTES) { status.textContent = 'Save file is too large (maximum 1 MiB).'; return; }
+    const result = importGameSave(await file.text());
+    if (!result.valid) {
+      status.textContent = result.reason === 'json' ? 'Invalid JSON in save file.' :
+        result.reason === 'size' ? 'Save file is too large (maximum 1 MiB).' : 'Invalid or unsupported game save.';
+      return;
+    }
+    inventory.slots.splice(0, inventory.slots.length, ...result.state.inventory.slots);
+    inventory.selected = result.state.inventory.selected;
+    player.x = result.state.player.x; player.y = result.state.player.y; player.z = result.state.player.z;
+    drops.splice(0, drops.length, ...result.state.drops);
+    hotbar.update();
+    status.textContent = 'Game loaded.';
+  } catch { status.textContent = 'Could not read the save file.'; }
+  finally { saveFile.value = ''; }
+});
 
 document.querySelectorAll('[data-give]').forEach((btn) => {
   btn.addEventListener('click', () => {
