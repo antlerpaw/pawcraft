@@ -1983,7 +1983,7 @@ The selected hotbar slot is the hand. Empty slot means fist.
 | `portraitBlocked(w, h)` | True when portrait, show a rotate block. |
 | `createKeyState()` / `pointerLockHelper(el)` | WASD state and pointer lock. |
 | `createHotbarUI({inventory, iconFor, nameFor, onSelect})` | 9 slot hotbar, 1-9 and wheel. Returns `{el, update, destroy}`. |
-| `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop, armorSlotFor, preview})` | Java layout inventory or crafting table screen, recipe book with search and ghost, drag distribution, shift/right/double click, number/F/Q hover keys. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
+| `createInventoryUI({inventory, iconFor, nameFor, craftSize, recipes, onChange, onDrop, armorSlotFor, preview})` | Java layout inventory or crafting table screen, inventory search by display name or ID and sort by name/count, recipe book with search and ghost, drag distribution, shift/right/double click, number/F/Q hover keys. E toggles, Esc closes, click outside drops cursor via `onDrop`. |
 | `fillRecipeGrid(inv, grid, size, recipe, {all})` | Recipe book fill, ghost layout and missing counts when materials are short. |
 | `takeCraftOutput(inv, grid, size, recipes, {shift, cursor})` | Output click; shift crafts into storage until ingredients or space run out, no one stack cap, partial output never consumed. |
 | `dragDistribute(cursor, refs, button, defs)` | Left drag equal split, right drag one per slot. |

@@ -20,7 +20,25 @@ import {
   createFurnace, tickFurnace,
   parseSaveData, normalizeStack, normalizeInventory,
   exportInventoryBackup, importInventoryBackup, MAX_INVENTORY_BACKUP_BYTES,
+  searchSortInventory,
 } from './pawcraft.js';
+
+test('inventory search and sort filters by display name or id without changing slots', () => {
+  const inventory = createInventory();
+  inventory.slots[0] = stack('oak_log', 3);
+  inventory.slots[2] = stack('birch_log', 8);
+  inventory.slots[10] = stack('stone', 8);
+  const names = { oak_log: 'Dąb', birch_log: 'Brzoza', stone: 'Kamień' };
+  const nameFor = (id) => names[id] ?? id;
+  assert.deepEqual(searchSortInventory(inventory, { query: 'dąb', nameFor }).map((v) => v.index), [0]);
+  assert.deepEqual(searchSortInventory(inventory, { query: 'BIRCH', nameFor }).map((v) => v.index), [2]);
+  assert.deepEqual(searchSortInventory(inventory, { by: 'name', nameFor }).map((v) => v.stack.id),
+    ['birch_log', 'oak_log', 'stone']);
+  assert.deepEqual(searchSortInventory(inventory, { by: 'count', direction: 'desc', nameFor }).map((v) => v.index),
+    [2, 10, 0]);
+  assert.equal(inventory.slots[0].id, 'oak_log');
+  assert.equal(inventory.slots[2].id, 'birch_log');
+});
 
 test('save and input normalization rejects corrupt JSON and clamps hostile values', () => {
   assert.deepEqual(parseSaveData('{oops'), { version: 0, data: {}, valid: false });

@@ -9,7 +9,7 @@ import {
   cycleHotbar, matchRecipe, makeStack, fillRecipeGrid, availableRecipeSets,
   takeCraftOutput, moveStackToGrid, dragDistribute, swapSlots, swapWithOffhand, recipeLayout,
   equipmentSlotFor,
-  exportInventoryBackup, importInventoryBackup,
+  exportInventoryBackup, importInventoryBackup, searchSortInventory,
 } from './pawcraft.js';
 
 const FALLBACK_CSS = `
@@ -858,6 +858,10 @@ export function createInventoryUI({
   let ghost = null;
   let hover = null;
   let drag = null;
+  let inventoryQuery = '';
+  let inventorySort = 'slot';
+  let inventoryDirection = 'asc';
+  let refreshInventoryView = () => {};
 
   const overlay = document.createElement('div');
   overlay.className = 'pc-overlay';
@@ -1067,17 +1071,50 @@ export function createInventoryUI({
     invLabel.style.cssText = 'font-weight:700;margin:8px 0 2px';
     panel.appendChild(invLabel);
 
-    for (let y = 0; y < 3; y++) {
-      const row = document.createElement('div');
-      row.className = 'pc-row';
-      for (let x = 0; x < 9; x++) row.appendChild(inventoryCell(MAIN_START + y * 9 + x));
-      panel.appendChild(row);
+    const tools = document.createElement('div');
+    tools.className = 'pc-inventory-tools';
+    tools.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 6px';
+    const search = document.createElement('input');
+    search.type = 'search'; search.placeholder = 'Szukaj po nazwie lub ID';
+    search.setAttribute('aria-label', 'Szukaj przedmiotów po nazwie lub ID');
+    search.value = inventoryQuery;
+    search.addEventListener('input', () => { inventoryQuery = search.value; update(); });
+    const sort = document.createElement('select');
+    sort.setAttribute('aria-label', 'Sortuj ekwipunek');
+    for (const [value, label] of [['slot', 'Kolejność slotów'], ['name', 'Nazwa'], ['count', 'Ilość']]) {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; sort.appendChild(option);
     }
-    const hotRow = document.createElement('div');
-    hotRow.style.marginTop = '8px';
-    hotRow.className = 'pc-row';
-    for (let x = 0; x < HOTBAR_SIZE; x++) hotRow.appendChild(inventoryCell(HOTBAR_START + x));
-    panel.appendChild(hotRow);
+    sort.value = inventorySort;
+    sort.addEventListener('change', () => { inventorySort = sort.value; update(); });
+    const direction = document.createElement('button');
+    direction.type = 'button'; direction.setAttribute('aria-label', 'Zmień kierunek sortowania');
+    direction.addEventListener('click', () => { inventoryDirection = inventoryDirection === 'asc' ? 'desc' : 'asc'; update(); });
+    tools.append(search, sort, direction);
+    panel.appendChild(tools);
+    const invGrid = document.createElement('div');
+    invGrid.className = 'pc-inventory-grid';
+    invGrid.style.cssText = 'display:grid;grid-template-columns:repeat(9,44px);gap:0;width:max-content';
+    for (let i = 0; i < ARMOR_START; i++) invGrid.appendChild(inventoryCell(i));
+    panel.appendChild(invGrid);
+    // Include the stable slot references for repainting; DOM order is only a view.
+    refreshInventoryView = () => {
+      const entries = searchSortInventory(inventory, { query: inventoryQuery,
+        by: inventorySort === 'slot' ? 'name' : inventorySort,
+        direction: inventoryDirection, nameFor });
+      const visible = inventorySort === 'slot' ? entries.sort((a, b) => a.index - b.index) : entries;
+    const ordered = inventoryQuery.trim() ? visible.map((entry) => entry.index) : [
+        ...visible.map((entry) => entry.index),
+        ...Array.from({ length: ARMOR_START }, (_, index) => index)
+          .filter((index) => !inventory.slots[index])
+          .sort((a, b) => a - b),
+      ];
+      const selected = new Set(ordered);
+      for (const [index, cell] of invCells) {
+        cell.style.display = selected.has(index) ? '' : 'none';
+      }
+      for (const index of ordered) invGrid.appendChild(invCells.get(index));
+      direction.textContent = inventoryDirection === 'asc' ? '↑' : '↓';
+    };
     const backupRow = document.createElement('div');
     backupRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap';
     const exportBtn = document.createElement('button');
@@ -1149,6 +1186,7 @@ export function createInventoryUI({
 
   function update() {
     for (const cell of invCells.values()) paint(cell);
+    refreshInventoryView();
     craftCells.forEach(paint);
     paint(resultCell);
     if (cursor) {

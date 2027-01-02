@@ -223,6 +223,26 @@ export function createInventory(selected = 0) {
   };
 }
 
+// Pure view model for the 36 player storage slots. Empty slots are omitted;
+// returned records retain their source index so UI interactions never reorder
+// the underlying inventory. Name matching is case-insensitive substring search.
+export function searchSortInventory(inventory, { query = '', by = 'name', direction = 'asc', nameFor } = {}) {
+  const needle = String(query ?? '').trim().toLocaleLowerCase();
+  const sign = direction === 'desc' ? -1 : 1;
+  const key = by === 'count' ? 'count' : 'name';
+  return (inventory?.slots ?? []).slice(0, ARMOR_START).flatMap((stack, index) => {
+    if (!stack || typeof stack.id !== 'string') return [];
+    const name = String(nameFor ? nameFor(stack.id, stack) : stack.id);
+    if (needle && !name.toLocaleLowerCase().includes(needle) &&
+        !stack.id.toLocaleLowerCase().includes(needle)) return [];
+    return [{ index, stack, name }];
+  }).sort((a, b) => {
+    const primary = key === 'count' ? a.stack.count - b.stack.count :
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    return primary ? sign * primary : a.index - b.index;
+  });
+}
+
 export function selectSlot(inv, index) {
   inv.selected = Math.floor(finiteClamp(index, 0, 0, HOTBAR_SIZE - 1));
   return inv.selected;
