@@ -14,6 +14,7 @@ What it shows:
 - Recipes: log to planks, planks to sticks, 4 planks to crafting table,
   planks plus sticks to pickaxe.
 - Export game JSON and Import game JSON save and restore the inventory, player position and dropped items. Invalid or unsupported files leave the current game unchanged; the limit is 1 MiB.
+- The game also saves locally every five seconds while the inventory is closed and restores that save on the next visit. Closing the page returns crafting and cursor items before saving. If browser storage is unavailable or its save is invalid, use JSON export; the invalid local save is not overwritten.
 - Portrait phones get a rotate block.
 
 Make your own game:

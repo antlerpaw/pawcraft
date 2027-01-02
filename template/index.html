@@ -42,7 +42,7 @@ import {
   mergeItemEntities, portraitBlocked, createKeyState,
 } from '../pawcraft.js';
 import { createHotbarUI, createInventoryUI } from '../pawcraft-ui.js';
-import { exportGameSave, importGameSave, MAX_GAME_SAVE_BYTES } from './save.js';
+import { exportGameSave, importGameSave, loadLocalGame, saveLocalGame, MAX_GAME_SAVE_BYTES } from './save.js';
 
 const ICONS = { log:'🪵', planks:'🟫', stick:'🥢', crafting_table:'🛠️', stone:'🪨', snowball:'⚪', iron_sword:'🗡️', coal:'⬛', torch:'🔦', pickaxe:'⛏️' };
 const NAMES = { log:'Log', planks:'Planks', stick:'Stick', crafting_table:'Crafting Table', stone:'Stone', snowball:'Snowball', iron_sword:'Iron Sword', coal:'Coal', torch:'Torch', pickaxe:'Pickaxe' };
@@ -80,6 +80,37 @@ const invUI = createInventoryUI({
 });
 document.body.appendChild(invUI.el);
 
+function applyGameState(state) {
+  inventory.slots.splice(0, inventory.slots.length, ...state.inventory.slots);
+  inventory.selected = state.inventory.selected;
+  player.x = state.player.x; player.y = state.player.y; player.z = state.player.z;
+  drops.splice(0, drops.length, ...state.drops);
+  hotbar.update();
+}
+
+let localStorageHandle;
+try { localStorageHandle = window.localStorage; } catch { /* Storage may be blocked. */ }
+const localResult = loadLocalGame(localStorageHandle);
+let autoSaveEnabled = localResult.valid || localResult.reason === 'empty';
+if (localResult.valid) {
+  applyGameState(localResult.state);
+  status.textContent = 'Local game restored.';
+} else if (localResult.reason !== 'empty') {
+  status.textContent = 'Local save unavailable or invalid; use JSON export to save your game.';
+}
+function autoSave() {
+  if (!autoSaveEnabled || invUI.isOpen()) return;
+  if (saveLocalGame(localStorageHandle, { inventory, player, drops })) {
+    autoSaveEnabled = false;
+    status.textContent = 'Local save failed; use JSON export to save your game.';
+  }
+}
+setInterval(autoSave, 5000);
+window.addEventListener('pagehide', () => {
+  if (invUI.isOpen()) invUI.close();
+  autoSave();
+});
+
 const saveFile = document.getElementById('saveFile');
 document.getElementById('saveGame').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([exportGameSave({ inventory, player, drops })], { type: 'application/json' }));
@@ -100,11 +131,7 @@ saveFile.addEventListener('change', async () => {
         result.reason === 'size' ? 'Save file is too large (maximum 1 MiB).' : 'Invalid or unsupported game save.';
       return;
     }
-    inventory.slots.splice(0, inventory.slots.length, ...result.state.inventory.slots);
-    inventory.selected = result.state.inventory.selected;
-    player.x = result.state.player.x; player.y = result.state.player.y; player.z = result.state.player.z;
-    drops.splice(0, drops.length, ...result.state.drops);
-    hotbar.update();
+    applyGameState(result.state);
     status.textContent = 'Game loaded.';
   } catch { status.textContent = 'Could not read the save file.'; }
   finally { saveFile.value = ''; }

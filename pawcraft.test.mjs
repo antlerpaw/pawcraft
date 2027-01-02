@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exportGameSave, importGameSave, MAX_GAME_SAVE_BYTES } from './template/save.js';
+import { exportGameSave, importGameSave, loadLocalGame, saveLocalGame, LOCAL_SAVE_KEY, MAX_GAME_SAVE_BYTES } from './template/save.js';
 import {
   PAWCRAFT_VERSION, PICKUP_DELAY_DROP, PICKUP_DELAY_THROW,
   ITEM_DESPAWN_SECONDS, ITEM_MERGE_RADIUS, PICKUP_BOX,
@@ -7440,4 +7440,28 @@ test('template game save rejects corrupt, incompatible and invalid data', () => 
     const bad = structuredClone(good); mutate(bad);
     assert.deepEqual(importGameSave(JSON.stringify(bad)), { valid: false, reason: 'schema', state: null });
   }
+});
+
+test('template local save restores progress and preserves a previous save on invalid state', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const state = { inventory: createInventory(), player: { x: 5, y: 0, z: 0 }, drops: [] };
+  state.inventory.slots[0] = { id: 'stone', count: 12 };
+  assert.equal(loadLocalGame(storage).reason, 'empty');
+  assert.equal(saveLocalGame(storage, state), null);
+  assert.deepEqual(loadLocalGame(storage).state, state);
+  const saved = data.get(LOCAL_SAVE_KEY);
+  state.player.x = 100;
+  assert.equal(saveLocalGame(storage, state), 'schema');
+  assert.equal(data.get(LOCAL_SAVE_KEY), saved);
+  data.set(LOCAL_SAVE_KEY, '{');
+  assert.equal(loadLocalGame(storage).reason, 'json');
+});
+
+test('template local save handles blocked or full storage', () => {
+  const storage = { getItem() { throw Error('blocked'); }, setItem() { throw Error('full'); } };
+  const state = { inventory: createInventory(), player: { x: 5, y: 0, z: 0 }, drops: [] };
+  assert.equal(loadLocalGame(storage).reason, 'storage');
+  assert.equal(saveLocalGame(storage, state), 'storage');
+  assert.equal(loadLocalGame(undefined).reason, 'storage');
 });

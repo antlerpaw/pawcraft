@@ -1,6 +1,7 @@
 import { ARMOR_START, OFFHAND_SLOT, HOTBAR_SIZE, SLOT_COUNT, maxStack } from '../pawcraft.js';
 
 export const MAX_GAME_SAVE_BYTES = 1024 * 1024;
+export const LOCAL_SAVE_KEY = 'pawcraft-template-game-v1';
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const finite = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const vector = (v, limit) => object(v) && ['x', 'y', 'z'].every((key) => finite(v[key], -limit, limit));
@@ -32,4 +33,22 @@ export function importGameSave(json) {
       finite(d.age, 0, 1e9) && finite(d.pickupDelay, 0, 1e9) && finite(d.despawnAfter, 0, 1e9) &&
       typeof d.thrown === 'boolean')) return fail('schema');
   return { valid: true, reason: null, state: { inventory: data.inventory, player: data.player, drops: data.drops } };
+}
+
+// Storage is injected so unavailable or full browser storage never interrupts play.
+export function loadLocalGame(storage) {
+  try {
+    const json = storage.getItem(LOCAL_SAVE_KEY);
+    return json === null ? { valid: false, reason: 'empty', state: null } : importGameSave(json);
+  } catch { return { valid: false, reason: 'storage', state: null }; }
+}
+
+export function saveLocalGame(storage, state) {
+  try {
+    const json = exportGameSave(state);
+    const result = importGameSave(json);
+    if (!result.valid) return result.reason;
+    storage.setItem(LOCAL_SAVE_KEY, json);
+    return null;
+  } catch { return 'storage'; }
 }
