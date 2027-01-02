@@ -7465,3 +7465,20 @@ test('template local save handles blocked or full storage', () => {
   assert.equal(saveLocalGame(storage, state), 'storage');
   assert.equal(loadLocalGame(undefined).reason, 'storage');
 });
+
+test('template local save can replace a corrupt save after storage recovers', () => {
+  let value = '{';
+  let blocked = true;
+  const storage = {
+    getItem: () => value,
+    setItem: (_key, next) => { if (blocked) throw Error('full'); value = next; },
+  };
+  const state = { inventory: createInventory(), player: { x: 5, y: 0, z: 0 }, drops: [] };
+  state.inventory.slots[0] = { id: 'log', count: 4 };
+  assert.equal(loadLocalGame(storage).reason, 'json');
+  assert.equal(saveLocalGame(storage, state), 'storage');
+  assert.equal(value, '{');
+  blocked = false;
+  assert.equal(saveLocalGame(storage, state), null);
+  assert.deepEqual(loadLocalGame(storage).state, state);
+});

@@ -28,6 +28,7 @@
   <button id="tableBtn">Open crafting table (3x3)</button>
   <button id="saveGame">Export game JSON</button>
   <button id="loadGame">Import game JSON</button>
+  <button id="retrySave" hidden>Replace local save with current game</button>
   <input id="saveFile" type="file" accept="application/json,.json" hidden>
   <span id="status" role="status" aria-live="polite"></span>
 </div>
@@ -92,19 +93,37 @@ let localStorageHandle;
 try { localStorageHandle = window.localStorage; } catch { /* Storage may be blocked. */ }
 const localResult = loadLocalGame(localStorageHandle);
 let autoSaveEnabled = localResult.valid || localResult.reason === 'empty';
+const retrySave = document.getElementById('retrySave');
 if (localResult.valid) {
   applyGameState(localResult.state);
   status.textContent = 'Local game restored.';
 } else if (localResult.reason !== 'empty') {
   status.textContent = 'Local save unavailable or invalid; use JSON export to save your game.';
+  retrySave.hidden = false;
 }
 function autoSave() {
   if (!autoSaveEnabled || invUI.isOpen()) return;
   if (saveLocalGame(localStorageHandle, { inventory, player, drops })) {
     autoSaveEnabled = false;
+    retrySave.hidden = false;
     status.textContent = 'Local save failed; use JSON export to save your game.';
   }
 }
+retrySave.addEventListener('click', () => {
+  if (invUI.isOpen()) {
+    status.textContent = 'Close the inventory before saving locally.';
+    return;
+  }
+  if (!window.confirm('Replace the local save with the current game? This cannot be undone.')) return;
+  try { localStorageHandle = window.localStorage; } catch { localStorageHandle = undefined; }
+  if (saveLocalGame(localStorageHandle, { inventory, player, drops })) {
+    status.textContent = 'Local save failed; use JSON export to save your game.';
+    return;
+  }
+  autoSaveEnabled = true;
+  retrySave.hidden = true;
+  status.textContent = 'Current game saved locally; automatic saving resumed.';
+});
 setInterval(autoSave, 5000);
 window.addEventListener('pagehide', () => {
   if (invUI.isOpen()) invUI.close();
